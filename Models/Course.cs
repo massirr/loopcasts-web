@@ -11,6 +11,7 @@ public class Course
     public DateOnly? PublishedOn { get; set; }
     public decimal? Price { get; set; }
     public string Instructor { get; set; } = "Marieke De Smet";   // "Recorded by Marieke" on the course card
+    public List<Video> Videos { get; set; } = [];   // #63: lessons; when there are any, VideoCount/DurationMinutes follow from them
 
     // 80 → "1 h 20 min", 60 → "1 h", 55 → "55 min", null → null (unknown, not shown)
     public string? DurationText => DurationMinutes switch

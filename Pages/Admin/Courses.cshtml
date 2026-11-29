@@ -1,0 +1,64 @@
+@page
+@model LoopCastsWeb.Pages.Admin.CoursesModel
+@{
+    ViewData["Title"] = "Courses";
+    var live = Model.Courses.Count(c => c.Status == "live");
+}
+
+<div class="page admin">
+    <partial name="_AdminNav" />
+
+    <section class="section" aria-labelledby="courses-title">
+        <header class="page-head">
+            <h1 id="courses-title">Courses</h1>
+            <p class="num">@Model.Courses.Count courses, @live live. Open a course to add its lessons; the totals follow from the lessons.</p>
+        </header>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>Course</th><th>Level</th><th>Status</th><th class="end">Lessons</th><th class="end">Videos</th><th class="end">Duration</th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model.Courses)
+                    {
+                        var lessons = Model.LessonCounts.GetValueOrDefault(c.Id);
+                        <tr>
+                            <td class="wrap-any"><a asp-page="/Admin/Course" asp-route-id="@c.Id"><strong>@c.Title</strong></a></td>
+                            <td><span class="lvl lvl-@c.Level.ToString().ToLowerInvariant()">@c.Level</span></td>
+                            <td>@c.Status</td>
+                            <td class="end num">@(lessons > 0 ? lessons : "")</td>
+                            <td class="end num">@c.VideoCount</td>
+                            <td class="end num">@c.DurationText</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Videos and duration: from the lessons when a course has any, otherwise from the old catalogue file.</p>
+    </section>
+
+    <section class="section" aria-labelledby="add-title">
+        <h2 id="add-title">Add a course</h2>
+        <form method="post" asp-page-handler="Add" class="form card" novalidate>
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <div class="field">
+                <label asp-for="Input.Title">Title</label>
+                <input asp-for="Input.Title" autocomplete="off" />
+                <span asp-validation-for="Input.Title"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Level">Level</label>
+                <select asp-for="Input.Level" asp-items="Html.GetEnumSelectList<CourseLevel>()"></select>
+                <span asp-validation-for="Input.Level"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Status">Status <span class="field-hint">draft = not on the site yet</span></label>
+                <select asp-for="Input.Status" asp-items="@(new SelectList(LoopCastsWeb.Services.CourseCatalogue.CourseStatuses))"></select>
+                <span asp-validation-for="Input.Status"></span>
+            </div>
+            <div><button type="submit" class="btn-ink">Add course</button></div>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

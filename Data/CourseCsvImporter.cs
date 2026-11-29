@@ -28,6 +28,8 @@ public static class CourseCsvImporter
 
         var lines = await File.ReadAllLinesAsync(csvPath);
         var courses = await db.Courses.ToListAsync();
+        // #63: courses with lessons get their totals from the lessons, not from the CSV
+        var withLessons = (await db.Videos.Select(v => v.CourseId).Distinct().ToListAsync()).ToHashSet();
         int added = 0, updated = 0;
 
         foreach (var line in lines.Skip(1)) // Skip(1) = skip the header row
@@ -51,6 +53,8 @@ public static class CourseCsvImporter
             {
                 course.Id = existing.Id;
                 course.Instructor = existing.Instructor;
+                if (withLessons.Contains(existing.Id))
+                    (course.VideoCount, course.DurationMinutes) = (existing.VideoCount, existing.DurationMinutes);
                 db.Entry(existing).CurrentValues.SetValues(course);   // EF marks only the values that differ
                 if (db.Entry(existing).State != EntityState.Modified)
                     continue;   // unchanged: nothing to log
