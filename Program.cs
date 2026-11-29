@@ -24,6 +24,7 @@ builder.Services.AddDbContext<AppDbContext>
 builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>();
+builder.Services.ConfigureApplicationCookie(LoginCookie.Apply);   // #66: log out after 1 hour without activity
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));
 
