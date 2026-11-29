@@ -32,10 +32,19 @@
         <h1 class="wrap-any">@o.ProductName</h1>
         <p class="muted small">@Model.Plan?.Detail</p>
         <p class="pay-total num">@($"€{Model.Total:0.00}")</p>
-        <p class="muted small">Incl. VAT (@($"€{o.Price:0.00}") excl. VAT)</p>
+        @if (Model.Total != o.Price)
+        {
+            <p class="muted small">Incl. VAT (@($"€{o.Price:0.00}") excl. VAT)</p>
+        }
+        @* Total == price means 0% VAT (prices are never €0); the lines below say why *@
         @if (o.VatCheckResult == VatCheck.Valid)
         {
             <p class="muted small">No VAT: reverse charge, VAT number confirmed by the EU register.</p>
+        }
+        else if (Model.Total == o.Price)
+        {
+            @* #67: the pages show the Belgian price incl. VAT; say why this total is lower *@
+            <p class="muted small">No VAT: you order from outside the EU.</p>
         }
         else if (o.VatCheckResult == VatCheck.NotVerified)
         {

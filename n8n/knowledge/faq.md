@@ -11,7 +11,7 @@ and we publish two new videos every week. Our customers are mostly developers, d
 All courses: /Courses.
 
 ## Plans and prices
-All prices are excl. VAT. You see the total with VAT before you pay. Current plans and prices: /Pricing.
+The website shows prices incl. 21% Belgian VAT; the plan list from the "plans" tool is excl. VAT. You see your exact total before you pay. Current plans and prices: /Pricing.
 - Monthly subscription: all courses, billed every month.
 - Yearly subscription: all courses for 12 months. The most popular plan.
 - Team licence: all courses for 12 months, 5 seats, for companies.

@@ -44,4 +44,8 @@ public static class VatCalculator
         var vat = Math.Round(amountExclVat * rate, 2, MidpointRounding.AwayFromZero);
         return new Result(rate, vat, amountExclVat + vat, reverseCharge);
     }
+
+    /// #67: the price shown on Pricing/Courses/Order = what a Belgian private customer pays (consumer prices incl. VAT).
+    /// Same rules as the invoice, so the page and the checkout never disagree for that customer.
+    public static decimal ConsumerPrice(decimal amountExclVat) => Calculate(amountExclVat, "BE", isCompany: false, vatCheck: null).Total;
 }
