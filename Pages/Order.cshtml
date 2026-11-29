@@ -95,7 +95,7 @@
 
         <aside class="card summary" aria-label="Your plan">
             <h2 class="h-small">@plan.Name</h2>
-            <p class="price num">@($"€{VatCalculator.ConsumerPrice(plan.Price):0.00}") <span class="muted small">incl. VAT</span></p>
+            <p class="price num">@(Model.ChoosesCourse ? "from " : "")@($"€{VatCalculator.ConsumerPrice(plan.Price):0.00}") <span class="muted small">incl. VAT</span></p>
             <p class="muted small num">@($"€{plan.Price:0.00}") excl. VAT for companies</p>
             <p class="muted small">@plan.Detail</p>
             @if (Model.ChoosesCourse)

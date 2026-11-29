@@ -56,8 +56,11 @@ public class OrderModel : PageModel
     {
         AccountEmail = User.Identity?.IsAuthenticated == true ? (await _users.GetUserAsync(User))?.Email : null;
         if (!ChoosesCourse) return;
-        CourseOptions = await _db.Courses.Where(c => c.Status == "live").OrderBy(c => c.Title)
-            .Select(c => new SelectListItem(c.Title, c.Id.ToString(), c.Id == Order.CourseId)).ToListAsync();
+        var courses = await _db.Courses.Where(c => c.Status == "live").OrderBy(c => c.Title).ToListAsync();
+        // #68: level + price in the option text; the summary copies this text, so it shows the price too
+        CourseOptions = courses.Select(c => new SelectListItem(
+            $"{c.Title} ({c.Level}, €{VatCalculator.ConsumerPrice(Plans.SingleCoursePrice(c.Level)):0.00} incl. VAT)",
+            c.Id.ToString(), c.Id == Order.CourseId)).ToList();
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -69,9 +72,10 @@ public class OrderModel : PageModel
             ModelState.AddModelError("Order.Country", "Choose your country from the list.");
 
         // Single course: must be a course you can watch today; other plans never carry a course
+        Course? course = null;
         if (!ChoosesCourse)
             Order.CourseId = null;
-        else if (Order.CourseId is null || !await _db.Courses.AnyAsync(c => c.Id == Order.CourseId && c.Status == "live"))
+        else if ((course = await _db.Courses.FirstOrDefaultAsync(c => c.Id == Order.CourseId && c.Status == "live")) is null)
             ModelState.AddModelError("Order.CourseId", "Choose the course you want.");
 
         // Logged in: the order belongs to this login, whatever the browser sent
@@ -127,7 +131,8 @@ public class OrderModel : PageModel
         if (!ModelState.IsValid) return Page();          // VIES: invalid number → no order
 
         // TODO 1: snapshot the price from SelectedPlan into Order.Price
-        Order.Price = SelectedPlan.Price;
+        // #68: a single course is priced by its level (from the database course, never from the form)
+        Order.Price = course is null ? SelectedPlan.Price : Plans.SingleCoursePrice(course.Level);
         // TODO 2: set Order.CreatedAt to the current time (hint: DateTime.UtcNow)
         Order.CreatedAt = DateTime.UtcNow;
         Order.AccessKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));

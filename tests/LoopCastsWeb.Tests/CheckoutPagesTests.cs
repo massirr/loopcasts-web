@@ -59,6 +59,32 @@ public class CheckoutPagesTests
         Assert.Equal(live.Id, (await Db.Orders.SingleAsync()).CourseId);
     }
 
+    // #68: a single course is priced by its level; a price sent by the browser is overwritten
+    [Theory]
+    [InlineData(CourseLevel.Beginner, 29)]
+    [InlineData(CourseLevel.Intermediate, 39)]
+    [InlineData(CourseLevel.Advanced, 49)]
+    public async Task SingleCourse_PriceFollowsLevel_NotTheForm(CourseLevel level, decimal expected)
+    {
+        var course = new Course { Title = "Agents with memory", Status = "live", Level = level };
+        Db.Courses.Add(course);
+        await Db.SaveChangesAsync();
+        var form = Form("single", course.Id);
+        form.Price = 1m;   // tampered
+
+        await OrderPage(form).OnPostAsync();
+
+        Assert.Equal(expected, (await Db.Orders.SingleAsync()).Price);
+    }
+
+    [Fact]
+    public async Task Subscription_KeepsThePlanPrice()
+    {
+        await OrderPage(Form("monthly")).OnPostAsync();
+
+        Assert.Equal(15m, (await Db.Orders.SingleAsync()).Price);
+    }
+
     [Theory]
     [InlineData(null)]       // nothing chosen
     [InlineData(999)]        // no such course

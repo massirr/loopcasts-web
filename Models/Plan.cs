@@ -17,8 +17,18 @@ public static class Plans
         new("monthly", "Monthly subscription", 15m,  "All courses, billed every month", AccessMonths: 1),
         new("yearly",  "Yearly subscription",  149m, "All courses for 12 months", AccessMonths: 12),
         new("team",    "Team licence",         599m, "5 seats, you add and remove your own team members", AccessMonths: 12, CompanyOnly: true, Seats: 5),
-        new("single",  "Single course",        39m,  "One course of your choice, lifetime access", AccessMonths: null),
+        new("single",  "Single course",        29m,  "One course of your choice, lifetime access. €29 beginner, €39 intermediate, €49 advanced (excl. VAT)", AccessMonths: null),   // 29 = "from", see SingleCoursePrice
     ];
+
+    /// #68: a single course costs more when it is more advanced (excl. VAT). By level, not the old catalogue's
+    /// single_price column: that one was inconsistent (beginner courses at €49, advanced at €39).
+    public static decimal SingleCoursePrice(CourseLevel level) => level switch
+    {
+        CourseLevel.Beginner => 29m,
+        CourseLevel.Intermediate => 39m,
+        CourseLevel.Advanced => 49m,
+        _ => throw new ArgumentOutOfRangeException(nameof(level)),
+    };
 
     public static Plan? Find(string? code) => All.FirstOrDefault(p => p.Code == code);
 
