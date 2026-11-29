@@ -10,7 +10,21 @@ namespace LoopCastsWeb.Services;
 /// </summary>
 public static class CustomerData
 {
-    public record Subscription(Account Account, string PlanName);
+    /// PlanCode + CourseId say what the account opens (#62): a single course opens only its course, every other plan
+    /// (monthly, yearly, team) opens all courses. An unknown plan code opens nothing.
+    public record Subscription(Account Account, string PlanName, string PlanCode = "", int? CourseId = null)
+    {
+        public bool IsActiveOn(DateOnly today) => Account.IsActive && (Account.EndsOn is null || Account.EndsOn >= today);
+
+        public bool Covers(int courseId) => Plans.Find(PlanCode)?.Code switch
+        {
+            null => false,
+            "single" => CourseId == courseId,
+            _ => true,
+        };
+
+        public bool Opens(int courseId, DateOnly today) => IsActiveOn(today) && Covers(courseId);
+    }
 
     /// Accounts by the account e-mail (a team member sees their own seat, not the buyer's).
     /// The plan comes from the order, or from the account itself for members imported from the old site (no order).
@@ -24,10 +38,19 @@ public static class CustomerData
                 a,
                 PlanCode = a.PlanCode ?? db.Orders.Where(o => o.Id == a.OrderId).Select(o => o.PlanCode).FirstOrDefault() ?? "",
                 Course = db.Orders.Where(o => o.Id == a.OrderId).Select(o => o.Course!.Title).FirstOrDefault(),   // single course (#56)
+                CourseId = db.Orders.Where(o => o.Id == a.OrderId).Select(o => o.CourseId).FirstOrDefault(),
             })
             .OrderByDescending(x => x.a.StartsOn)
             .ToListAsync();
-        return rows.Select(x => new Subscription(x.a, Plans.Describe(x.PlanCode, x.Course))).ToList();
+        return rows.Select(x => new Subscription(x.a, Plans.Describe(x.PlanCode, x.Course), x.PlanCode, x.CourseId)).ToList();
+    }
+
+    /// #62: may this e-mail watch the lessons of this course? Only with an account that is active today and covers it.
+    public static async Task<bool> CanWatchAsync(AppDbContext db, string? email, int courseId)
+    {
+        if (string.IsNullOrEmpty(email)) return false;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return (await SubscriptionsAsync(db, email)).Any(s => s.Opens(courseId, today));
     }
 
     /// Invoices by the e-mail of the order that was paid (the buyer).

@@ -1,0 +1,41 @@
+/* Lesson page (#62): player on the left, chapters + lessons on the right; stacked under 720px */
+.lesson { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.lesson-side { display: grid; gap: 20px; min-width: 0; }
+@media (max-width: 720px) { .lesson { grid-template-columns: minmax(0, 1fr); } }
+
+.presenter-box { background: var(--thumb); border-radius: var(--r-thumb); display: grid; place-items: center; padding: 24px 12px 0; overflow: hidden; }
+.presenter { width: min(100%, 280px); height: auto; display: block; }
+
+.lesson-bar { position: relative; height: 8px; background: var(--thumb); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.lesson-bar-fill { width: 0; height: 100%; background: var(--ink); }
+.lesson-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--edge); }
+.lesson-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.lesson-controls .btn-sign { min-width: 96px; }
+
+.chapters, .lesson-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.chapters li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px; padding: 4px 8px; border-radius: var(--r-tag); }
+.chapters li[aria-current] { background: var(--thumb); font-weight: 600; }
+/* the lesson links are tag helpers: CSS isolation does not tag them, so ::deep reaches them from the list */
+.lesson-list ::deep a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; border-radius: var(--r-tag); color: var(--ink); text-decoration: none; }
+.lesson-list ::deep a > * { min-width: 0; }
+.lesson-list ::deep a:hover { background: var(--thumb); }
+.lesson-list ::deep a[aria-current] { background: var(--thumb); font-weight: 600; box-shadow: inset 3px 0 0 var(--ink); }
+
+/* "Being generated…": a soft orb instead of a play button */
+.generating { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
+.orb { width: 28px; height: 28px; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--enamel) 60%, var(--ink)); }
+.orb-small { width: 14px; height: 14px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .orb { animation: orb 1.6s ease-in-out infinite; }
+  @keyframes orb { 50% { transform: scale(.82); opacity: .7; } }
+
+  /* the presenter only moves while playing: head bobs, mouth talks, light blinks */
+  .presenter-head, .presenter-mouth, .presenter-light { transform-box: fill-box; transform-origin: center; }
+  .is-playing .presenter-head { animation: bob 2.4s ease-in-out infinite; }
+  .is-playing .presenter-mouth { animation: talk .32s ease-in-out infinite alternate; }
+  .is-playing .presenter-light { animation: blink 1s steps(2) infinite; }
+  @keyframes bob { 50% { transform: translateY(-3px) rotate(-1.5deg); } }
+  @keyframes talk { to { transform: scaleY(2.4) scaleX(.8); } }
+  @keyframes blink { 50% { opacity: .3; } }
+}

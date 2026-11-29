@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Pages;
 
@@ -29,6 +30,7 @@ public class MyModel : PageModel
     public List<CustomerData.Subscription> Subscriptions { get; set; } = [];
     public List<Invoice> Invoices { get; set; } = [];
     public List<TeamSeats.Licence> Licences { get; set; } = [];
+    public List<Course> Watchable { get; set; } = [];     // #62: courses with lessons this member may open now
 
     [TempData] public string? Message { get; set; }
     [TempData] public string? Error { get; set; }
@@ -44,6 +46,13 @@ public class MyModel : PageModel
         Subscriptions = await CustomerData.SubscriptionsAsync(_db, Email);
         Invoices = await CustomerData.InvoicesAsync(_db, Email);
         Licences = await _seats.LicencesAsync(Email);
+
+        // Same rule as the lesson page itself (Subscription.Opens), so a link here never leads to "no access"
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var withLessons = await _db.Courses.AsNoTracking()
+            .Where(c => c.Status != "draft" && c.Videos.Any())
+            .OrderBy(c => c.Title).ToListAsync();
+        Watchable = withLessons.Where(c => Subscriptions.Any(s => s.Opens(c.Id, today))).ToList();
     }
 
     // The buyer's e-mail always comes from the login; TeamSeats checks it bought this order
