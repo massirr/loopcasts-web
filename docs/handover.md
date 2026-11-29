@@ -15,13 +15,12 @@ Last update: **29/11/2026**.
 - **Mail quota:** Mailtrap sandbox 50 mails/month (resets the 20th). Test mail changes locally with Mailpit; use the
   live site only for demo rehearsals.
 
-## Open PRs (Koze reviews them together; merge in this order)
-1. PR #69 = #66 Session timeout 1 h sliding + reset-link warning (base `main`).
-2. PR #70 = #67 Prices incl. VAT from the start (stacked on #69).
-3. PR #71 = #68 Price per course level (stacked on #70). Merging + deleting a branch retargets the next PR to `main`.
-Manual checks for each are in the spec under `docs/specs/done/`.
-**Decision to confirm (#68):** single-course price by level in code (29/39/49), not the catalogue `single_price` column.
-Leftovers: n8n assistant system prompt still says "prices are excl. VAT" (true for its tool); `Course.Price` unused until #63.
+## Done on 29/11 (merged)
+- #66 login 1 h sliding + reset-link warning · #67 prices incl. VAT · #68 single course by level (29/39/49 excl. VAT,
+  by level in code, not the catalogue `single_price` column: Koze to confirm in review).
+- Open: PR for #72 (Order summary shows the chosen course's price instead of "from").
+- Leftovers: n8n assistant system prompt still says "prices are excl. VAT" (true for its tool; update with the next
+  assistant change + rerun `n8n/eval/`); `Course.Price` unused until #63.
 
 ## Roadmap after that (one issue = one PR)
 1. #63 Video (lesson) table + Admin → Courses (Pieter: catalogue, chapters, durations).

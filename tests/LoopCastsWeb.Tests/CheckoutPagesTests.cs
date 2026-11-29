@@ -77,6 +77,24 @@ public class CheckoutPagesTests
         Assert.Equal(expected, (await Db.Orders.SingleAsync()).Price);
     }
 
+    // #72: from a course card the summary shows that course's price; nothing chosen → no price (view shows "from")
+    [Fact]
+    public async Task OrderGet_ChosenCourse_SummaryShowsItsPrice()
+    {
+        var course = new Course { Title = "AI agents with n8n", Status = "live", Level = CourseLevel.Advanced };
+        Db.Courses.Add(course);
+        await Db.SaveChangesAsync();
+
+        var withCourse = OrderPage(new Order());
+        await withCourse.OnGetAsync("single", course.Id);
+        var without = OrderPage(new Order());
+        await without.OnGetAsync("single", null);
+
+        Assert.Equal(new OrderModel.CoursePrice(49m, 59.29m), withCourse.ChosenPrice);
+        Assert.Null(without.ChosenPrice);
+        Assert.Equal(59.29m, without.CoursePrices[course.Id.ToString()].Incl);   // the script's list
+    }
+
     [Fact]
     public async Task Subscription_KeepsThePlanPrice()
     {

@@ -3,6 +3,9 @@
 @{
     ViewData["Title"] = "Order";
     var plan = Model.SelectedPlan!;
+    // #72: a chosen course shows its own price; otherwise the plan price ("from" for a single course)
+    var shown = Model.ChosenPrice ?? new OrderModel.CoursePrice(plan.Price, VatCalculator.ConsumerPrice(plan.Price));
+    var from = Model.ChoosesCourse && Model.ChosenPrice is null;
 }
 
 <div class="page checkout">
@@ -95,8 +98,8 @@
 
         <aside class="card summary" aria-label="Your plan">
             <h2 class="h-small">@plan.Name</h2>
-            <p class="price num">@(Model.ChoosesCourse ? "from " : "")@($"€{VatCalculator.ConsumerPrice(plan.Price):0.00}") <span class="muted small">incl. VAT</span></p>
-            <p class="muted small num">@($"€{plan.Price:0.00}") excl. VAT for companies</p>
+            <p class="price num"><span id="price-from">@(from ? "from " : "")</span><span id="price-incl">@($"€{shown.Incl:0.00}")</span> <span class="muted small">incl. VAT</span></p>
+            <p class="muted small num"><span id="price-excl">@($"€{shown.Excl:0.00}")</span> excl. VAT for companies</p>
             <p class="muted small">@plan.Detail</p>
             @if (Model.ChoosesCourse)
             {
@@ -121,9 +124,17 @@
         // Single course: the summary shows the course picked in the dropdown
         const pick = document.getElementById("Order_CourseId");
         const chosen = document.getElementById("chosen-course");
+        // #72: prices come from the server (Plans + VatCalculator); the script only shows them. No course → "from" price.
+        const prices = @Json.Serialize(Model.CoursePrices);
+        const from = { excl: @Json.Serialize(plan.Price), incl: @Json.Serialize(VatCalculator.ConsumerPrice(plan.Price)) };
+        const euro = n => "€" + Number(n).toFixed(2);
         if (pick && chosen) {
             pick.addEventListener("change", () => {
                 chosen.textContent = pick.value ? pick.options[pick.selectedIndex].text : "Choose your course in the form.";
+                const price = prices[pick.value] ?? from;
+                document.getElementById("price-from").textContent = prices[pick.value] ? "" : "from ";
+                document.getElementById("price-incl").textContent = euro(price.incl);
+                document.getElementById("price-excl").textContent = euro(price.excl);
             });
         }
     </script>

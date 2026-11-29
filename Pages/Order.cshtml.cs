@@ -30,6 +30,9 @@ public class OrderModel : PageModel
     public Plan? SelectedPlan { get; set; }
     public bool ChoosesCourse => SelectedPlan?.Code == "single";
     public List<SelectListItem> CourseOptions { get; set; } = [];
+    // #72: course id → price, computed here (server) so the summary script only displays it
+    public Dictionary<string, CoursePrice> CoursePrices { get; set; } = [];
+    public record CoursePrice(decimal Excl, decimal Incl);
     public string? AccountEmail { get; set; }    // logged in: the order goes to this login, no e-mail field (#56)
 
     // Dropdown items for the country field (a fixed list instead of free text)
@@ -61,7 +64,13 @@ public class OrderModel : PageModel
         CourseOptions = courses.Select(c => new SelectListItem(
             $"{c.Title} ({c.Level}, €{VatCalculator.ConsumerPrice(Plans.SingleCoursePrice(c.Level)):0.00} incl. VAT)",
             c.Id.ToString(), c.Id == Order.CourseId)).ToList();
+        CoursePrices = courses.ToDictionary(c => c.Id.ToString(), c =>
+            new CoursePrice(Plans.SingleCoursePrice(c.Level), VatCalculator.ConsumerPrice(Plans.SingleCoursePrice(c.Level))));
     }
+
+    /// #72: the summary price: the chosen course's price, or null = none chosen yet (show the plan's "from" price)
+    public CoursePrice? ChosenPrice =>
+        Order.CourseId is int id && CoursePrices.TryGetValue(id.ToString(), out var price) ? price : null;
 
     public async Task<IActionResult> OnPostAsync()
     {
