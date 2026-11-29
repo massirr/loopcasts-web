@@ -1,0 +1,165 @@
+@page "{courseId:int}/{n:int=1}"
+@model LessonModel
+@{
+    ViewData["Title"] = Model.NoAccess ? Model.Course.Title : $"{Model.Lesson.Title} | {Model.Course.Title}";
+}
+
+@if (Model.NoAccess)
+{
+    <div class="page">
+        <header class="page-head">
+            <h1 class="wrap-any">@Model.Course.Title</h1>
+            <p>Your plan doesn't include this course, or your access has ended.</p>
+        </header>
+        <p class="row">
+            <a class="btn-sign" asp-page="/Pricing">See plans</a>
+            <a class="btn-outline" asp-page="/My">My courses</a>
+        </p>
+    </div>
+    return;
+}
+
+@{
+    var live = Model.Lesson.Status == VideoStatus.Live;
+    var duration = Model.Lesson.DurationSeconds;
+}
+<div class="page">
+    <header class="page-head">
+        <p class="muted"><a asp-page="/My">My courses</a> <span aria-hidden="true">/</span> <span class="wrap-any">@Model.Course.Title</span></p>
+        <h1 class="wrap-any">@Model.Lesson.Title</h1>
+        <p class="num">Lesson @Model.Number of @Model.Lessons.Count</p>
+    </header>
+
+    <div class="lesson">
+        <section class="card lesson-stage" aria-label="Lesson player" data-player data-duration="@duration">
+            @* Illustrated presenter: drawn in SVG, clearly not a real person. Nothing is streamed or stored. *@
+            <div class="presenter-box">
+                <svg class="presenter" viewBox="0 0 200 150" role="img" aria-label="Illustrated AI presenter">
+                    <line x1="100" y1="22" x2="100" y2="36" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" />
+                    <circle class="presenter-light" cx="100" cy="18" r="6" fill="var(--sign)" stroke="var(--ink)" stroke-width="2" />
+                    <g class="presenter-head">
+                        <rect x="56" y="36" width="88" height="66" rx="18" fill="var(--surface)" stroke="var(--ink)" stroke-width="3" />
+                        <rect x="68" y="48" width="64" height="42" rx="10" fill="var(--ink)" />
+                        <g class="presenter-eyes" fill="var(--thumb)">
+                            <circle cx="88" cy="64" r="5" />
+                            <circle cx="112" cy="64" r="5" />
+                        </g>
+                        <rect class="presenter-mouth" x="90" y="76" width="20" height="5" rx="2.5" fill="var(--sign)" />
+                    </g>
+                    <path d="M64 150 C64 120 80 110 100 110 C120 110 136 120 136 150 Z" fill="var(--enamel)" stroke="var(--ink)" stroke-width="3" />
+                </svg>
+            </div>
+
+            @if (live)
+            {
+                <div class="lesson-bar" aria-hidden="true">
+                    <div class="lesson-bar-fill" data-fill></div>
+                    @foreach (var c in Model.Chapters.Where(c => c.At > 0 && c.At < duration))
+                    {
+                        <span class="lesson-tick" style="left: @((c.At * 100.0 / duration).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                    }
+                </div>
+                <div class="lesson-controls">
+                    <button type="button" class="btn-sign" data-play>Play</button>
+                    <p class="muted num" aria-live="off"><span data-clock>0:00</span> / @CourseCatalogue.FormatDuration(duration)</p>
+                </div>
+                <p class="muted small">Preview: the presenter is a placeholder, the lesson plays faster than real time.</p>
+            }
+            else
+            {
+                <p class="generating"><span class="orb" aria-hidden="true"></span> Being generated…</p>
+            }
+        </section>
+
+        <aside class="lesson-side">
+            <section class="card" aria-labelledby="chapters-title">
+                <h2 id="chapters-title">Chapters</h2>
+                @if (Model.Chapters.Count == 0)
+                {
+                    <p class="muted">No chapters for this lesson.</p>
+                }
+                else
+                {
+                    <ol class="chapters">
+                        @foreach (var c in Model.Chapters)
+                        {
+                            <li data-at="@c.At"><span class="num muted">@CourseCatalogue.FormatDuration(c.At)</span> <span class="wrap-any">@c.Title</span></li>
+                        }
+                    </ol>
+                }
+            </section>
+
+            <section class="card" aria-labelledby="lessons-title">
+                <h2 id="lessons-title">Lessons</h2>
+                <ol class="lesson-list">
+                    @for (var i = 0; i < Model.Lessons.Count; i++)
+                    {
+                        var v = Model.Lessons[i];
+                        <li>
+                            <a asp-page="/Lesson" asp-route-courseId="@Model.Course.Id" asp-route-n="@(i + 1)" aria-current="@(i + 1 == Model.Number ? "page" : null)">
+                                <span class="wrap-any">@(i + 1). @v.Title</span>
+                                @if (v.Status == VideoStatus.Live)
+                                {
+                                    <span class="muted num">@CourseCatalogue.FormatDuration(v.DurationSeconds)</span>
+                                }
+                                else
+                                {
+                                    <span class="muted small generating"><span class="orb orb-small" aria-hidden="true"></span> Being generated…</span>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ol>
+            </section>
+
+            <p class="muted small">Edited by Pieter Claes, recorded by @Model.Course.Instructor</p>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Fake playback (#62): the bar runs through the chapter timestamps in about 20 seconds. Nothing goes to the server.
+        (() => {
+            const player = document.querySelector("[data-player]");
+            const button = player?.querySelector("[data-play]");
+            if (!button) return;
+            const duration = Number(player.dataset.duration) || 1;
+            const fill = player.querySelector("[data-fill]");
+            const clock = player.querySelector("[data-clock]");
+            const chapters = [...document.querySelectorAll(".chapters li")];
+            const speed = Math.max(1, duration / 20);   // lesson seconds per real second
+            let at = 0, last = 0, frame = 0;
+
+            const show = () => {
+                const s = Math.floor(at);
+                clock.textContent = s >= 3600
+                    ? `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
+                    : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+                fill.style.width = `${Math.min(100, at / duration * 100)}%`;
+                const current = chapters.filter(li => Number(li.dataset.at) <= at).pop();
+                chapters.forEach(li => li === current ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current"));
+            };
+            const stop = (label) => {
+                cancelAnimationFrame(frame);
+                player.classList.remove("is-playing");
+                button.textContent = label;
+            };
+            const tick = (now) => {
+                at += (now - last) / 1000 * speed;
+                last = now;
+                if (at >= duration) { at = duration; show(); stop("Play again"); return; }
+                show();
+                frame = requestAnimationFrame(tick);
+            };
+            button.addEventListener("click", () => {
+                if (player.classList.contains("is-playing")) { stop("Play"); return; }
+                if (at >= duration) at = 0;
+                player.classList.add("is-playing");
+                button.textContent = "Pause";
+                last = performance.now();
+                frame = requestAnimationFrame(tick);
+            });
+        })();
+    </script>
+}

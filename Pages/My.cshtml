@@ -35,7 +35,7 @@
                 @foreach (var s in Model.Subscriptions)
                 {
                     var a = s.Account;
-                    var active = a.IsActive && (a.EndsOn is null || a.EndsOn >= today);
+                    var active = s.IsActiveOn(today);
                     <article class="card">
                         <h3>@s.PlanName</h3>
                         <p class="status @(active ? "status-ok" : "status-off")">@(active ? "Active" : "Ended")</p>
@@ -48,6 +48,19 @@
             </div>
         }
     </section>
+
+    @if (Model.Watchable.Count > 0)
+    {
+        <section class="section" aria-labelledby="lessons-title">
+            <h2 id="lessons-title">Lessons</h2>
+            <ul class="lesson-links">
+                @foreach (var c in Model.Watchable)
+                {
+                    <li><a asp-page="/Lesson" asp-route-courseId="@c.Id" class="wrap-any">@c.Title</a></li>
+                }
+            </ul>
+        </section>
+    }
 
     @foreach (var l in Model.Licences)
     {

@@ -58,6 +58,14 @@ public static partial class CourseCatalogue
         return errors;
     }
 
+    /// #62: the chapters as (start in seconds, title), for the lesson page. Lines that are not "mm:ss Title" are skipped.
+    public static List<(int At, string Title)> ParseChapters(string? text) =>
+        (text ?? "").Split('\n')
+            .Select(l => ChapterLine().Match(l.Trim()))
+            .Where(m => m.Success && ParseDuration(m.Groups[1].Value) is not null)
+            .Select(m => (ParseDuration(m.Groups[1].Value)!.Value, m.Groups[2].Value))
+            .ToList();
+
     /// Chapters as stored: trimmed lines, no blank lines
     public static string CleanChapters(string? text) =>
         string.Join('\n', (text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));

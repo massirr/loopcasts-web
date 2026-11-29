@@ -31,7 +31,8 @@ Last update: **29/11/2026**.
 ## Roadmap after that (one issue = one PR)
 1. MCP server in the site: `add_course` / `add_video`, reusing `CourseCatalogue` rules (C# SDK = new package: ask first). Issue to come.
 2. Newsletter (Yasmine): subscribe + one-click unsubscribe in code, sending via n8n. Issue to come.
-3. #62 Lesson page with AI presenter (SVG/CSS, members only, demo, €0). Uses the `Videos` table from #63.
+3. #62 Lesson page `/Lesson/{course}/{n}` with AI presenter: PR open (base main), linked from /My. Koze to confirm the
+   agent decisions in `docs/specs/done/62-lesson-page.md` Notes (403 message, drafts 404, admins may view).
 4. Later, paid: chatbot on Microsoft Fabric.
 - Team from the handbook: Marieke De Smet (founder, records, invoicing), Lotte Janssens (orders, accounts,
   support), Pieter Claes (editing, upload, catalogue), Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe
