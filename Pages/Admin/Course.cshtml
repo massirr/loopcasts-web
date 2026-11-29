@@ -25,9 +25,38 @@
             <p class="flash flash-ok" role="status"><span>@Model.Message</span></p>
         }
 
+        @* #78: publish a draft, retire an old course. Live = on /Courses and orderable. *@
+        <form method="post" asp-page-handler="Details" asp-route-id="@c.Id" class="card" aria-label="Course details">
+            <div class="details">
+            <div class="field">
+                <label for="level">Level</label>
+                <select id="level" name="level">
+                    @foreach (var level in Enum.GetValues<CourseLevel>())
+                    {
+                        <option value="@level" selected="@(level == c.Level)">@level</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="status">Status <span class="field-hint">live = on the site</span></label>
+                <select id="status" name="status">
+                    @foreach (var status in CourseCatalogue.CourseStatuses)
+                    {
+                        <option value="@status" selected="@(status == c.Status)">@status</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn-outline">Save</button>
+            </div>
+        </form>
+        @if (ViewData.ModelState["Details"]?.Errors is { Count: > 0 } detailErrors)
+        {
+            <p class="flash flash-error" role="alert"><span>@string.Join(" ", detailErrors.Select(e => e.ErrorMessage))</span></p>
+        }
+
         @if (c.Videos.Count == 0)
         {
-            <p class="muted">No lessons yet. Until you add the first lesson, the video count and duration come from the old catalogue file (if the course is in it).</p>
+            <p class="muted">@(c.EditedInAdmin ? "No lessons yet. Add the first one below; the video count and duration follow from the lessons." : "No lessons yet. Until you add the first lesson, the video count and duration come from the old catalogue file.")</p>
         }
         else
         {

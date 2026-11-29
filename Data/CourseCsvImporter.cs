@@ -14,7 +14,8 @@ namespace LoopCastsWeb.Data;
 ///   empty, "?" or a date without a year ("24 okt")                     ->  null
 /// Runs at every start: a course with the same title (ignoring case and spaces) is updated, not added twice, so its
 /// Id stays the same; courses that are not in the file are kept. Every value it has to fix is logged, but only for
-/// courses that are new or changed, so a normal start logs nothing.
+/// courses that are new or changed, so a normal start logs nothing. A course changed in Admin → Courses
+/// (`EditedInAdmin`, #78) is skipped: from then on the admin is its source, not the file.
 /// </summary>
 public static class CourseCsvImporter
 {
@@ -28,9 +29,7 @@ public static class CourseCsvImporter
 
         var lines = await File.ReadAllLinesAsync(csvPath);
         var courses = await db.Courses.ToListAsync();
-        // #63: courses with lessons get their totals from the lessons, not from the CSV
-        var withLessons = (await db.Videos.Select(v => v.CourseId).Distinct().ToListAsync()).ToHashSet();
-        int added = 0, updated = 0;
+        int added = 0, updated = 0, managed = 0;
 
         foreach (var line in lines.Skip(1)) // Skip(1) = skip the header row
         {
@@ -49,12 +48,15 @@ public static class CourseCsvImporter
                 courses.Add(course);
                 added++;
             }
+            else if (existing.EditedInAdmin)
+            {
+                managed++;
+                continue;   // #78: managed in Admin → Courses now (status, level, lessons); the CSV no longer wins
+            }
             else
             {
                 course.Id = existing.Id;
                 course.Instructor = existing.Instructor;
-                if (withLessons.Contains(existing.Id))
-                    (course.VideoCount, course.DurationMinutes) = (existing.VideoCount, existing.DurationMinutes);
                 db.Entry(existing).CurrentValues.SetValues(course);   // EF marks only the values that differ
                 if (db.Entry(existing).State != EntityState.Modified)
                     continue;   // unchanged: nothing to log
@@ -64,6 +66,8 @@ public static class CourseCsvImporter
         }
 
         await db.SaveChangesAsync();
+        if (managed > 0)   // #78: say it, so a fix in the CSV for these courses isn't silently lost
+            logger.LogInformation("Courses from {File}: {Managed} skipped (changed in Admin → Courses; fix them there)", Path.GetFileName(csvPath), managed);
         if (added + updated > 0)
             logger.LogInformation("Courses from {File}: {Added} added, {Updated} updated", Path.GetFileName(csvPath), added, updated);
     }

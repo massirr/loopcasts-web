@@ -63,7 +63,7 @@ public static partial class CourseCatalogue
         string.Join('\n', (text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
 
     /// Video count and total duration from the lessons (rounded to whole minutes). Called after adding or deleting a
-    /// lesson; the last lesson deleted → unknown (null). A catalogue course gets its CSV values back at the next start.
+    /// lesson; the last lesson deleted → unknown (null): the course is managed in the admin now (#78), not by the CSV.
     public static void Recalculate(Course course)
     {
         if (course.Videos.Count == 0)

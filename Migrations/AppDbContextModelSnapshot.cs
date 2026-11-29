@@ -59,6 +59,9 @@ namespace LoopCastsWeb.Migrations
                     b.Property<int?>("DurationMinutes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("EditedInAdmin")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Instructor")
                         .IsRequired()
                         .HasColumnType("TEXT");
