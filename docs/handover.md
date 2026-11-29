@@ -22,16 +22,17 @@ Last update: **29/11/2026**.
 - Open PRs, merge in order: #74 = #63 Admin → Courses (lessons, migration `AddVideos`) → #77 = #75 chat assistant
   quotes incl.-VAT prices (eval 17/18; #76 = card-warning flake) → PR for #78 course status/level in Admin
   (migration `AddCourseEditedInAdmin`). Each is stacked on the previous one.
-- Next (agreed direction 29/11): n8n for the live site via **Tailscale Funnel** to the laptop (only `/webhook/`
-  public; n8n mails stay in local Mailpit; login mails stay on Mailtrap). ADR 0005 + issue to write.
+- PR for #80 (stacked on #78): live site uses the laptop's n8n via **Tailscale Funnel** (ADR 0005, docs/n8n.md §6).
+  No code change. **Koze's steps:** enable Funnel, `tailscale funnel --bg --set-path /webhook http://127.0.0.1:5678/webhook`,
+  Azure `N8n__WebhookUrl` / `N8n__Secret` / `Chat__Url`, `.env` live values, re-import the assistant workflow.
+  Then the manual check in `docs/specs/done/80-n8n-tailscale.md`. Demo: laptop awake (`caffeinate -dis`).
 - Leftover: `Course.Price` (CSV `single_price`) imported but unused.
 
 ## Roadmap after that (one issue = one PR)
 1. MCP server in the site: `add_course` / `add_video`, reusing `CourseCatalogue` rules (C# SDK = new package: ask first). Issue to come.
 2. Newsletter (Yasmine): subscribe + one-click unsubscribe in code, sending via n8n. Issue to come.
 3. #62 Lesson page with AI presenter (SVG/CSS, members only, demo, €0). Uses the `Videos` table from #63.
-4. n8n for the live site: Tailscale Funnel to the laptop (€0); Azure Container Apps (no ACR needed) = paid alternative.
-5. Later, paid: chatbot on Microsoft Fabric.
+4. Later, paid: chatbot on Microsoft Fabric.
 - Team from the handbook: Marieke De Smet (founder, records, invoicing), Lotte Janssens (orders, accounts,
   support), Pieter Claes (editing, upload, catalogue), Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe
   (website).
