@@ -18,17 +18,17 @@ Last update: **29/11/2026**.
 ## Done on 29/11 (merged)
 - #66 login 1 h sliding + reset-link warning · #67 prices incl. VAT · #68 single course by level (29/39/49 excl. VAT,
   by level in code, not the catalogue `single_price` column: Koze to confirm in review).
-- Open: PR for #72 (Order summary shows the chosen course's price instead of "from").
+- #72 Order summary shows the chosen course's price (merged).
+- Open: PR for #63 Admin → Courses (courses + lessons, migration `AddVideos`).
 - Leftovers: n8n assistant system prompt still says "prices are excl. VAT" (true for its tool; update with the next
   assistant change + rerun `n8n/eval/`); `Course.Price` unused until #63.
 
 ## Roadmap after that (one issue = one PR)
-1. #63 Video (lesson) table + Admin → Courses (Pieter: catalogue, chapters, durations).
-2. MCP server in the site: `add_course` / `add_video` (C# SDK = new package: ask first). Issue to come.
-3. Newsletter (Yasmine): subscribe + one-click unsubscribe in code, sending via n8n. Issue to come.
-4. #62 Lesson page with AI presenter (SVG/CSS, members only, demo, €0). Depends on #63.
-5. Host n8n (Docker → ACR → Azure) so invoice/reminder mails work live; Tailscale Funnel = demo fallback.
-6. Later, paid: chatbot on Microsoft Fabric.
+1. MCP server in the site: `add_course` / `add_video`, reusing `CourseCatalogue` rules (C# SDK = new package: ask first). Issue to come.
+2. Newsletter (Yasmine): subscribe + one-click unsubscribe in code, sending via n8n. Issue to come.
+3. #62 Lesson page with AI presenter (SVG/CSS, members only, demo, €0). Uses the `Videos` table from #63.
+4. Host n8n (Docker → ACR → Azure) so invoice/reminder mails work live; Tailscale Funnel = demo fallback.
+5. Later, paid: chatbot on Microsoft Fabric.
 - Team from the handbook: Marieke De Smet (founder, records, invoicing), Lotte Janssens (orders, accounts,
   support), Pieter Claes (editing, upload, catalogue), Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe
   (website).

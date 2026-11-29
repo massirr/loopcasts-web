@@ -1,0 +1,104 @@
+@page
+@model LoopCastsWeb.Pages.Admin.CourseModel
+@using LoopCastsWeb.Services
+@{
+    var c = Model.Course;
+    ViewData["Title"] = c.Title;
+}
+
+<div class="page admin">
+    <partial name="_AdminNav" />
+
+    <section class="section" aria-labelledby="course-title">
+        <header class="page-head">
+            <p class="small"><a asp-page="/Admin/Courses">All courses</a></p>
+            <h1 id="course-title" class="wrap-any">@c.Title</h1>
+            <p class="row num">
+                <span class="lvl lvl-@c.Level.ToString().ToLowerInvariant()">@c.Level</span>
+                <span>@c.Status</span>
+                @if (c.VideoCount is int videos) { <span>@videos @(videos == 1 ? "video" : "videos")</span> }
+                @if (c.DurationText is string duration) { <span>@duration</span> }
+            </p>
+        </header>
+        @if (Model.Message is not null)
+        {
+            <p class="flash flash-ok" role="status"><span>@Model.Message</span></p>
+        }
+
+        @if (c.Videos.Count == 0)
+        {
+            <p class="muted">No lessons yet. Until you add the first lesson, the video count and duration come from the old catalogue file (if the course is in it).</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th class="end">#</th><th>Lesson</th><th class="end">Duration</th><th>Chapters</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var v in c.Videos)
+                        {
+                            var chapters = v.Chapters.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                            <tr>
+                                <td class="end num">@v.Position</td>
+                                <td class="wrap-any"><strong>@v.Title</strong></td>
+                                <td class="end num">@CourseCatalogue.FormatDuration(v.DurationSeconds)</td>
+                                <td class="small wrap-any">
+                                    @foreach (var line in chapters) { <div>@line</div> }
+                                </td>
+                                <td>
+                                    @if (v.Status == VideoStatus.Live) { <span class="status status-ok">Live</span> }
+                                    else { <span class="status status-warn">Being generated</span> }
+                                </td>
+                                <td class="end">
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@c.Id" asp-route-videoId="@v.Id">
+                                        <button type="submit" class="btn-outline btn-small" aria-label="Delete lesson @v.Position @v.Title">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="section" aria-labelledby="add-title">
+        <h2 id="add-title">Add a lesson</h2>
+        <form method="post" asp-page-handler="Add" asp-route-id="@c.Id" class="form card" novalidate>
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+            <div class="field">
+                <label asp-for="Input.Title">Title</label>
+                <input asp-for="Input.Title" autocomplete="off" />
+                <span asp-validation-for="Input.Title"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Position">Position <span class="field-hint">1 = first lesson</span></label>
+                <input asp-for="Input.Position" type="number" min="1" max="999" inputmode="numeric" />
+                <span asp-validation-for="Input.Position"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Duration">Duration <span class="field-hint">minutes:seconds, like 05:30</span></label>
+                <input asp-for="Input.Duration" placeholder="05:30" autocomplete="off" />
+                <span asp-validation-for="Input.Duration"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Chapters">Chapters <span class="field-hint">one per line: time, then title, like 02:10 Setup</span></label>
+                <textarea asp-for="Input.Chapters" rows="5" placeholder="00:00 Introduction&#10;02:10 Setup"></textarea>
+                <span asp-validation-for="Input.Chapters"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Status">Status</label>
+                <select asp-for="Input.Status">
+                    <option value="@VideoStatus.Live">Live</option>
+                    <option value="@VideoStatus.BeingGenerated">Being generated</option>
+                </select>
+                <span asp-validation-for="Input.Status"></span>
+            </div>
+            <div><button type="submit" class="btn-ink">Add lesson</button></div>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

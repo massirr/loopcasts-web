@@ -13,6 +13,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<Video> Videos => Set<Video>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,5 +29,9 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         // The database itself refuses duplicates: no invoice number twice, max. one invoice per order
         modelBuilder.Entity<Invoice>().HasIndex(i => i.Number).IsUnique();
         modelBuilder.Entity<Invoice>().HasIndex(i => i.OrderId).IsUnique();
+
+        // #63: lessons; one position per course, status readable as text
+        modelBuilder.Entity<Video>().HasIndex(v => new { v.CourseId, v.Position }).IsUnique();
+        modelBuilder.Entity<Video>().Property(v => v.Status).HasConversion<string>();
     }
 }
