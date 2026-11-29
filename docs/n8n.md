@@ -100,7 +100,10 @@ credential "Groq"), **Chat memory (per session)**
   assistant isn't available right now. See courses or prices, or mail support@…";
 - JSON or a code block → "Sorry, I couldn't answer that properly. See courses or prices, or mail support@…";
 - a bare `/Pricing`, `/Order?plan=…`, `/Identity/…` path, a relative link or a link to another host → a markdown link
-  on `LOOPCASTS_PUBLIC_URL`.
+  on `LOOPCASTS_PUBLIC_URL`;
+- a card or bank number in the visitor's question (#76) → the answer always starts with "Never share card or bank
+  details in a chat…" plus the Pricing link (unless the model already warned), and any such number in the answer
+  becomes `[hidden]`. The model refused the card but skipped the warning in 2 of 3 eval runs; a prompt can't promise it.
 
 The Chat Trigger answers with the output of the **last node** (Respond: *When Last Node Finishes*), so the visitor
 gets the checked text, not the agent's raw answer. Every URL the site's API gives is already full (`App:BaseUrl`):
