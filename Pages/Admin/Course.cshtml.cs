@@ -28,6 +28,7 @@ public class CourseModel : PageModel
         public int Position { get; set; }
         [Required(ErrorMessage = "Enter the duration, like 05:30.")]
         public string Duration { get; set; } = "";
+        [StringLength(4000, ErrorMessage = "Keep the chapters under 4000 characters.")]
         public string? Chapters { get; set; }
         public VideoStatus Status { get; set; }
     }
@@ -48,50 +49,27 @@ public class CourseModel : PageModel
         return Page();
     }
 
-    private int NextPosition() => Course.Videos.Count == 0 ? 1 : Course.Videos.Max(v => v.Position) + 1;   // next free spot
+    private int NextPosition() => CourseCatalogue.NextPosition(Course);   // next free spot
 
     public async Task<IActionResult> OnPostAddAsync(int id)
     {
         if (!await LoadAsync(id)) return NotFound();
 
-        Input.Title = Input.Title?.Trim() ?? "";
-        var seconds = CourseCatalogue.ParseDuration(Input.Duration);
-        if ((seconds is null || seconds == 0) && !string.IsNullOrWhiteSpace(Input.Duration))   // empty: [Required] already says so
-            ModelState.AddModelError("Input.Duration", "Enter the duration as minutes:seconds, like 05:30 (or 1:02:03).");
-        if (Course.Videos.Any(v => v.Position == Input.Position))
-            ModelState.AddModelError("Input.Position", $"Position {Input.Position} is already used in this course.");
-        if (!Enum.IsDefined(Input.Status))
-            ModelState.AddModelError("Input.Status", "Choose a status from the list.");
-        if (seconds is int length)
-            foreach (var error in CourseCatalogue.CheckChapters(Input.Chapters, length))
-                ModelState.AddModelError("Input.Chapters", error);
-
+        // #84: the rules live in CourseCatalogue (shared with the MCP tools); a field [Required] already flagged keeps one message
+        var input = new CourseCatalogue.LessonInput(Input.Title, Input.Position, Input.Duration, Input.Chapters, Input.Status);
+        var flagged = ModelState.Where(e => e.Value!.Errors.Count > 0).Select(e => e.Key).ToHashSet();   // by [Required] etc.
+        foreach (var p in CourseCatalogue.CheckLesson(Course, input))
+            if (!flagged.Contains($"Input.{p.Field}"))
+                ModelState.AddModelError($"Input.{p.Field}", p.Message);
         if (!ModelState.IsValid) return Page();
 
-        Course.Videos.Add(new Video
+        var (video, problems) = await CourseCatalogue.AddLessonAsync(_db, Course, input);
+        if (video is null)   // position taken at the same moment
         {
-            Title = Input.Title,
-            Position = Input.Position,
-            DurationSeconds = seconds!.Value,
-            Chapters = CourseCatalogue.CleanChapters(Input.Chapters),
-            Status = Input.Status,
-        });
-        CourseCatalogue.Recalculate(Course);
-        Course.EditedInAdmin = true;   // #78: lessons → totals from the admin, the CSV import leaves this course alone
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException)   // someone else took this position at the same moment (unique index)
-        {
-            var unsaved = Course.Videos.Single(v => v.Id == 0);
-            Course.Videos.Remove(unsaved);
-            _db.Entry(unsaved).State = EntityState.Detached;   // not saved: don't show it in the table
-            CourseCatalogue.Recalculate(Course);
-            ModelState.AddModelError("Input.Position", $"Position {Input.Position} was just taken. Choose another one.");
+            foreach (var p in problems) ModelState.AddModelError($"Input.{p.Field}", p.Message);
             return Page();
         }
-        Message = $"Lesson \"{Input.Title}\" added.";
+        Message = $"Lesson \"{video.Title}\" added.";
         return RedirectToPage(new { id });
     }
 

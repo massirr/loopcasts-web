@@ -26,7 +26,8 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Services/OldDataImport.cs` | One-time import of the old orders sheet + invoice register (clean, report, idempotent); UI `/Admin/Import` |
 | `Services/OldMemberImport.cs` | One-time import of the old website's `users` table (.sql): Account (plan on the account, no order) + Member login without password. Never reads the password column |
 | `Services/WorkflowThumb.cs` | Course → workflow thumbnail geometry (pure, unit-tested); drawn by `Pages/Shared/_WorkflowThumb` |
-| `Models/Video.cs`, `Services/CourseCatalogue.cs` | Lessons (#63): `Video` per course (unique position, `mm:ss` duration, chapters "mm:ss Title"); `CourseCatalogue` = duration/chapter rules + `Recalculate` (course video count + duration from its lessons) |
+| `Models/Video.cs`, `Services/CourseCatalogue.cs` | Lessons (#63): `Video` per course (unique position, `mm:ss` duration, chapters "mm:ss Title"); `CourseCatalogue` = duration/chapter rules + `Recalculate` (course video count + duration from its lessons); since #84 also `CheckCourseAsync`/`AddCourseAsync`/`CheckLesson`/`AddLessonAsync`, shared by Admin → Courses and the MCP tools |
+| `Api/McpTools.cs` | MCP server (#84) at `/mcp` (SDK `ModelContextProtocol.AspNetCore`, stateless HTTP): `list_courses`, `add_course` (always draft), `add_video`. Header `X-LoopCasts-Mcp-Key` = `Mcp:Key`, none set = 401. Connect: `docs/mcp.md` |
 | `Services/LoginCookie.cs` | Login lifetime (#66): 1 h sliding, also for "Keep me logged in" |
 | `Services/AccountExpiry.cs` | Deactivates accounts past `EndsOn`; `ExpireAccountsService` runs it at startup + every 24h |
 | `Pages/` | Index, Courses, Pricing, Order (form; single course priced by level, #68), Pay (Stripe; mock only in Development without a key, #60), OrderThanks |

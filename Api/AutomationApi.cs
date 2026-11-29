@@ -20,10 +20,13 @@ public static class AutomationApi
         api.MapPost("/reminded", Reminded);
     }
 
-    public static bool Authorized(HttpRequest request, IConfiguration config)
+    public static bool Authorized(HttpRequest request, IConfiguration config) =>
+        SecretMatches(request.Headers[SecretHeader].ToString(), config["N8n:Secret"]);
+
+    /// No secret configured = closed. Also used for the MCP key (#84).
+    public static bool SecretMatches(string sent, string? secret)
     {
-        if (config["N8n:Secret"] is not { Length: > 0 } secret) return false;
-        var sent = request.Headers[SecretHeader].ToString();
+        if (secret is not { Length: > 0 }) return false;
         // constant-time compare: the answer time doesn't tell how much of the secret was right
         return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(sent), Encoding.UTF8.GetBytes(secret));
     }
