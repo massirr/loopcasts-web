@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using LoopCastsWeb.Api;
 using LoopCastsWeb.Models;
+using LoopCastsWeb.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Configuration;
@@ -25,7 +26,7 @@ public class PublicApiTests
         var list = Assert.IsType<Ok<List<PublicApi.CourseInfo>>>(await PublicApi.Courses(db, Config)).Value!;
 
         var c = Assert.Single(list);
-        Assert.Equal(new PublicApi.CourseInfo("n8n basics", "Beginner", 12, "1 h 20 min", "https://shop.test/Courses"), c);
+        Assert.Equal(new PublicApi.CourseInfo("n8n basics", "Beginner", 12, "1 h 20 min", 35.09m, 29m, "https://shop.test/Courses"), c);   // beginner price (#68)
     }
 
     [Fact]
@@ -39,8 +40,9 @@ public class PublicApiTests
         Assert.Equal(Plans.All.Select(p => (p.Code, p.Price)), list.Select(p => (p.Code, p.PriceExclVat)));
         var yearly = list.Single(p => p.Code == "yearly");
         Assert.Equal(("per year", "https://shop.test/Order?plan=yearly"), (yearly.Period, yearly.OrderUrl));
-        // No "incl. Belgian VAT" price: VAT depends on country and company (FAQ), the model said "Belgian VAT is added" (#29)
-        Assert.DoesNotContain("Vat", string.Join(",", typeof(PublicApi.PlanInfo).GetProperties().Select(p => p.Name)).Replace("ExclVat", ""));
+        // Incl. VAT = exactly what the website shows (#67), from the same calculation; the model never calculates VAT
+        Assert.All(list, p => Assert.Equal(VatCalculator.ConsumerPrice(p.PriceExclVat), p.PriceInclVat));
+        Assert.Equal(18.15m, list.Single(p => p.Code == "monthly").PriceInclVat);
         Assert.Equal((5, true), (list.Single(p => p.Code == "team").Seats, list.Single(p => p.Code == "team").CompanyOnly));
     }
 

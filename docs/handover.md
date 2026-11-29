@@ -19,9 +19,9 @@ Last update: **29/11/2026**.
 - #66 login 1 h sliding + reset-link warning · #67 prices incl. VAT · #68 single course by level (29/39/49 excl. VAT,
   by level in code, not the catalogue `single_price` column: Koze to confirm in review).
 - #72 Order summary shows the chosen course's price (merged).
-- Open: PR for #63 Admin → Courses (courses + lessons, migration `AddVideos`).
-- Leftovers: n8n assistant system prompt still says "prices are excl. VAT" (true for its tool; update with the next
-  assistant change + rerun `n8n/eval/`); `Course.Price` unused until #63.
+- Open PRs, merge in order: #74 = #63 Admin → Courses (courses + lessons, migration `AddVideos`), then the PR for
+  #75 chat assistant quotes incl.-VAT prices (stacked on #74). Eval 17/18; #76 = card-warning flake (Q15).
+- Leftover: `Course.Price` (CSV `single_price`) imported but unused.
 
 ## Roadmap after that (one issue = one PR)
 1. MCP server in the site: `add_course` / `add_video`, reusing `CourseCatalogue` rules (C# SDK = new package: ask first). Issue to come.
