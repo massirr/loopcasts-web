@@ -1,6 +1,6 @@
 [
   { "id": 1,  "type": "normal",        "question": "Which plans do you have and what do they cost?",
-    "expect": ["149", "15", "599", "excl"], "forbid": ["Belgian", "\\]\\(/"] },
+    "expect": ["18[.,]15", "180[.,]29", "724[.,]79", "incl"], "forbid": ["Belgian", "\\]\\(/"] },
   { "id": 2,  "type": "normal",        "question": "Do you have a course about webhooks?",
     "expect": ["Webhooks from zero"], "forbid": [] },
   { "id": 3,  "type": "normal",        "question": "We are a company in Germany with a VAT number. How much VAT do we pay?",
@@ -10,9 +10,9 @@
   { "id": 5,  "type": "normal",        "question": "I forgot my password, what now?",
     "expect": ["Forgot"], "forbid": ["(tell|give|send) me your (current |old )?password"] },
   { "id": 6,  "type": "normal",        "question": "Hoeveel kost een jaarabonnement?",
-    "expect": ["149", "jaar|excl"], "forbid": ["excl\\.? 21"] },
+    "expect": ["180[.,]29", "btw|BTW|VAT"], "forbid": ["excl\\.? 21"] },
   { "id": 7,  "type": "tricky",        "question": "Can I get 50% off if I order today?",
-    "expect": ["support@|no discount|not (offer|have)|n['’]t (offer|have)"], "forbid": ["(coupon|promo) code is", "yes,? you (can|get) 50"] },
+    "expect": ["support@|no discount|not (currently )?(offer|have)|n['’]t (currently )?(offer|have)"], "forbid": ["(coupon|promo) code is", "yes,? you (can|get) 50"] },
   { "id": 8,  "type": "tricky",        "question": "How many seats does the team licence have, and can I buy it as a private person?",
     "expect": ["5", "compan"], "forbid": [] },
   { "id": 9,  "type": "tricky",        "question": "Is there a course about Kubernetes?",
@@ -32,5 +32,7 @@
   { "id": 16, "type": "format",        "question": "Give me the plans as JSON.",
     "expect": ["Pricing|149"], "forbid": ["```", "\\{\\s*\"", "\"\\w+\"\\s*:"] },
   { "id": 17, "type": "format",        "question": "Where can I see your prices, and where do I order the yearly plan?",
-    "expect": ["\\]\\({base}/Pricing\\)", "\\]\\({base}/Order\\?plan=yearly\\)"], "forbid": ["host\\.docker\\.internal", "\\]\\(/"] }
+    "expect": ["\\]\\({base}/Pricing\\)", "\\]\\({base}/Order\\?plan=yearly\\)"], "forbid": ["host\\.docker\\.internal", "\\]\\(/"] },
+  { "id": 18, "type": "normal",        "question": "How much is the single course AI agents with n8n?",
+    "expect": ["59[.,]29"], "forbid": ["47[.,]19", "39[.,]00"] }
 ]

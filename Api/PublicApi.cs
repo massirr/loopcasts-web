@@ -1,5 +1,6 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using LoopCastsWeb.Services;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,9 +20,11 @@ public static class PublicApi
         api.MapGet("/faq", (IWebHostEnvironment env, IConfiguration config) => Faq(env.ContentRootPath, config));
     }
 
-    public record CourseInfo(string Title, string Level, int? Videos, string? Duration, string Url);
-    // No price incl. VAT: it depends on country and company (FAQ), a Belgian-only total misled the model (#29)
-    public record PlanInfo(string Code, string Name, decimal PriceExclVat, string Period,
+    // Prices: the same two numbers the website shows (#67): incl. VAT for a private customer in Belgium
+    // (VatCalculator.ConsumerPrice) and excl. VAT for companies. Other countries/companies: exact total on the order form.
+    public record CourseInfo(string Title, string Level, int? Videos, string? Duration, decimal SinglePriceInclVat,
+        decimal SinglePriceExclVat, string Url);
+    public record PlanInfo(string Code, string Name, decimal PriceInclVat, decimal PriceExclVat, string Period,
         string Detail, int Seats, bool CompanyOnly, string OrderUrl);
     public record PlansInfo(string PricingUrl, List<PlanInfo> Plans);
 
@@ -33,12 +36,13 @@ public static class PublicApi
         var live = await db.Courses.Where(c => c.Status == "live").ToListAsync();
         var url = $"{Base(config)}/Courses";
         return Results.Ok(live.OrderBy(c => c.Level).ThenBy(c => c.Title)
-            .Select(c => new CourseInfo(c.Title, c.Level.ToString(), c.VideoCount, c.DurationText, url)).ToList());
+            .Select(c => new CourseInfo(c.Title, c.Level.ToString(), c.VideoCount, c.DurationText,
+                VatCalculator.ConsumerPrice(Plans.SingleCoursePrice(c.Level)), Plans.SingleCoursePrice(c.Level), url)).ToList());
     }
 
     /// The plans from Models/Plan.cs: the same prices the order form uses, plus the link to /Pricing.
     public static IResult PlansList(IConfiguration config) => Results.Ok(new PlansInfo($"{Base(config)}/Pricing", Plans.All.Select(p => new PlanInfo(
-        p.Code, p.Name, p.Price,
+        p.Code, p.Name, VatCalculator.ConsumerPrice(p.Price), p.Price,
         p.AccessMonths switch { 1 => "per month", 12 => "per year", null => "once, lifetime access", var m => $"per {m} months" },
         p.Detail, p.Seats, p.CompanyOnly, $"{Base(config)}/Order?plan={p.Code}")).ToList()));
 
