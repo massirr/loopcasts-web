@@ -10,7 +10,7 @@ public class Video
     public string Title { get; set; } = "";
     public int Position { get; set; }              // 1, 2, 3 … unique within the course (database index)
     public int DurationSeconds { get; set; }
-    public string Chapters { get; set; } = "";     // "mm:ss Title" per line, checked by CourseCatalogue.ParseChapters
+    public string Chapters { get; set; } = "";     // "mm:ss Title" per line, checked by CourseCatalogue.CheckChapters
     public VideoStatus Status { get; set; }
 }
 

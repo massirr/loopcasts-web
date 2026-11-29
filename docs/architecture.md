@@ -27,6 +27,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Services/OldMemberImport.cs` | One-time import of the old website's `users` table (.sql): Account (plan on the account, no order) + Member login without password. Never reads the password column |
 | `Services/WorkflowThumb.cs` | Course → workflow thumbnail geometry (pure, unit-tested); drawn by `Pages/Shared/_WorkflowThumb` |
 | `Models/Video.cs`, `Services/CourseCatalogue.cs` | Lessons (#63): `Video` per course (unique position, `mm:ss` duration, chapters "mm:ss Title"); `CourseCatalogue` = duration/chapter rules + `Recalculate` (course video count + duration from its lessons) |
+| `Pages/Lesson` | Lesson page (#62): `/Lesson/{courseId}/{n}`, illustrated presenter + fake progress through the chapters (nothing stored, no external service). Access = `CustomerData.CanWatchAsync` (`Subscription.Opens`, same rule as the Lessons list on /My); no access → 403 message |
 | `Services/LoginCookie.cs` | Login lifetime (#66): 1 h sliding, also for "Keep me logged in" |
 | `Services/AccountExpiry.cs` | Deactivates accounts past `EndsOn`; `ExpireAccountsService` runs it at startup + every 24h |
 | `Pages/` | Index, Courses, Pricing, Order (form; single course priced by level, #68), Pay (Stripe; mock only in Development without a key, #60), OrderThanks |
