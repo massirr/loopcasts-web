@@ -61,4 +61,15 @@ public class VatCalculatorTests
         // 0.50 * 21% = 0.105 → 0.11 (banker's rounding would give 0.10)
         Assert.Equal(0.11m, VatCalculator.Calculate(0.50m, "BE", false, null).VatAmount);
     }
+
+    // #67: the price on Pricing/Courses/Order is what a Belgian private customer pays at checkout
+    [Theory]
+    [InlineData(15, 18.15)]
+    [InlineData(149, 180.29)]
+    [InlineData(39, 47.19)]
+    public void ConsumerPrice_EqualsBelgianPrivateCheckoutTotal(decimal excl, decimal shown)
+    {
+        Assert.Equal(shown, VatCalculator.ConsumerPrice(excl));
+        Assert.Equal(VatCalculator.Calculate(excl, "BE", false, null).Total, VatCalculator.ConsumerPrice(excl));
+    }
 }

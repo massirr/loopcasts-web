@@ -8,7 +8,7 @@
 <div class="page">
     <header class="page-head">
         <h1>Pricing</h1>
-        <p>All prices excl. VAT. You see the total with VAT before you pay.</p>
+        <p>Prices incl. 21% VAT. Ordering as a company with a VAT number in another EU country, or from outside the EU? You see your exact total before you pay.</p>
     </header>
 
     <div class="plans">
@@ -16,7 +16,8 @@
         {
             <article class="card plan">
                 <h2>@plan.Name</h2>
-                <p class="price num">@($"€{plan.Price:0}") <span class="muted small">@Per(plan)</span></p>
+                <p class="price num">@($"€{VatCalculator.ConsumerPrice(plan.Price):0.00}") <span class="muted small">@Per(plan)</span></p>
+                <p class="muted small num">@($"€{plan.Price:0.00}") excl. VAT for companies</p>
                 <p class="muted">@plan.Detail</p>
                 @if (plan.Seats > 1)
                 {

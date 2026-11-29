@@ -20,7 +20,7 @@
     {
         @* Outline, not yellow: many cards per screen, and the yellow button is the one main action (loopcasts-ui §1) *@
         <a class="btn-outline btn-small course-buy" asp-page="/Order" asp-route-plan="single" asp-route-course="@Model.Id">
-            <span>Buy<span class="visually-hidden"> @Model.Title</span> for @($"€{single.Price:0}")</span>
+            <span>Buy<span class="visually-hidden"> @Model.Title</span> for @($"€{VatCalculator.ConsumerPrice(single.Price):0.00}") incl. VAT</span>
         </a>
     }
     else
