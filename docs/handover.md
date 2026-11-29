@@ -16,10 +16,12 @@ Last update: **29/11/2026**.
   live site only for demo rehearsals.
 
 ## Open PRs (Koze reviews them together; merge in this order)
-1. #66 Session timeout 1 h sliding + reset-link warning (`feat/66-session-timeout`).
-2. #67 Prices incl. VAT from the start (from `main`).
-3. #68 Price per course level (stacked on #67; GitHub retargets it to `main` after #67 merges).
+1. PR #69 = #66 Session timeout 1 h sliding + reset-link warning (base `main`).
+2. PR #70 = #67 Prices incl. VAT from the start (stacked on #69).
+3. PR #71 = #68 Price per course level (stacked on #70). Merging + deleting a branch retargets the next PR to `main`.
 Manual checks for each are in the spec under `docs/specs/done/`.
+**Decision to confirm (#68):** single-course price by level in code (29/39/49), not the catalogue `single_price` column.
+Leftovers: n8n assistant system prompt still says "prices are excl. VAT" (true for its tool); `Course.Price` unused until #63.
 
 ## Roadmap after that (one issue = one PR)
 1. #63 Video (lesson) table + Admin → Courses (Pieter: catalogue, chapters, durations).

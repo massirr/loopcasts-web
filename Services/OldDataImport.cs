@@ -74,7 +74,11 @@ public class OldDataImport
             if (price is null) { Add(Level.Skipped, where, $"{name}: price '{r["price_excl"]}' not readable"); continue; }
             if (r["price_excl"] != price.Value.ToString("0.##", CultureInfo.InvariantCulture))
                 Add(Level.Fixed, where, $"price '{r["price_excl"]}' → {price:0.00}");
-            if (price != plan.Price) Add(Level.Warning, where, $"price {price:0.00} ≠ {plan.Name} price {plan.Price:0.00} (kept)");
+            // #68: a single course has a price per level, so any of those is a known price
+            var known = plan.Code == "single"
+                ? Enum.GetValues<CourseLevel>().Select(Plans.SingleCoursePrice).Contains(price.Value)
+                : price == plan.Price;
+            if (!known) Add(Level.Warning, where, $"price {price:0.00} ≠ {plan.Name} price {plan.Price:0.00} (kept)");
 
             var company = r["company"] is { Length: > 0 } c ? c : null;
             var vatNumber = r["vat_number"] is { Length: > 0 } v ? Regex.Replace(v, @"[\s.]", "").ToUpperInvariant() : null;

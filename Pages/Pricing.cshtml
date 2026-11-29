@@ -16,7 +16,7 @@
         {
             <article class="card plan">
                 <h2>@plan.Name</h2>
-                <p class="price num">@($"€{VatCalculator.ConsumerPrice(plan.Price):0.00}") <span class="muted small">@Per(plan)</span></p>
+                <p class="price num">@(plan.Code == "single" ? "from " : "")@($"€{VatCalculator.ConsumerPrice(plan.Price):0.00}") <span class="muted small">@Per(plan)</span></p>
                 <p class="muted small num">@($"€{plan.Price:0.00}") excl. VAT for companies</p>
                 <p class="muted">@plan.Detail</p>
                 @if (plan.Seats > 1)
