@@ -136,6 +136,17 @@ public class AdminCoursesTests
         Assert.Equal(1, await Db.Videos.CountAsync());
     }
 
+    [Fact]   // #84 review: the shared rules must not collapse several chapter errors into one
+    public async Task AddLesson_TwoBadChapterLines_BothShown()
+    {
+        var course = await NewCourse();
+        var page = Page(new() { Title = "Intro", Position = 1, Duration = "05:30", Chapters = "Setup\n09:00 Late" });
+
+        await page.OnPostAddAsync(course.Id);
+
+        Assert.Equal(2, page.ModelState["Input.Chapters"]!.Errors.Count);
+    }
+
     [Fact]
     public async Task DeleteLesson_OtherCoursesLesson_NotFound()
     {

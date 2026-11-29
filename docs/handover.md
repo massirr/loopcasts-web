@@ -29,7 +29,7 @@ Last update: **29/11/2026**.
 - Leftover: `Course.Price` (CSV `single_price`) imported but unused.
 
 ## Roadmap after that (one issue = one PR)
-1. MCP server in the site: `add_course` / `add_video`, reusing `CourseCatalogue` rules (C# SDK = new package: ask first). Issue to come.
+1. PR for #84 MCP server at `/mcp` (`list_courses`, `add_course` = draft, `add_video`; key `Mcp:Key`, docs/mcp.md). Koze: set `Mcp__Key` on Azure to use it live.
 2. Newsletter (Yasmine): subscribe + one-click unsubscribe in code, sending via n8n. Issue to come.
 3. #62 Lesson page `/Lesson/{course}/{n}` with AI presenter: PR open (base main), linked from /My. Koze to confirm the
    agent decisions in `docs/specs/done/62-lesson-page.md` Notes (403 message, drafts 404, admins may view).

@@ -51,6 +51,8 @@ builder.Services.AddHttpClient<N8nNotifier>(client => client.Timeout = TimeSpan.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IEmailSender, LoginEmailSender>();
 builder.Services.AddHostedService<ExpireAccountsService>();   // nightly: switch off expired accounts
+// MCP server (#84): AI assistants add courses/lessons with the admin's rules (Api/McpTools.cs). Stateless HTTP.
+builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools([typeof(LoopCastsWeb.Api.McpTools)]);
 
 var app = builder.Build();
 
@@ -105,6 +107,11 @@ app.MapPost("/webhooks/stripe", async (HttpRequest request, StripeService stripe
 app.MapAutomationApi();
 // Read-only public data (courses, plans, FAQ) for the chat assistant
 app.MapPublicApi();
+// MCP server (#84): only with the Mcp:Key in the X-LoopCasts-Mcp-Key header; no key configured = closed (401)
+app.MapMcp("/mcp").AddEndpointFilter(async (context, next) =>
+    LoopCastsWeb.Api.McpTools.Authorized(context.HttpContext.Request, app.Configuration)
+        ? await next(context)
+        : Results.Unauthorized());
 
 app.MapRazorPages()
    .WithStaticAssets();

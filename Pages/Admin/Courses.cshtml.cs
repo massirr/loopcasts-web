@@ -40,25 +40,18 @@ public class CoursesModel : PageModel
 
     public async Task<IActionResult> OnPostAddAsync()
     {
-        Input.Title = Input.Title?.Trim() ?? "";
-        if (!Enum.IsDefined(Input.Level))
-            ModelState.AddModelError("Input.Level", "Choose a level from the list.");
-        if (!CourseCatalogue.CourseStatuses.Contains(Input.Status))
-            ModelState.AddModelError("Input.Status", "Choose a status from the list.");
-        // Same title check as the catalogue import: case and spaces don't count
-        var key = Input.Title.ToLowerInvariant();
-        if ((await _db.Courses.Select(c => c.Title).ToListAsync()).Any(t => t.Trim().ToLowerInvariant() == key))
-            ModelState.AddModelError("Input.Title", "A course with this title already exists.");
-
+        // #84: the rules live in CourseCatalogue (shared with the MCP tools)
+        var flagged = ModelState.Where(e => e.Value!.Errors.Count > 0).Select(e => e.Key).ToHashSet();   // by [Required] etc.
+        foreach (var p in await CourseCatalogue.CheckCourseAsync(_db, Input.Title, Input.Level, Input.Status))
+            if (!flagged.Contains($"Input.{p.Field}"))
+                ModelState.AddModelError($"Input.{p.Field}", p.Message);
         if (!ModelState.IsValid)
         {
             await LoadAsync();
             return Page();
         }
 
-        var course = new Course { Title = Input.Title, Level = Input.Level, Status = Input.Status };
-        _db.Courses.Add(course);
-        await _db.SaveChangesAsync();
+        var course = (await CourseCatalogue.AddCourseAsync(_db, Input.Title, Input.Level, Input.Status)).Course!;
         Message = $"Course \"{course.Title}\" added. Add its lessons below.";
         return RedirectToPage("/Admin/Course", new { id = course.Id });
     }
