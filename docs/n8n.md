@@ -18,6 +18,7 @@ nobody gets locked out when n8n is down (#27). What goes where, and why: [ADR 00
 | The site, seen from n8n | `http://host.docker.internal:5180` (`LOOPCASTS_SITE_URL`) |
 | The site, seen by a visitor (chat links) | `http://localhost:5180` (`LOOPCASTS_PUBLIC_URL`; on a server: the public address = the site's `App:BaseUrl`) |
 | Workflows / credentials | `n8n/workflows/*.json`, `n8n/credentials/*.json` (no secrets: the Groq key is added in the UI) |
+| The live site using this n8n (Tailscale Funnel) | §6 below, [ADR 0005](decisions/0005-n8n-via-tailscale-funnel.md) |
 | Chat assistant (FAQ, prompt, tests) | `n8n/knowledge/`, `n8n/eval/`, `docs/ai-evaluation.md` |
 
 ## 1. First time
@@ -88,7 +89,7 @@ docker compose exec -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id lcRenew
 (the extra port: the running n8n already uses the default one). Run it twice: the second run sends nothing.
 
 ## 5. Workflow "LoopCasts assistant" (`lcAssistant00001`): the chat on the site
-`Chat on the website` (Chat Trigger, public, embedded, only http://localhost:5180 may embed it)
+`Chat on the website` (Chat Trigger, public, embedded, only http://localhost:5180 and the live site may embed it)
 → **LoopCasts assistant** (AI Agent, rules in `n8n/knowledge/system-prompt.md`)
 with **Model (swap here)** (Groq `openai/gpt-oss-120b`, temperature 0.2, max 2000 tokens, retry 3× on failure,
 credential "Groq"), **Chat memory (per session)**
@@ -151,12 +152,54 @@ The model is one node, so nothing else changes:
 4. Run `node n8n/eval/run-eval.mjs <chat URL>` again and compare with the Groq results.
 Why: with Azure the prompts are not used to train models and stay in the EU region you choose (see docs/ai-evaluation.md).
 
-## 6. On a server (later)
-Same workflows on a hosted n8n; replace the Mailpit credential with a real SMTP account, set `LOOPCASTS_SITE_URL`
-to the public site and `N8n:WebhookUrl` to the public n8n webhook. Without `N8n:WebhookUrl` the site still works:
-no invoice e-mail is sent and the set-password link stays on the OrderThanks page.
-The site needs its own `Smtp:Host`/`Smtp:Port`/`Smtp:From` (App Service settings) for the login e-mails; a real
-server also needs a login + TLS, which `LoginEmailSender` doesn't do yet.
+## 6. The live site uses this n8n (Tailscale Funnel, #80)
+Hosting n8n itself on a server later: [ADR 0005](decisions/0005-n8n-via-tailscale-funnel.md) → Consequences.
+The live site on Azure talks to the n8n on this laptop through **Tailscale Funnel**: a public https address
+(`https://<mac>.<tailnet>.ts.net`) that forwards **only `/webhook/…`** to n8n. The editor stays private.
+Why this and not n8n on Azure: [ADR 0005](decisions/0005-n8n-via-tailscale-funnel.md).
+
+| Mail | Goes to | Why |
+|---|---|---|
+| Invoice + renewal reminder (n8n) | **local Mailpit** (http://localhost:8025) | no quota, nothing reaches a real inbox |
+| Login e-mails (site) | **Mailtrap** sandbox (#64) | must work when the laptop is off |
+
+Laptop off or asleep → the site still works; only the invoice e-mail (logged as a warning), the chat and the
+08:00 reminder are skipped. After paying, the customer may wait up to 10 s (the site's n8n timeout), and the chat
+bubble still shows but fails: empty `Chat__Url` hides it. Without `N8n__WebhookUrl` no invoice e-mail is sent and the
+set-password link stays on the OrderThanks page. During a demo: `caffeinate -dis` in a terminal keeps the Mac awake.
+
+### First time
+1. `tailscale funnel --bg --set-path /webhook http://127.0.0.1:5678/webhook`. The first time it prints a link:
+   open it and allow Funnel (and HTTPS certificates) for this Mac in the Tailscale admin console, then run it again.
+2. `tailscale funnel status` shows the address (`https://<mac>.<tailnet>.ts.net/webhook`). Check from outside:
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://<mac>.<tailnet>.ts.net/            # 404: editor not public
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<mac>.<tailnet>.ts.net/webhook/loopcasts   # 200: n8n answers (no secret → ignored)
+   ```
+   404 on the second line = the path mapping is wrong: compare with `tailscale funnel status`.
+   **Every published workflow with a Webhook or Chat Trigger is public now**: give each new one its own secret check.
+   `LOOPCASTS_SECRET` also opens the live `/api/automation/*` (customer e-mails): leaked → new value in `.env` and Azure.
+3. Azure → App Service → **Environment variables** (or `az webapp config appsettings set`, see `docs/deploy-azure.md`):
+   | Setting | Value |
+   |---|---|
+   | `N8n__WebhookUrl` | `https://<mac>.<tailnet>.ts.net/webhook/loopcasts` |
+   | `N8n__Secret` | the `LOOPCASTS_SECRET` from `.env` (type it, never print it) |
+   | `Chat__Url` | `https://<mac>.<tailnet>.ts.net/webhook/6f0d3c1e-2b7a-4c8e-9a51-1c2d3e4f5a60/chat` |
+   Don't commit the `ts.net` address: it names this Mac. It only lives in Azure and `.env`.
+4. Load the current assistant workflow (its *Allowed origins* includes the live site): run the `import:workflow`,
+   `publish:workflow` and `restart` lines of §1 again.
+
+### Switch local ↔ live
+n8n calls the site back (reminder API, chat tools, chat links), so it must know **which** site. In `.env`:
+```bash
+# live: n8n works for https://loopcasts-koze.azurewebsites.net
+LOOPCASTS_SITE_URL=https://loopcasts-koze.azurewebsites.net
+LOOPCASTS_PUBLIC_URL=https://loopcasts-koze.azurewebsites.net
+# local: remove (or comment out) both lines → back to dotnet watch on port 5180
+```
+Then `docker compose up -d` (recreates n8n with the new values; workflows and logins stay in the volume).
+The Funnel itself can stay on: `tailscale funnel reset` turns it off.
+In live mode the local site can still send invoice e-mails, but reminders and chat links go to the live site.
 
 Optional: an *HTML → PDF* node (e.g. Gotenberg) on `invoiceUrl` to attach a PDF. The link is enough for the prototype.
 

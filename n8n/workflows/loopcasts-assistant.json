@@ -7,7 +7,7 @@
         "public": true,
         "mode": "webhook",
         "options": {
-          "allowedOrigins": "http://localhost:5180",
+          "allowedOrigins": "http://localhost:5180,https://loopcasts-koze.azurewebsites.net",
           "responseMode": "lastNode"
         }
       },
