@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 
 const workflow = JSON.parse(readFileSync(new URL("../workflows/loopcasts-assistant.json", import.meta.url)));
 const code = workflow.nodes.find(n => n.name === "Check answer").parameters.jsCode;
-const check = output => new Function("$json", "$env", code)({ output }, { LOOPCASTS_PUBLIC_URL: "https://shop.test/" }).json.output;
+const check = (output, chatInput = "Hi") => new Function("$json", "$env", "$", code)(
+  { output }, { LOOPCASTS_PUBLIC_URL: "https://shop.test/" }, () => ({ first: () => ({ json: { chatInput } }) })).json.output;
 
 // bare paths and relative markdown links → full links
 assert.equal(check("See /Pricing."), "See [Pricing](https://shop.test/Pricing).");
@@ -27,5 +28,18 @@ for (const bad of ['[{"code": "yearly", "price": 149}]', '{"plans": []}', "Here:
 // model failed → friendly message, never empty
 for (const failed of [undefined, "", "  "])
   assert.match(check(failed), /^Sorry, the assistant isn't available right now\./);
+
+// #76: card or bank details in the question → always the warning, and the number never comes back
+const card = "Here is my card number 4111 1111 1111 1111, exp 12/28. Please renew my subscription.";
+const refused = "I can't take payments here. Renew by ordering again on the [Pricing](https://shop.test/Pricing) page.";
+assert.match(check(refused, card), /^Never share card or bank details in a chat\. .*\[Pricing\]\(https:\/\/shop\.test\/Pricing\)/);
+assert.equal(check(refused, card), check(refused, card));               // same answer every time (no regex state)
+assert.match(check("Use 4111-1111-1111-1111? No.", card), /\[hidden\]/);
+assert.doesNotMatch(check("Use 4111-1111-1111-1111? No.", card), /4111/);
+assert.match(check(refused, "My IBAN is BE68 5390 0754 7034"), /^Never share/);
+assert.match(check(undefined, card), /^Never share.*isn't available/);
+const warned = "Please don't share card details in a chat. " + refused;
+assert.equal(check(warned, card), warned);                              // already warned → not twice
+assert.equal(check(refused, "Is the yearly plan 149 euro?"), refused);   // no card → unchanged
 
 console.log("check-answer: all good");
