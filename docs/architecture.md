@@ -7,7 +7,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 |---|---|
 | `Models/` | `Course`, `Order`, `Invoice`, `Account` (DB entities); `Plan`/`Plans`, `Countries` (fixed lists in code) |
 | `Data/AppDbContext.cs` | `IdentityDbContext`; unique indexes on `Invoice.Number` and `Invoice.OrderId` |
-| `Data/CourseCsvImporter.cs` | Loads `Data/Seed/course-catalogue.csv` (export of the full 60-course xlsx) at every start: update by title, Ids kept, nothing deleted; cleans messy values, logs fixes for new/changed rows only (#31) |
+| `Data/CourseCsvImporter.cs` | Loads `Data/Seed/course-catalogue.csv` (export of the full 60-course xlsx) at every start: update by title, Ids kept, nothing deleted; cleans messy values, logs fixes for new/changed rows only (#31). Courses with lessons keep their lesson totals (#63) |
 | `docs/analysis/` | Analysis evidence, e.g. course catalogue vs Vimeo vs old website (`course-catalogue-crosscheck.mjs`, read-only) |
 | `Data/AdminSeeder.cs` | Creates Admin role + admin users from config `SeedAdmins:N:Email/Password` (**user-secrets**) |
 | `Services/PaymentService.cs` | `MarkPaidAsync`: paid → invoice (number + VAT, snapshot) → account, in ONE SaveChanges |
@@ -26,8 +26,10 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Services/OldDataImport.cs` | One-time import of the old orders sheet + invoice register (clean, report, idempotent); UI `/Admin/Import` |
 | `Services/OldMemberImport.cs` | One-time import of the old website's `users` table (.sql): Account (plan on the account, no order) + Member login without password. Never reads the password column |
 | `Services/WorkflowThumb.cs` | Course → workflow thumbnail geometry (pure, unit-tested); drawn by `Pages/Shared/_WorkflowThumb` |
+| `Models/Video.cs`, `Services/CourseCatalogue.cs` | Lessons (#63): `Video` per course (unique position, `mm:ss` duration, chapters "mm:ss Title"); `CourseCatalogue` = duration/chapter rules + `Recalculate` (course video count + duration from its lessons) |
+| `Services/LoginCookie.cs` | Login lifetime (#66): 1 h sliding, also for "Keep me logged in" |
 | `Services/AccountExpiry.cs` | Deactivates accounts past `EndsOn`; `ExpireAccountsService` runs it at startup + every 24h |
-| `Pages/` | Index, Courses, Pricing, Order (form), Pay (**mock** checkout), OrderThanks |
+| `Pages/` | Index, Courses, Pricing, Order (form; single course priced by level, #68), Pay (Stripe; mock only in Development without a key, #60), OrderThanks |
 | `tests/LoopCastsWeb.Tests/` | xUnit tests; `TestDb.Create()` = SQLite in-memory `AppDbContext` |
 | `.github/workflows/ci.yml` | build + test on every PR and on main |
 | `.github/workflows/deploy.yml` | after green CI on main → Azure App Service (inactive until set up, `docs/deploy-azure.md`) |
@@ -36,7 +38,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Pages/Shared/` | `_Layout`, `_Logo`, `_CourseCard`, `_WorkflowThumb`, `_PersonChip`, `_SupportLine`, `_Progress` (Order → Pay → Done), `_LoginPartial` (whole right side of the nav: links, account menu, phone sheet; keep the name, the Identity UI looks for it) |
 | `Areas/Identity/Pages/Account/` | Our views for Login, Register, Forgot/Reset password, Access denied, Lockout, LoginWith2fa/RecoveryCode (Identity package PageModels); `_Flash` = status messages in our words; own `ConfirmEmailChange` PageModel (moves orders/seats to the new e-mail) |
 | `Areas/Identity/Pages/Account/Manage/` | Account settings (`_ManageLayout`): Login and e-mail, Password, Two-factor login, Your data. No username/phone |
-| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Invoices & accounts. Folder locked by `AdminOnly` policy |
+| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import. Folder locked by `AdminOnly` policy |
 
 ## Flow
 Pricing → `/Order?plan=…` (validation, VAT number check, company fields only for companies, team licence = company only)
