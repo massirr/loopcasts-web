@@ -40,6 +40,8 @@ public class AgentsModel : PageModel
 
     public async Task<IActionResult> OnPostRunAsync(string key) => Done(await _runner.RunNowAsync(_db, key, User));
 
+    public async Task<IActionResult> OnPostDryRunAsync(string key) => Done(await _runner.RunNowAsync(_db, key, User, dryRun: true));
+
     public async Task<IActionResult> OnPostInstructionsAsync(string key, string? instructions) =>
         Done(await _runner.SetInstructionsAsync(_db, key, instructions, User));
 

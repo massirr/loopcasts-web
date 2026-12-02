@@ -39,6 +39,13 @@
                             <dt>Proposed</dt><dd>@When(p.CreatedAt)</dd>
                         </dl>
                         <p>@p.Reason</p>
+                        @if (Approvals.Catalogue.TryGetValue(p.Type, out var action) && action.Details?.Invoke(p) is { Count: > 0 } lines)
+                        {
+                            <details>
+                                <summary>What will be added (@lines.Count)</summary>
+                                <ol class="small">@foreach (var line in lines) { <li>@line</li> }</ol>
+                            </details>
+                        }
                         <form method="post" asp-page-handler="Approve" asp-route-id="@p.Id">
                             <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @Title(p), @Model.Names[p.Id]">Approve</button>
                         </form>

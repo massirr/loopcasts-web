@@ -69,6 +69,9 @@
                             <form method="post" asp-page-handler="Run" asp-route-key="@a.Key">
                                 <button class="btn-ink btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Run now: @a.Name">Run now</button>
                             </form>
+                            <form method="post" asp-page-handler="DryRun" asp-route-key="@a.Key">
+                                <button class="btn-quiet btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Dry run (proposes nothing): @a.Name">Dry run</button>
+                            </form>
                             <form method="post" asp-page-handler="@(a.Paused ? "Resume" : "Pause")" asp-route-key="@a.Key">
                                 <button class="btn-quiet btn-small" aria-label="@(a.Paused ? "Resume" : "Pause"): @a.Name">@(a.Paused ? "Resume" : "Pause")</button>
                             </form>

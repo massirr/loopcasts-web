@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
@@ -170,6 +171,47 @@ public static partial class CourseCatalogue
             return (null, [new("Position", $"Position {input.Position} was just taken. Choose another one.")]);
         }
         return (video, problems);
+    }
+
+    // #100: lessons proposed for an EMPTY course (the Content agent's approval payload, JSON). Approved, they are added
+    // as "being generated": the outline exists, the video doesn't yet. Same lesson rules as above.
+    public record LessonDraft(string Title, string Duration, string Chapters);
+    public const int MaxDrafts = 20;   // keeps the payload under Approvals' 4000 characters
+
+    public static List<LessonDraft>? ParseDrafts(string? json)
+    {
+        try { return JsonSerializer.Deserialize<List<LessonDraft>>(json ?? ""); }
+        catch (JsonException) { return null; }
+    }
+
+    /// Null = fine. The course must be loaded with its Videos: lessons are only added to a course that has none.
+    public static string? CheckDrafts(Course course, List<LessonDraft>? drafts)
+    {
+        if (course.Status == "retired") return $"\"{course.Title}\" is retired.";
+        if (course.Videos.Count > 0) return $"\"{course.Title}\" has lessons already: nothing is added.";
+        if (drafts is null || drafts.Count is 0 or > MaxDrafts || drafts.Any(d => d is null))
+            return $"Propose 1 to {MaxDrafts} lessons.";
+        var probe = new Course();
+        for (var i = 0; i < drafts.Count; i++)
+        {
+            var problems = CheckLesson(probe, new(drafts[i].Title, i + 1, drafts[i].Duration, drafts[i].Chapters, VideoStatus.BeingGenerated));
+            if (problems.Count > 0) return $"Lesson {i + 1}: {problems[0].Message}";
+            probe.Videos.Add(new Video { Position = i + 1 });
+        }
+        return null;
+    }
+
+    /// Adds checked drafts (CheckDrafts first) to the tracked course; the caller saves.
+    public static void AddDrafts(Course course, List<LessonDraft> drafts)
+    {
+        for (var i = 0; i < drafts.Count; i++)
+            course.Videos.Add(new Video
+            {
+                Title = drafts[i].Title.Trim(), Position = i + 1, DurationSeconds = ParseDuration(drafts[i].Duration)!.Value,
+                Chapters = CleanChapters(drafts[i].Chapters), Status = VideoStatus.BeingGenerated,
+            });
+        Recalculate(course);
+        course.EditedInAdmin = true;   // #78: the start-up CSV import leaves it alone
     }
 
     /// Next free position at the end of the course (course loaded with its Videos)
