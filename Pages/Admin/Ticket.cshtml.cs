@@ -1,6 +1,7 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -22,6 +23,9 @@ public class TicketModel : PageModel
     public List<Order> Orders { get; set; } = [];
     public string? CustomerId { get; set; }   // their customer login, for the link to Admin › Customer
     public bool HasLogin { get; set; }        // any login (a colleague can ask a question too)
+    public Tickets.Draft? Draft { get; set; }   // #98: the agent's reply waiting in Approvals, in the reply box to edit
+    public string? DraftReason { get; set; }
+    public CustomerServiceAgent.Assessment Assessment { get; set; } = null!;   // #98: needs a person, refund
     [TempData] public string? Message { get; set; }
     [TempData] public string? Error { get; set; }
 
@@ -29,6 +33,10 @@ public class TicketModel : PageModel
     {
         if (await _tickets.FindAsync(id) is not { } ticket) return NotFound();
         Ticket = ticket;
+        var draft = await _db.Proposals.AsNoTracking().Where(p => p.Type == "ticket.reply" && p.Target == id.ToString()
+            && p.Status == ProposalStatus.Pending).OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+        (Draft, DraftReason) = (draft is null ? null : Tickets.ParseDraft(draft.Payload), draft?.Reason);
+        Assessment = CustomerServiceAgent.Assess(ticket);
         Plans = await CustomerData.SubscriptionsAsync(_db, ticket.Email);
         var e = ticket.Email.ToLower();
         Orders = await _db.Orders.AsNoTracking().Where(o => o.Email.ToLower() == e).OrderByDescending(o => o.Id).Take(10).ToListAsync();

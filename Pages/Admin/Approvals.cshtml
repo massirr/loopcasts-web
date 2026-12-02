@@ -28,6 +28,7 @@
             <div class="grid">
                 @foreach (var p in Model.Pending)
                 {
+                    var action = Approvals.Catalogue.GetValueOrDefault(p.Type);
                     <article class="card" aria-labelledby="prop-@p.Id">
                         <div class="section-head">
                             <h3 id="prop-@p.Id">@Title(p)</h3>
@@ -39,12 +40,20 @@
                             <dt>Proposed</dt><dd>@When(p.CreatedAt)</dd>
                         </dl>
                         <p>@p.Reason</p>
-                        @if (Approvals.Catalogue.TryGetValue(p.Type, out var action) && action.Details?.Invoke(p) is { Count: > 0 } lines)
+                        @if (action?.Preview?.Invoke(p) is { } preview)
+                        {
+                            <blockquote class="preview wrap-any">@preview</blockquote>
+                        }
+                        @if (action?.Details?.Invoke(p) is { Count: > 0 } lines)
                         {
                             <details>
                                 <summary>What will be added (@lines.Count)</summary>
                                 <ol class="small">@foreach (var line in lines) { <li>@line</li> }</ol>
                             </details>
+                        }
+                        @if (action?.EditPage?.Invoke(p) is { } edit)
+                        {
+                            <p class="small"><a href="@edit">Change it first: edit and send it on the ticket page</a></p>
                         }
                         <form method="post" asp-page-handler="Approve" asp-route-id="@p.Id">
                             <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @Title(p), @Model.Names[p.Id]">Approve</button>

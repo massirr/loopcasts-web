@@ -61,7 +61,9 @@ public class OfficeTests
         Assert.Equal([("Lotte Janssens", "support", 1), ("Marieke De Smet", "approvals", 2), ("Pieter Claes", "content", 1)],
             view.People.OrderBy(p => p.Name).Select(p => (p.Name, p.Room, p.Waiting)));
 
-        var agent = Assert.Single(view.Agents);
+        Assert.Equal(["content", "customer-service"], view.Agents.Select(a => a.Key));
+        Assert.Equal(("support", "reception"), (view.Agents[1].Room, view.Agents[1].DataRoom));   // #98: Lotte's agent
+        var agent = view.Agents[0];
         Assert.Equal(("content", "content", "reception", "idle", 1, "/Admin/Agents"),
             (agent.Key, agent.Room, agent.DataRoom, agent.State, agent.Pending, agent.Link));
         Assert.Equal(ContentAgent.Definition.Instructions, agent.Instructions);
@@ -78,13 +80,13 @@ public class OfficeTests
         await db.SaveChangesAsync();
         var office = sp.GetRequiredService<Office>();
 
-        var agent = Assert.Single((await office.LoadAsync(As(StaffService.Content), Now)).Agents);
+        var agent = (await office.LoadAsync(As(StaffService.Content), Now)).Agents.Single(a => a.Key == "content");
         Assert.Equal("failing", agent.State);
         Assert.Equal(Now.AddHours(-1), Assert.Single(agent.Runs).At);
 
         db.AgentSettings.Add(new AgentSetting { Agent = "content", Paused = true });
         await db.SaveChangesAsync();
-        Assert.Equal("paused", Assert.Single((await office.LoadAsync(As(StaffService.Content), Now)).Agents).State);
+        Assert.Equal("paused", (await office.LoadAsync(As(StaffService.Content), Now)).Agents.Single(a => a.Key == "content").State);
 
         var outsider = await office.LoadAsync(As("Member"), Now);   // the page is staff-only; the JSON holds back anyway
         Assert.Equal(((string?)null, 0, (string?)null), (outsider.Agents[0].Instructions, outsider.Agents[0].Runs.Count, outsider.Agents[0].Link));

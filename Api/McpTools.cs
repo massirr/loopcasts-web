@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
@@ -109,6 +110,19 @@ public static class McpTools
         if (user is null) return "Not proposed: there is no login with this e-mail.";
         return Proposed(await approvals.ProposeAsync("staff.offboard", user.Id, "", reason,
             McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));   // the check refuses a login that isn't staff
+    }
+
+    [McpServerTool(Name = "propose_ticket_reply")]
+    [Description("Asks Support to send a reply to a support ticket (#98). Nothing is sent until someone of Support approves it in Admin › Approvals; they can also change it on the ticket page first. Never promise a refund: Finance decides.")]
+    public static async Task<string> ProposeTicketReply(Approvals approvals, IHttpContextAccessor http,
+        [Description("The ticket's number: 12 for T-12")] int ticketId,
+        [Description("The reply as the customer reads it; the e-mail starts with \"Hi {name},\" itself")] string reply,
+        [Description("True when the reply asks the customer something (the ticket then waits for them)")] bool asksCustomer,
+        [Description("Why, shown to the approver, max 1000 characters")] string reason)
+    {
+        var draft = new Tickets.Draft(reply.Trim(), asksCustomer ? TicketStatus.Waiting : TicketStatus.Answered);
+        return Proposed(await approvals.ProposeAsync("ticket.reply", ticketId.ToString(), JsonSerializer.Serialize(draft), reason,
+            McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));   // the site re-checks the ticket on approval
     }
 
     private static string Proposed(Approvals.Outcome outcome) => outcome.Error is { } error ? $"Not proposed: {error}"

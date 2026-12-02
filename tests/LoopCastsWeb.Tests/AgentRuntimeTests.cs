@@ -157,11 +157,11 @@ public class AgentRuntimeTests
         Assert.Null((await runner.SetPausedAsync(db, "content", true, Pieter)).Error);
         Assert.Null(await runner.RunOnceAsync(ContentAgent.Definition, "schedule"));
         Assert.Contains("paused", (await runner.RunNowAsync(db, "content", Pieter)).Error);
-        Assert.Equal("paused", (await runner.StatusAsync(db, DateTime.UtcNow)).Single().State);
+        Assert.Equal("paused", (await runner.StatusAsync(db, DateTime.UtcNow)).Single(s => s.Key == "content").State);
 
         Assert.Null((await runner.SetPausedAsync(db, "content", false, Pieter)).Error);
         Assert.Null((await runner.RunNowAsync(db, "content", Pieter)).Error);
-        var status = (await runner.StatusAsync(db, DateTime.UtcNow)).Single();
+        var status = (await runner.StatusAsync(db, DateTime.UtcNow)).Single(s => s.Key == "content");
         Assert.Equal(("idle", "nothing to do", DateTimeKind.Utc), (status.State, status.LastResult, status.LastRunAt!.Value.Kind));
         Assert.Equal(["agent.pause", "agent.resume", "agent.run-now"], AuditActions(db));
     }
@@ -177,7 +177,7 @@ public class AgentRuntimeTests
         Assert.NotNull((await runner.SetInstructionsAsync(db, "content", " ", Marieke)).Error);
         Assert.Null((await runner.SetInstructionsAsync(db, "content", "Be brief.", Marieke)).Error);
 
-        Assert.Equal("Be brief.", (await runner.StatusAsync(db, DateTime.UtcNow)).Single().Instructions);
+        Assert.Equal("Be brief.", (await runner.StatusAsync(db, DateTime.UtcNow)).Single(s => s.Key == "content").Instructions);
         Assert.Empty(db.AgentRuns);
         Assert.Equal(["agent.instructions"], AuditActions(db));
     }

@@ -1,6 +1,7 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -84,11 +85,15 @@ public class MyModel : PageModel
     }
 
     // #96: answer on an open ticket (there is no inbound e-mail); Tickets checks it is theirs
-    public async Task<IActionResult> OnPostAnswerAsync(int id, string? message)
+    public async Task<IActionResult> OnPostAnswerAsync(int id, string? message, [FromServices] AgentRunner agents)
     {
         var email = await MyEmailAsync();
         Error = await _tickets.AnswerAsync(id, email, await CustomerData.NameAsync(_db, email), message);
-        if (Error is null) Message = "Thanks, we have your answer. We reply within one working day.";
+        if (Error is null)
+        {
+            Message = "Thanks, we have your answer. We reply within one working day.";
+            _ = agents.Raise(CustomerServiceAgent.Event);   // #98: the ticket is New again: a fresh draft for Lotte
+        }
         return RedirectToPage();   // no #tickets: the thanks (or the error) shows at the top
     }
 

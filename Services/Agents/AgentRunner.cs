@@ -15,12 +15,14 @@ namespace LoopCastsWeb.Services.Agents;
 public class AgentRunner : BackgroundService
 {
     /// Every agent of the site. Add a new one here (and its own file + tests).
-    public static readonly AgentDef[] All = [ContentAgent.Definition];
+    public static readonly AgentDef[] All = [ContentAgent.Definition, CustomerServiceAgent.Definition];
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<AgentRunner> _logger;
     // ponytail: in-memory "is running" works for ONE app instance (Azure F1); a lock row in the db if it ever scales out
     private readonly ConcurrentDictionary<string, byte> _running = new();
+    // #98: an event that came while the agent was busy (a second ticket during the first one's run): one more run after
+    private readonly ConcurrentDictionary<string, string> _again = new();
 
     public AgentRunner(IServiceScopeFactory scopes, ILogger<AgentRunner> logger) => (_scopes, _logger) = (scopes, logger);
 
@@ -69,7 +71,11 @@ public class AgentRunner : BackgroundService
     /// One run, stored from start to end. Null = it didn't start: paused, or this agent is already running.
     public async Task<AgentRun?> RunOnceAsync(AgentDef agent, string trigger, bool dryRun = false)
     {
-        if (!_running.TryAdd(agent.Key, 0)) return null;
+        if (!_running.TryAdd(agent.Key, 0))
+        {
+            if (trigger.StartsWith("event ")) _again[agent.Key] = trigger;
+            return null;
+        }
         try
         {
             return await RunStoredAsync(agent, trigger, dryRun);
@@ -82,6 +88,7 @@ public class AgentRunner : BackgroundService
         finally
         {
             _running.TryRemove(agent.Key, out _);
+            if (_again.TryRemove(agent.Key, out var next)) _ = Task.Run(() => RunOnceAsync(agent, next));
         }
     }
 

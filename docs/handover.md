@@ -16,14 +16,13 @@ Last update: **02/12/2026**.
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
-- Done: **#89** plan cards → lessons, **#88** account name (claim `name`), **#90** staff roles + Admin › People.
-- Done: **#91** audit log + approvals inbox (ADR 0006: agents only propose); new agent action = a catalogue entry in
+- Done: **#89** plan cards → lessons, **#88** account name (claim `name`), **#90** staff roles + Admin › People,
+  **#91** audit log + approvals inbox (ADR 0006: agents only propose); new agent action = a catalogue entry in
   `Services/Approvals.cs` + a test. **#104** agents (`Services/Agents/`, Admin › Agents); add one: ADR 0006 point 1.
 - Done: **#92** `/Admin` dashboard (`Services/Dashboard.cs`), side nav by department (`StaffService.Navigation`),
   list filters as GET parameters. A new admin page = PageDepartments + one Navigation line (a test checks).
-- Done: **#93** MCP scoped keys: clients customer-service, finance, content, marketing, security, coder. A new tool =
-  a method in `Api/McpTools.cs` + its scope in `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests checks).
-  Shared reads live in `CourseCatalogue` / `CustomerData` / `Dashboard`, so site, agents and tools agree.
+- Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
+  `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
 - Done: **#94** Admin › Customers (Admin + Support): Disable / Enable / Erase (`Services/CustomerRemoval.cs`); Disable
   also as proposal (MCP `propose_disable_customer`), Erase never by an agent; n8n mails; no customer text in the audit.
 - Done: **#95** Offboard/Onboard in Admin › People (`Services/StaffChanges.cs`) → report `/Admin/StaffChange?id=`;
@@ -33,8 +32,9 @@ Last update: **02/12/2026**.
   (only this site's sessions: `success_url` = `App:BaseUrl`), mismatches + dashboard item, charts, month CSV.
   **#100** Content agent: lesson outlines for empty courses (`course.lessons`, 5/day), **Dry run** for every agent.
   **#105** Admin › Office (`Services/Office.cs`, `wwwroot/js/office.js`, three.js 0.187 in `wwwroot/lib/three/`);
-  ~40 queries per 4 s poll, pauses after 15 min idle. Next: first unchecked item in #103. #87 newsletter must
-  skip disabled customers (claim `customer_disabled`).
+  ~40 queries per 4 s poll, pauses after 15 min idle. **#98** Customer service agent (Lotte): ticket reply drafts
+  (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. Next: Office look with the CC-BY "Isometric office"
+  model (Koze downloads it, Sketchfab login; credit the author), then #99; #87 skips disabled customers.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"

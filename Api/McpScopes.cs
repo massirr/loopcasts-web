@@ -22,7 +22,7 @@ public static class McpScopes
     /// Tools whose data doesn't exist yet come with their issue (tickets #96, reconciliation #97, newsletter #87, …).
     public static readonly Dictionary<string, string[]> Tools = new()
     {
-        ["customer-service"] = ["list_courses", "list_members", "propose_disable_customer"],
+        ["customer-service"] = ["list_courses", "list_members", "propose_disable_customer", "propose_ticket_reply"],
         ["finance"] = ["list_courses", "income_summary"],
         ["content"] = ["list_courses", "courses_without_lessons", "propose_publish_course", "add_course", "add_video"],
         ["marketing"] = ["list_courses"],
@@ -55,7 +55,7 @@ public static class McpScopes
 
     /// Tools whose arguments may name a customer (an e-mail, a search, a reason): the audit log keeps only the argument
     /// names, because it is append-only and an erased customer must not stay in it (#94).
-    private static readonly string[] PersonalTools = ["list_members", "propose_disable_customer"];
+    private static readonly string[] PersonalTools = ["list_members", "propose_disable_customer", "propose_ticket_reply"];
 
     /// The scope whose key was sent (constant-time compare), or null = 401. Mcp:Key from #84 still works as the
     /// content key, so a client connected before #93 keeps working.
