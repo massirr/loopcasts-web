@@ -44,7 +44,7 @@ public class CoursesModel : PageModel
         Q = LoopCastsWeb.Services.Input.Search(Q);   // full name: "Input" is also the form property here
         if (!Statuses.Contains(Status)) Status = null;
         var q = _db.Courses.AsNoTracking();
-        if (Status == "bare") q = q.Where(c => c.Status != "retired" && !c.Videos.Any());
+        if (Status == "bare") q = CourseCatalogue.WithoutLessons(q);
         else if (Status is not null) q = q.Where(c => c.Status == Status);
         if (Q is not null) q = q.Where(c => EF.Functions.Like(c.Title, $"%{Q}%"));
 

@@ -1,37 +1,70 @@
-# MCP server: add courses and lessons by asking an AI assistant (#84)
+# MCP server: outside AI clients work with the business (#84, #93)
 
-The site has an MCP server at `/mcp` (code: `Api/McpTools.cs`). An AI client (Claude Code, Claude Desktop, n8n's
-*MCP Client Tool*) can then add courses and lessons with the **same rules as Admin → Courses** (`CourseCatalogue`).
+The site has an MCP server at `/mcp` (tools: `Api/McpTools.cs`, who may call what: `Api/McpScopes.cs`). An AI client
+(Claude Code, Claude Desktop, n8n's *MCP Client Tool*) works with the **same rules as the admin pages and the in-app
+agents** (#104): the tools call the same code (`CourseCatalogue`, `CustomerData`, `Dashboard`, `Approvals`).
+Reading is direct; a change beyond a draft course is a **proposal** that a person of the right department approves
+in Admin › Approvals (ADR 0006).
+
+## Clients and their tools
+Each client has its own key and sees only its own tools. Another tool answers "Forbidden" and lands in the audit log
+(`mcp.refused`); every call is in the audit log too (`mcp.call`: client, tool, arguments, ok/error). The answer
+itself is never logged (`list_members` returns e-mails); the arguments are, so never put a secret in one.
+
+| Client | Tools |
+|---|---|
+| `customer-service` | `list_courses`, `list_members` |
+| `finance` | `list_courses`, `income_summary` |
+| `content` | `list_courses`, `courses_without_lessons`, `propose_publish_course`, `add_course`, `add_video` |
+| `marketing` | `list_courses` |
+| `security` | `list_courses` |
+| `coder` | `list_courses` |
 
 | Tool | Does |
 |---|---|
 | `list_courses` | all courses: id, title, level, status, lessons, next free position |
-| `add_course` | new course with a level, **always a draft**: publishing stays a human step in Admin → Course |
+| `list_members` | customer accounts (e-mail, start, end, access on/off); filter `active`, `ending` (30 days), `ended`; search; max 50 |
+| `income_summary` | income excl. VAT per Brussels month, last 6 months (same numbers as the dashboard) |
+| `courses_without_lessons` | live and draft courses with no lesson yet (same list as the dashboard tile) |
+| `propose_publish_course` | asks Content to publish a draft; nothing changes until someone of Content approves |
+| `add_course` | new course with a level, **always a draft** |
 | `add_video` | a lesson: duration `05:30`, optional chapters (`00:00 Intro` per line), position (default: at the end), "being generated" |
 
-## Key
-Only with header `X-LoopCasts-Mcp-Key` = setting `Mcp:Key`. No key set = every call gets 401.
+More tools come with the issue that adds their data: tickets (#96/#98), reconciliation (#97/#99), offboarding and
+security findings (#95/#101), disabling a customer (#94), lessons for empty courses (#100), newsletter (#87/#102).
+
+## Keys (one per client)
+Header `X-LoopCasts-Mcp-Key`. The key decides the client on the server; no key or a wrong key = 401. A client whose
+key isn't set is off. The old `Mcp:Key` (#84) still works as the `content` key.
 ```bash
-dotnet user-secrets set "Mcp:Key" "$(openssl rand -hex 24)"      # local; on Azure: App Service setting Mcp__Key
-dotnet user-secrets list | grep -c Mcp:Key                         # 1 = set (don't print the value in class)
+dotnet user-secrets set "Mcp:Clients:finance:Key" "$(openssl rand -hex 24)"   # local; Azure: Mcp__Clients__finance__Key
+dotnet user-secrets list | grep -c "Mcp:Clients"                              # how many are set (never print the values)
 ```
+Rotate = set a new value (user-secrets or App Service setting) and give it to the client. No code change.
 
 ## Connect Claude Code (local)
 ```bash
-claude mcp add --transport http loopcasts http://localhost:5180/mcp --header "X-LoopCasts-Mcp-Key: <the key>"
+claude mcp add --transport http loopcasts-content http://localhost:5180/mcp --header "X-LoopCasts-Mcp-Key: <content key>"
 ```
-Then ask: *"Add a beginner course 'Webhooks 101' with a lesson 'Intro', 05:30, chapters 00:00 Hello and 02:10 Setup."*
-Check: http://localhost:5180/Admin/Courses shows the draft with 1 lesson.
+Then ask: *"Which courses have no lessons yet? Propose publishing course 12, it has 3 lessons now."*
+Check: http://localhost:5180/Admin/Approvals shows the proposal, proposed by `mcp: content`.
 Live: same command with `https://loopcasts-koze.azurewebsites.net/mcp` and the Azure key.
+
+## Connect n8n (MCP Client Tool)
+In an AI Agent node: add the tool **MCP Client Tool** → Endpoint `https://loopcasts-koze.azurewebsites.net/mcp`
+(or the local URL through Tailscale, docs/n8n.md), Server Transport **HTTP Streamable**, Authentication **Header
+Auth** with name `X-LoopCasts-Mcp-Key` and the client's key as value (an n8n credential, never in the workflow).
+Tools to include: **All** (the server only offers this client's tools anyway).
 
 ## Test without a client
 ```bash
 curl -s -X POST http://localhost:5180/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -H "X-LoopCasts-Mcp-Key: <the key>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+  -H "X-LoopCasts-Mcp-Key: <a key>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 Without the header: 401.
 
 ## Why so
-- Same rules in one place: the admin page and the tools both call `CourseCatalogue`, so the AI can't add what the form would refuse.
-- A key, not an admin login (OAuth): one staff tool, easy to demo; rotate the key if it leaks. Decision by Koze, 29/11/2026.
+- Same rules in one place: pages, agents and tools call the same code, so the AI can't do what the site would refuse.
+- A key per client, not an admin login (OAuth): simple to demo, each client only its own tools, rotate one key
+  without touching the others. Decision by Koze, 29/11/2026 (#84); scopes per client: #93.
 - Stateless HTTP: every call stands alone (no sessions), fits the free F1 plan.

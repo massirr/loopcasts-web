@@ -8,17 +8,16 @@ using ModelContextProtocol.Server;
 namespace LoopCastsWeb.Api;
 
 /// <summary>
-/// #84: MCP server at /mcp, so staff add courses and lessons by asking an AI assistant (Claude, n8n).
-/// Same rules as Admin → Courses (CourseCatalogue). Only with the key in the X-LoopCasts-Mcp-Key header
-/// (setting Mcp:Key); no key configured = closed. New courses are drafts: publishing stays a human step in the admin.
+/// #84: MCP server at /mcp, so staff work with the business by asking an AI assistant (Claude, n8n).
+/// Same rules as the admin pages (CourseCatalogue, CustomerData, Dashboard, Approvals): no logic twice.
+/// #93: which client may call which tool = McpScopes (the key in the X-LoopCasts-Mcp-Key header decides).
+/// New courses are drafts; a change beyond that is a proposal that a person approves (propose_*, #91).
 /// </summary>
 [McpServerToolType]
 public static class McpTools
 {
     public const string KeyHeader = "X-LoopCasts-Mcp-Key";
-
-    public static bool Authorized(HttpRequest request, IConfiguration config) =>
-        AutomationApi.SecretMatches(request.Headers[KeyHeader].ToString(), config["Mcp:Key"]);
+    public const int MaxMembers = 50;
 
     [McpServerTool(Name = "list_courses", ReadOnly = true)]
     [Description("Lists every LoopCasts course (draft, live and retired) with its id, title, level, status and lessons. Use the id for add_video.")]
@@ -63,6 +62,53 @@ public static class McpTools
             ? NotAdded(problems)
             : $"Added lesson {video.Position} \"{video.Title}\" ({CourseCatalogue.FormatDuration(video.DurationSeconds)}) to {course.Title}. " +
               $"The course now has {Lessons(course.Videos.Count)}, {course.DurationMinutes} min.";
+    }
+
+    [McpServerTool(Name = "courses_without_lessons", ReadOnly = true)]
+    [Description("Lists live and draft courses that have no lesson yet (id, title, status). Same list as the dashboard tile.")]
+    public static async Task<string> CoursesWithoutLessons(AppDbContext db)
+    {
+        var courses = await CourseCatalogue.WithoutLessons(db.Courses.AsNoTracking()).OrderBy(c => c.Title).ToListAsync();
+        return courses.Count == 0 ? "Every live and draft course has lessons."
+            : $"{courses.Count} courses without lessons:\n" + string.Join('\n', courses.Select(c => $"id {c.Id}: {c.Title} ({c.Status})"));
+    }
+
+    [McpServerTool(Name = "propose_publish_course")]
+    [Description("Asks the Content department to publish a draft course. Nothing changes until someone of Content approves it in Admin › Approvals; the site then checks the course again.")]
+    public static async Task<string> ProposePublishCourse(Approvals approvals, IHttpContextAccessor http,
+        [Description("Course id from list_courses or courses_without_lessons")] int courseId,
+        [Description("Why it is ready, shown to the approver, max 1000 characters")] string reason)
+    {
+        // the proposer comes from the key (McpScopes), never from the client's input
+        var outcome = await approvals.ProposeAsync("course.publish", courseId.ToString(), "", reason,
+            McpScopes.Actor(McpScopes.Of(http.HttpContext?.User)));
+        return outcome.Error is { } error ? $"Not proposed: {error}"
+            : $"{outcome.Done} Proposal {outcome.Proposal!.Id}: someone of {outcome.Proposal.Department} decides in Admin › Approvals.";
+    }
+
+    [McpServerTool(Name = "income_summary", ReadOnly = true)]
+    [Description("Income excl. VAT per month from the invoices, the last 6 months (Brussels months). Same numbers as the dashboard.")]
+    public static async Task<string> IncomeSummary(Dashboard dashboard)
+    {
+        var months = await dashboard.IncomeAsync(DateTime.UtcNow);
+        return "Income excl. VAT per month:\n" + string.Join('\n', months.Select(m => $"{m.Month}: {Dashboard.Euro(m.Value)}"));
+    }
+
+    [McpServerTool(Name = "list_members", ReadOnly = true)]
+    [Description("Customer accounts for support: e-mail, start, end and whether access is on. Same filters as Admin › Invoices & accounts. At most 50, the ones ending first.")]
+    public static async Task<string> ListMembers(AppDbContext db,
+        [Description("Optional: active, ending (within 30 days) or ended; anything else = all")] string? filter = null,
+        [Description("Optional: part of the e-mail address")] string? search = null)
+    {
+        var today = Dashboard.Today(DateTime.UtcNow);
+        var accounts = await CustomerData.FilterAccounts(db.Accounts.AsNoTracking(), filter, Input.Search(search), today)
+            .OrderBy(a => a.EndsOn == null).ThenBy(a => a.EndsOn)   // ending first; lifetime accounts last
+            .Take(MaxMembers + 1).ToListAsync();
+        if (accounts.Count == 0) return "No accounts match.";
+        var lines = accounts.Take(MaxMembers).Select(a =>
+            $"{a.Email}: {a.StartsOn:dd/MM/yyyy} to {(a.EndsOn?.ToString("dd/MM/yyyy") ?? "lifetime")}, " +
+            (!a.IsActive ? "access off" : a.EndsOn < today ? "active but past its end" : "active"));
+        return string.Join('\n', lines) + (accounts.Count > MaxMembers ? $"\nOnly the first {MaxMembers}; use filter or search." : "");
     }
 
     // "advanced" → Advanced; numbers and unknown words → null (refused by CourseCatalogue)

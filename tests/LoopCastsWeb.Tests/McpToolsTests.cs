@@ -2,7 +2,6 @@ using System.Reflection;
 using LoopCastsWeb.Api;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,25 +15,23 @@ public class McpToolsTests
     private readonly ServiceProvider _sp = TestDb.Services();
     private AppDbContext Db => _sp.GetRequiredService<AppDbContext>();
 
-    [Fact]
-    public void Tools_AreTheThreeNamedTools()
+    [Fact]   // #93: every tool belongs to at least one client scope, and every scope names only real tools
+    public void Tools_AllInAScope()
     {
         var names = typeof(McpTools).GetMethods().Select(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name).OfType<string>();
-        Assert.Equal(["add_course", "add_video", "list_courses"], names.Order());
+        Assert.Equal(names.Order(), McpScopes.Tools.Values.SelectMany(t => t).Distinct().Order());
     }
 
     [Theory]
-    [InlineData(null, "abc", false)]        // no Mcp:Key configured = closed
-    [InlineData("", "", false)]
-    [InlineData("right-key", "", false)]
-    [InlineData("right-key", "wrong", false)]
-    [InlineData("right-key", "right-key", true)]
-    public void Authorized_OnlyWithTheConfiguredKey(string? configured, string sent, bool expected)
+    [InlineData(null, "abc", null)]                  // no Mcp:Key configured = closed
+    [InlineData("", "", null)]
+    [InlineData("right-key", "", null)]
+    [InlineData("right-key", "wrong", null)]
+    [InlineData("right-key", "right-key", "content")]   // #84's key keeps working as the content key (#93)
+    public void ScopeFor_OnlyWithAConfiguredKey(string? configured, string sent, string? expected)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Key"] = configured }).Build();
-        var http = new DefaultHttpContext();
-        http.Request.Headers[McpTools.KeyHeader] = sent;
-        Assert.Equal(expected, McpTools.Authorized(http.Request, config));
+        Assert.Equal(expected, McpScopes.ScopeFor(sent, config));
     }
 
     [Fact]
