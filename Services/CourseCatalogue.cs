@@ -16,6 +16,11 @@ public static partial class CourseCatalogue
 {
     public static readonly string[] CourseStatuses = ["draft", "live", "retired"];
 
+    /// #92/#93: live or draft courses without a single lesson. One rule for the dashboard tile, the Courses filter
+    /// "Without lessons" and the MCP tool courses_without_lessons.
+    public static IQueryable<Course> WithoutLessons(IQueryable<Course> courses) =>
+        courses.Where(c => c.Status != "retired" && !c.Videos.Any());
+
     [GeneratedRegex(@"^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$")]   // hours max 2 digits: no int overflow
     private static partial Regex Time();
 

@@ -65,8 +65,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<LoopCastsWeb.Servi
 builder.Services.AddScoped<LoopCastsWeb.Services.Agents.McpReader>();
 // Optional AI polish of agent texts (Anthropic:ApiKey in secrets; none = template text). Short timeout: agents don't wait long.
 builder.Services.AddHttpClient<LoopCastsWeb.Services.Agents.TextPolish>(client => client.Timeout = TimeSpan.FromSeconds(20));
-// MCP server (#84): AI assistants add courses/lessons with the admin's rules (Api/McpTools.cs). Stateless HTTP.
-builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools([typeof(LoopCastsWeb.Api.McpTools)]);
+// MCP server (#84, #93): outside AI clients, each key with its own tools (Api/McpScopes.cs). Stateless HTTP.
+builder.Services.AddLoopCastsMcp();
 
 var app = builder.Build();
 
@@ -121,11 +121,8 @@ app.MapPost("/webhooks/stripe", async (HttpRequest request, StripeService stripe
 app.MapAutomationApi();
 // Read-only public data (courses, plans, FAQ) for the chat assistant
 app.MapPublicApi();
-// MCP server (#84): only with the Mcp:Key in the X-LoopCasts-Mcp-Key header; no key configured = closed (401)
-app.MapMcp("/mcp").AddEndpointFilter(async (context, next) =>
-    LoopCastsWeb.Api.McpTools.Authorized(context.HttpContext.Request, app.Configuration)
-        ? await next(context)
-        : Results.Unauthorized());
+// MCP server: the key in the X-LoopCasts-Mcp-Key header decides the client's scope; no or a wrong key = 401
+app.MapLoopCastsMcp();
 
 app.MapRazorPages()
    .WithStaticAssets();

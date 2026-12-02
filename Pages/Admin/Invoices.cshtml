@@ -55,7 +55,7 @@
         {
             <p class="flash flash-info" role="status"><span>@Model.Message</span></p>
         }
-        <partial name="_FilterLinks" model='new FilterLinks("Show accounts", "accounts", (null, "All"), ("active", "Active"), ("ending", $"Ending in {LoopCastsWeb.Pages.Admin.InvoicesModel.EndingDays} days"), ("ended", "Ended"))' />
+        <partial name="_FilterLinks" model='new FilterLinks("Show accounts", "accounts", (null, "All"), ("active", "Active"), ("ending", $"Ending in {CustomerData.EndingDays} days"), ("ended", "Ended"))' />
         @if (Model.Accounts.Count == 0)
         {
             <p>No accounts match.</p>

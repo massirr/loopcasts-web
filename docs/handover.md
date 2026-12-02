@@ -12,7 +12,8 @@ Last update: **02/12/2026**.
   Test mail changes locally with Mailpit.
 - **n8n:** on the laptop, reachable from the live site through **Tailscale Funnel** (#80, ADR 0005, docs/n8n.md §6).
   Demo: laptop awake (`caffeinate -dis`).
-- **MCP server** at `/mcp` (#84, docs/mcp.md): needs `Mcp:Key` (not set locally yet).
+- **MCP server** at `/mcp` (#84, #93, docs/mcp.md): one key per client (`Mcp:Clients:<scope>:Key`), each client only
+  its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set locally yet; old `Mcp:Key` = content key.
 - Koze demos to the teacher **every week**; final exam = the big presentation.
 
 ## Roadmap (since 02/12/2026)
@@ -27,12 +28,16 @@ Last update: **02/12/2026**.
 - Done: **#92** `/Admin` = dashboard for every staff member (tiles + needs attention, `Services/Dashboard.cs`), side nav
   grouped by department (`StaffService.Navigation`, drawn once in `Pages/Admin/_AdminLayout`), search + filter links on
   Orders / Invoices / Courses (GET parameters). A new admin page = PageDepartments + one Navigation line (a test checks).
-- Next: **#93** MCP scoped keys, then Phase 2 (#94 …). Tickets (#96) and mismatches (#97) add "needs attention" items
-  and tiles in `Dashboard.LoadAsync`.
-- For #93: `ProposedBy` must come from the authenticated MCP client, never from the client's input.
+- Done: **#93** MCP scoped keys: clients customer-service, finance, content, marketing, security, coder. A new tool =
+  a method in `Api/McpTools.cs` + its scope in `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests checks).
+  Shared reads live in `CourseCatalogue` / `CustomerData` / `Dashboard`, so site, agents and tools agree.
+- Next: Phase 2: **#94** remove a customer (adds `propose_disable_customer`), #95, #96, #97. Tickets (#96) and
+  mismatches (#97) add "needs attention" items and tiles in `Dashboard.LoadAsync` and their MCP tools.
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
+- MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
+  "$(openssl rand -hex 24)"` (same for finance, customer-service, …); Azure `Mcp__Clients__content__Key`.
 - `N8n:ApiKey` (#95), `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (agent text polish,
   Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
   confirm the real call works (only tested against a fake so far).

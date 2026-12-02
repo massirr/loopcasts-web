@@ -23,14 +23,13 @@ public class InvoicesModel : PageModel
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? Show { get; set; }
     [BindProperty(SupportsGet = true, Name = "accounts")] public string? AccountFilter { get; set; }
-    public static readonly string[] Shows = ["month", "reverse"], AccountFilters = ["active", "ending", "ended"];
-    public const int EndingDays = 30;
+    public static readonly string[] Shows = ["month", "reverse"];
 
     public async Task OnGetAsync()
     {
         Q = Input.Search(Q);
         if (!Shows.Contains(Show)) Show = null;
-        if (!AccountFilters.Contains(AccountFilter)) AccountFilter = null;
+        if (!CustomerData.AccountFilters.Contains(AccountFilter)) AccountFilter = null;
         Today = Dashboard.Today(DateTime.UtcNow);   // Brussels date, also on a UTC server
         var month = new DateOnly(Today.Year, Today.Month, 1);
         var next = month.AddMonths(1);
@@ -47,17 +46,8 @@ public class InvoicesModel : PageModel
                 || EF.Functions.Like(i.BillingCompany ?? "", like) || EF.Functions.Like(i.BillingVatNumber ?? "", like));
         Invoices = await invoices.OrderByDescending(i => i.Number).ToListAsync();
 
-        var accounts = _db.Accounts.AsNoTracking();
-        var soon = Today.AddDays(EndingDays);
-        accounts = AccountFilter switch
-        {
-            "active" => accounts.Where(a => a.IsActive && (a.EndsOn == null || a.EndsOn >= Today)),
-            "ending" => accounts.Where(a => a.IsActive && a.EndsOn >= Today && a.EndsOn <= soon),
-            "ended" => accounts.Where(a => !a.IsActive || a.EndsOn < Today),
-            _ => accounts,
-        };
-        if (Q is not null) accounts = accounts.Where(a => EF.Functions.Like(a.Email, like));
-        Accounts = await accounts.OrderBy(a => a.EndsOn).ToListAsync();
+        Accounts = await CustomerData.FilterAccounts(_db.Accounts.AsNoTracking(), AccountFilter, Q, Today)
+            .OrderBy(a => a.EndsOn).ToListAsync();
     }
 
     [TempData] public string? Message { get; set; }

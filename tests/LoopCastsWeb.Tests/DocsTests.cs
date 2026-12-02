@@ -33,6 +33,18 @@ public class DocsTests
         Assert.Empty(missing);
     }
 
+    [Fact]   // #93: the client → tools table in docs/mcp.md is the code's map (Api/McpScopes.cs), row for row
+    public void McpDoc_ClientTable_MatchesTheCode()
+    {
+        var rows = File.ReadAllLines(Path.Combine(Root, "docs", "mcp.md"))
+            .Select(l => Regex.Match(l, @"^\| `([a-z-]+)` \| (`[a-z_]+`(?:, `[a-z_]+`)*) \|$"))
+            .Where(m => m.Success && LoopCastsWeb.Api.McpScopes.Tools.ContainsKey(m.Groups[1].Value))
+            .ToDictionary(m => m.Groups[1].Value, m => Regex.Matches(m.Groups[2].Value, "`([a-z_]+)`").Select(t => t.Groups[1].Value).ToArray());
+
+        Assert.Equal(LoopCastsWeb.Api.McpScopes.Tools.Keys.Order(), rows.Keys.Order());
+        Assert.All(LoopCastsWeb.Api.McpScopes.Tools, scope => Assert.Equal(scope.Value, rows[scope.Key]));
+    }
+
     [Fact]
     public void Specs_OnlyTheActiveOneOutsideDone()
     {

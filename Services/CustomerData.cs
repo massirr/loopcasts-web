@@ -10,6 +10,25 @@ namespace LoopCastsWeb.Services;
 /// </summary>
 public static class CustomerData
 {
+    /// #92/#93: the account filters of Admin › Invoices & accounts and of the MCP tool list_members, in one place.
+    /// active = on and not past its end; ending = active, ends within 30 days; ended = switched off or past its end.
+    /// Unknown filter = all. search = part of the e-mail (already cleaned with Input.Search).
+    public static readonly string[] AccountFilters = ["active", "ending", "ended"];
+    public const int EndingDays = 30;
+
+    public static IQueryable<Account> FilterAccounts(IQueryable<Account> accounts, string? filter, string? search, DateOnly today)
+    {
+        var soon = today.AddDays(EndingDays);
+        accounts = filter switch
+        {
+            "active" => accounts.Where(a => a.IsActive && (a.EndsOn == null || a.EndsOn >= today)),
+            "ending" => accounts.Where(a => a.IsActive && a.EndsOn >= today && a.EndsOn <= soon),
+            "ended" => accounts.Where(a => !a.IsActive || a.EndsOn < today),
+            _ => accounts,
+        };
+        return search is null ? accounts : accounts.Where(a => EF.Functions.Like(a.Email, $"%{search}%"));
+    }
+
     /// PlanCode + CourseId say what the account opens (#62): a single course opens only its course, every other plan
     /// (monthly, yearly, team) opens all courses. An unknown plan code opens nothing.
     public record Subscription(Account Account, string PlanName, string PlanCode = "", int? CourseId = null)
