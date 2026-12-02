@@ -27,9 +27,10 @@ Last update: **29/11/2026**.
   holds one. Eval Q15 3/3. **Koze after merge:** re-import + publish the assistant workflow, restart n8n
   (docs/n8n.md §1). Already done on the laptop during the test.
 
-## Roadmap after that (one issue = one PR)
-1. Newsletter (Yasmine): subscribe + one-click unsubscribe in code, sending via n8n. Issue to come.
-2. Later, paid: chatbot on Microsoft Fabric.
+## Roadmap (since 02/12/2026)
+- **Build order + decisions: pinned issue #103** (teacher: website done → run the business in the app: in-app agents, MCP, 3D office).
+  Koze says "start" → take the first unchecked item there. First: #89 (lessons reachable), then #88.
+- Later, paid: chatbot on Microsoft Fabric (Azure stays free for now).
 - Team from the handbook: Marieke De Smet (founder, records, invoicing), Lotte Janssens (orders, accounts,
   support), Pieter Claes (editing, upload, catalogue), Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe
   (website).
