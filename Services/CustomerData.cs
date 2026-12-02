@@ -24,6 +24,28 @@ public static class CustomerData
         };
 
         public bool Opens(int courseId, DateOnly today) => IsActiveOn(today) && Covers(courseId);
+
+        /// #89: what this plan's card on /My offers. `watchable` = courses the member may open today (WatchableAsync,
+        /// the same Opens rule as /Lesson), so a link never ends on "no access". Ended or unknown plan → nothing.
+        public LessonLink LessonsOn(IReadOnlyCollection<Course> watchable, DateOnly today) =>
+            !IsActiveOn(today) ? LessonLink.None : Plans.Find(PlanCode)?.Code switch
+            {
+                null => LessonLink.None,
+                "single" when CourseId is null => LessonLink.None,   // imported single plan without a course: nothing to promise
+                "single" => watchable.Any(c => c.Id == CourseId) ? LessonLink.OneCourse : LessonLink.ComingSoon,
+                _ => watchable.Count > 0 ? LessonLink.AllCourses : LessonLink.ComingSoon,
+            };
+    }
+
+    public enum LessonLink { None, ComingSoon, OneCourse, AllCourses }
+
+    /// #62/#89: courses with lessons that these subscriptions open today. Drafts are not for members yet.
+    public static async Task<List<Course>> WatchableAsync(AppDbContext db, List<Subscription> subscriptions, DateOnly today)
+    {
+        var withLessons = await db.Courses.AsNoTracking()
+            .Where(c => c.Status != "draft" && c.Videos.Any())
+            .OrderBy(c => c.Title).ToListAsync();
+        return withLessons.Where(c => subscriptions.Any(s => s.Opens(c.Id, today))).ToList();
     }
 
     /// Accounts by the account e-mail (a team member sees their own seat, not the buyer's).

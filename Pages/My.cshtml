@@ -43,6 +43,18 @@
                             <dt>Since</dt><dd>@a.StartsOn.ToString("dd/MM/yyyy")</dd>
                             <dt>Access until</dt><dd>@(a.EndsOn?.ToString("dd/MM/yyyy") ?? "lifetime")</dd>
                         </dl>
+                        @switch (s.LessonsOn(Model.Watchable, today))
+                        {
+                            case CustomerData.LessonLink.OneCourse:
+                                <div><a class="btn-ink btn-small" asp-page="/Lesson" asp-route-courseId="@s.CourseId" aria-label="Watch lessons, @s.PlanName">Watch lessons</a></div>
+                                break;
+                            case CustomerData.LessonLink.AllCourses:
+                                <div><a class="btn-ink btn-small" href="#lessons-title" aria-label="Choose a lesson, @s.PlanName">Choose a lesson</a></div>
+                                break;
+                            case CustomerData.LessonLink.ComingSoon:
+                                <p class="muted">Lessons coming soon. We'll show them here as soon as they're ready.</p>
+                                break;
+                        }
                     </article>
                 }
             </div>
