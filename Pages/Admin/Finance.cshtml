@@ -1,0 +1,141 @@
+@page
+@model LoopCastsWeb.Pages.Admin.FinanceModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Income and Stripe";
+    var v = Model.View;
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string M(decimal d) => Finance.Money(d);
+    string Name(DateOnly m) => m.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+    string Change(Finance.Comparison c)
+    {
+        var diff = c.Now - c.Before;
+        var text = c.Money ? M(Math.Abs(diff)) : $"{Math.Abs(diff):0}";
+        return diff == 0 ? "same as last month" : $"{(diff > 0 ? "+" : "−")}{text} vs last month ({(c.Money ? M(c.Before) : $"{c.Before:0}")})";
+    }
+    const double W = 600, H = 140;
+    var bars = FinanceModel.Bars(v.Months.Select(m => m.ExclVat).ToList(), H);
+    var yearBars = FinanceModel.Bars(v.ThisYear.Select(m => m.ExclVat).Concat(v.LastYear.Select(m => m.ExclVat)).ToList(), H);
+    var thisMonthIndex = Dashboard.Today(DateTime.UtcNow).Month;   // months of this year so far (Jan = 1), Brussels
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Income and Stripe</h1>
+        <p>Every day the site checks each Stripe payment against its invoice. All amounts come from Stripe and the invoices; nothing is typed.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-info" role="status"><span>@Model.Message</span></p> }
+
+    <section class="section" id="mismatches" aria-labelledby="check-title">
+        <div class="section-head">
+            <h2 id="check-title">Stripe vs invoices</h2>
+            @if (v.StripeOn)
+            {
+                <form method="post" asp-page-handler="Sync"><button class="btn-quiet btn-small" data-busy-text="Syncing…">Sync now</button></form>
+            }
+        </div>
+        @if (!v.StripeOn)
+        {
+            <p class="muted">Stripe isn't connected here (no <code>Stripe:SecretKey</code>), so there is nothing to check. The income below comes from the invoices.</p>
+        }
+        else if (v.LastSync is null)
+        {
+            <p class="muted">Not synced yet: press Sync now, or wait for the daily sync.</p>
+        }
+        else
+        {
+            <p class="small muted">Last sync @TimeZoneInfo.ConvertTimeFromUtc(v.LastSync.Value, brussels).ToString("dd/MM/yyyy HH:mm"). Invoices paid outside Stripe (old site, bank transfer) aren't checked.</p>
+            @if (v.Mismatches.Count == 0) { <p class="status status-ok">Every Stripe payment has its invoice, with the same amount.</p> }
+            else
+            {
+                <ul class="plain-list">
+                    @foreach (var m in v.Mismatches) { <li><span class="status status-warn">@Finance.Label(m.Problem)</span> <span>@m.Text</span></li> }
+                </ul>
+            }
+        }
+    </section>
+
+    <section class="section" aria-labelledby="vs-title">
+        <h2 id="vs-title">This month vs last month</h2>
+        <div class="grid">
+            @foreach (var c in v.MonthVsMonth)
+            {
+                <article class="card card-tight">
+                    <h3 class="small muted">@c.Title</h3>
+                    <p class="stat num">@(c.Money ? M(c.Now) : $"{c.Now:0}")</p>
+                    <p class="small muted">@Change(c)</p>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="months-title">
+        <h2 id="months-title">Income per month</h2>
+        <svg class="chart" viewBox="0 0 @W @(H + 20)" aria-hidden="true">
+            @for (var i = 0; i < bars.Length; i++)
+            {
+                var x = i * (W / bars.Length) + 6;
+                <g>@* inside <g>, Razor reads <text> as SVG, not as its own <text> tag *@
+                    <rect x="@x.ToString(CultureInfo.InvariantCulture)" y="@((H - bars[i]).ToString(CultureInfo.InvariantCulture))" width="@((W / bars.Length - 12).ToString(CultureInfo.InvariantCulture))" height="@bars[i].ToString(CultureInfo.InvariantCulture)" class="bar" />
+                    <text x="@((x + (W / bars.Length - 12) / 2).ToString(CultureInfo.InvariantCulture))" y="@(H + 15)" class="axis">@v.Months[i].Month.ToString("MMM", CultureInfo.InvariantCulture)</text>
+                </g>
+            }
+        </svg>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>Month</th><th class="end">Incl. VAT</th><th class="end">Excl. VAT</th><th class="end">VAT due</th><th class="end">Refunds (Stripe)</th></tr></thead>
+                <tbody>
+                    @foreach (var m in v.Months.AsEnumerable().Reverse())
+                    {
+                        <tr><td>@Name(m.Month)</td><td class="end num">@M(m.Total)</td><td class="end num">@M(m.ExclVat)</td><td class="end num">@M(m.Vat)</td><td class="end num">@M(m.Refunds)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="year-title">
+        <h2 id="year-title">This year vs last year (the old site)</h2>
+        <p class="small muted">Excl. VAT per month. Last year comes from the old site's invoices (imported, #7).
+            So far this year: <strong>@M(v.ThisYear.Take(thisMonthIndex).Sum(m => m.ExclVat))</strong>, same months last year: <strong>@M(v.LastYear.Take(thisMonthIndex).Sum(m => m.ExclVat))</strong>.</p>
+        <svg class="chart" viewBox="0 0 @W @(H + 20)" aria-hidden="true">
+            @for (var i = 0; i < 12; i++)
+            {
+                var slot = W / 12;
+                var x = i * slot + 4;
+                var w = (slot - 8) / 2;
+                <g>
+                    <rect x="@x.ToString(CultureInfo.InvariantCulture)" y="@((H - yearBars[12 + i]).ToString(CultureInfo.InvariantCulture))" width="@w.ToString(CultureInfo.InvariantCulture)" height="@yearBars[12 + i].ToString(CultureInfo.InvariantCulture)" class="bar-before" />
+                    <rect x="@((x + w).ToString(CultureInfo.InvariantCulture))" y="@((H - yearBars[i]).ToString(CultureInfo.InvariantCulture))" width="@w.ToString(CultureInfo.InvariantCulture)" height="@yearBars[i].ToString(CultureInfo.InvariantCulture)" class="bar" />
+                    <text x="@((x + w).ToString(CultureInfo.InvariantCulture))" y="@(H + 15)" class="axis">@v.ThisYear[i].Month.ToString("MMM", CultureInfo.InvariantCulture)</text>
+                </g>
+            }
+        </svg>
+        <p class="small legend"><span class="key key-before" aria-hidden="true"></span> last year <span class="key key-now" aria-hidden="true"></span> this year</p>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>Month</th><th class="end">This year</th><th class="end">Last year</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < 12; i++)
+                    {
+                        <tr><td>@v.ThisYear[i].Month.ToString("MMMM", CultureInfo.InvariantCulture)</td><td class="end num">@M(v.ThisYear[i].ExclVat)</td><td class="end num">@M(v.LastYear[i].ExclVat)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="csv-title">
+        <h2 id="csv-title">For the accountant</h2>
+        <form method="get" class="row">
+            <input type="hidden" name="handler" value="Csv" />
+            <label for="csv-month">Month</label>
+            <select id="csv-month" name="month">
+                @foreach (var m in v.Months.AsEnumerable().Reverse()) { <option value="@m.Month.ToString("yyyy-MM")">@Name(m.Month)</option> }
+            </select>
+            <button type="submit" class="btn-ink btn-small">Download CSV</button>
+        </form>
+        <p class="small muted">One line per invoice and a total line, separated by semicolons.</p>
+    </section>
+</div>

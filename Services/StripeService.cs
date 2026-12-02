@@ -55,6 +55,55 @@ public class StripeService
         }
     }
 
+    /// #97: paid Checkout sessions and succeeded refunds created since a moment (null = all), for the finance sync.
+    /// Only sessions that return to `site` (host:port): one Stripe test account serves the laptop and the live site,
+    /// and each database checks only its own. Null = Stripe off, a call failed, or more than 50 pages (5000 items):
+    /// Stripe lists newest first, so a partial answer would leave a hole that later syncs never fill.
+    public async Task<List<StripeTransaction>?> TransactionsAsync(DateTime? since, string site)
+    {
+        if (!Enabled) return null;
+        var created = since is { } s ? $"&created%5Bgte%5D={new DateTimeOffset(s, TimeSpan.Zero).ToUnixTimeSeconds()}" : "";
+        var found = new List<StripeTransaction>();
+        try
+        {
+            foreach (var (path, type, kind) in new[] { ("checkout/sessions?status=complete", "checkout.session", StripeTransaction.Payment),
+                                                        ("refunds?", "refund", StripeTransaction.Refund) })
+            {
+                string? after = null;
+                for (var page = 0; page < 50; page++)
+                {
+                    using var response = await _http.GetAsync($"{path}&limit=100{created}{(after is null ? "" : $"&starting_after={after}")}");
+                    response.EnsureSuccessStatusCode();
+                    var list = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+                    foreach (var item in list["data"]!.AsArray().OfType<JsonNode>())
+                    {
+                        after = (string?)item["id"];
+                        if ((string?)item["object"] != type || after is null) continue;
+                        if (kind == StripeTransaction.Payment ? (string?)item["payment_status"] != "paid" : (string?)item["status"] != "succeeded") continue;
+                        if (kind == StripeTransaction.Payment && !(Uri.TryCreate((string?)item["success_url"], UriKind.Absolute, out var back)
+                            && string.Equals(back.Authority, site, StringComparison.OrdinalIgnoreCase))) continue;
+                        found.Add(new()
+                        {
+                            StripeId = after, Kind = kind, Currency = (string?)item["currency"] ?? "",
+                            AmountCents = (long?)item[kind == StripeTransaction.Payment ? "amount_total" : "amount"] ?? 0,
+                            CreatedAt = DateTimeOffset.FromUnixTimeSeconds((long?)item["created"] ?? 0).UtcDateTime,
+                            PaymentIntent = (string?)item["payment_intent"],
+                        });
+                    }
+                    if ((bool?)list["has_more"] != true) { after = null; break; }
+                }
+                // ponytail: cap of 50 pages per sync; page from the oldest item if a real account ever has more
+                if (after is not null) throw new InvalidOperationException("more than 50 pages");
+            }
+            return found;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Stripe finance sync failed ({Error})", ex.GetType().Name);
+            return null;
+        }
+    }
+
     public static decimal Total(Order order) =>
         VatCalculator.Calculate(order.Price, order.Country, order.IsCompany, order.VatCheckResult).Total;
 
