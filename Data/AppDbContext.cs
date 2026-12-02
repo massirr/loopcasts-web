@@ -18,6 +18,8 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Proposal> Proposals => Set<Proposal>();
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();             // #104
     public DbSet<AgentSetting> AgentSettings => Set<AgentSetting>();   // #104
+    public DbSet<StaffChange> StaffChanges => Set<StaffChange>();     // #95
+    public DbSet<RevokedMcpKey> RevokedMcpKeys => Set<RevokedMcpKey>();   // #95
 
     // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
     // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
@@ -68,5 +70,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<AgentRun>().Property(r => r.Status).HasConversion<string>();
         modelBuilder.Entity<AgentRun>().HasIndex(r => new { r.Agent, r.StartedAt });
         modelBuilder.Entity<AgentSetting>().HasKey(s => s.Agent);
+
+        // #95: joiners and leavers (newest first), their steps as text, revoked MCP keys looked up by fingerprint
+        modelBuilder.Entity<StaffChange>().HasIndex(c => c.At);
+        modelBuilder.Entity<StaffChangeStep>().Property(s => s.Status).HasConversion<string>();
+        modelBuilder.Entity<RevokedMcpKey>().HasIndex(k => k.Fingerprint).IsUnique();
     }
 }

@@ -15,11 +15,12 @@ public class Approvals
     public const int DaysValid = 7;
 
     /// Check returns the problem (null = fine). Run changes tracked entities (saved together with the proposal's new
-    /// status and the audit entries, in ONE SaveChanges) and says what it did. Describe turns the target (an id) into
+    /// status and the audit entries, in ONE SaveChanges) and says what it did; it may read services (settings, #95)
+    /// but saves nothing itself. Describe turns the target (an id) into
     /// what the approver reads, looked up when shown, so it is never a stale name the agent typed.
     /// After (optional, #94) runs only once the save succeeded, for what can't be undone or saved: an e-mail via n8n.
     public record ActionType(string Title, string Department,
-        Func<AppDbContext, Proposal, Task<string?>> Check, Func<AppDbContext, Proposal, Task<string>> Run,
+        Func<AppDbContext, Proposal, Task<string?>> Check, Func<AppDbContext, Proposal, IServiceProvider, Task<string>> Run,
         Func<AppDbContext, string, Task<string>> Describe, Func<IServiceProvider, Proposal, Task>? After = null);
 
     public static readonly Dictionary<string, ActionType> Catalogue = new()
@@ -29,6 +30,9 @@ public class Approvals
         // #94: Lotte decides; only Disable (it can be undone). Erase is never an agent action.
         ["customer.disable"] = new("Disable a customer", StaffService.Support, CheckDisableAsync, RunDisableAsync, CustomerNameAsync,
             AfterDisableAsync),
+        // #95: a leaver's access everywhere; proposed by the security client (Tom), only an Admin decides
+        ["staff.offboard"] = new("Offboard an employee", StaffService.Admin, StaffChanges.CheckOffboardAsync, RunOffboardAsync,
+            StaffNameAsync, AfterOffboardAsync),
     };
 
     /// Created = a new proposal was made (false when the same one was already waiting).
@@ -115,6 +119,8 @@ public class Approvals
         var p = await _db.Proposals.FindAsync(id);
         if (p is null || !MayDecide(user, p)) return new("This proposal is not in your inbox.");
         if (p.Status != ProposalStatus.Pending) return new($"This proposal is already {p.Status.ToString().ToLower()}.");
+        // #95: a proposal about your own login (offboard you) waits for another Admin; it stays pending
+        if (p.Target == user.FindFirstValue(ClaimTypes.NameIdentifier)) return new("Someone else decides a proposal about you.");
         var who = Audit.Who(user);
         var problem = !Catalogue.TryGetValue(p.Type, out var action) ? $"The site no longer has the action \"{p.Type}\"."
             : await action.Check(_db, p);
@@ -126,7 +132,7 @@ public class Approvals
             return await SaveOnceAsync(new(problem));
         }
 
-        var done = await action!.Run(_db, p);
+        var done = await action!.Run(_db, p, _services);
         Decide(p, ProposalStatus.Approved, who, done);
         Audit.Add(_db, who, "proposal.approved", $"proposal {p.Id}", done);
         Audit.Add(_db, who, p.Type, p.Target, done);
@@ -184,7 +190,7 @@ public class Approvals
         return course.Status == "draft" ? null : $"\"{course.Title}\" is already {course.Status}.";
     }
 
-    private static async Task<string> RunPublishAsync(AppDbContext db, Proposal p)
+    private static async Task<string> RunPublishAsync(AppDbContext db, Proposal p, IServiceProvider _)
     {
         var course = (await db.Courses.FindAsync(int.Parse(p.Target)))!;
         course.Status = "live";
@@ -203,7 +209,7 @@ public class Approvals
         return await CustomerRemoval.IsDisabledAsync(db, p.Target) ? "This customer is already disabled." : null;
     }
 
-    private static async Task<string> RunDisableAsync(AppDbContext db, Proposal p) =>
+    private static async Task<string> RunDisableAsync(AppDbContext db, Proposal p, IServiceProvider _) =>
         await CustomerRemoval.ApplyDisableAsync(db, (await db.Users.FindAsync(p.Target))!);
 
     private static async Task AfterDisableAsync(IServiceProvider services, Proposal p)
@@ -212,4 +218,18 @@ public class Approvals
         if (await db.Users.FindAsync(p.Target) is { Email: { } email })
             await services.GetRequiredService<N8nNotifier>().CustomerDisabledAsync(email, await CustomerData.NameAsync(db, email));
     }
+
+    // ---- staff.offboard (#95): target = the staff login id ----
+    private static async Task<string> StaffNameAsync(AppDbContext db, string target) =>
+        await db.Users.FindAsync(target) is { Email: { } email } ? email : "a login that no longer exists";
+
+    private static async Task<string> RunOffboardAsync(AppDbContext db, Proposal p, IServiceProvider services)
+    {
+        var (_, summary) = await StaffChanges.ApplyOffboardAsync(db, services.GetRequiredService<IConfiguration>(),
+            (await db.Users.FindAsync(p.Target))!, $"proposal {p.Id}");
+        return summary;
+    }
+
+    private static Task AfterOffboardAsync(IServiceProvider services, Proposal p) =>
+        services.GetRequiredService<StaffChanges>().NotifyLatestAsync(p.Target);
 }

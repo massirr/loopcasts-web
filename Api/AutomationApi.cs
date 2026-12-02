@@ -18,6 +18,7 @@ public static class AutomationApi
         var api = app.MapGroup("/api/automation");
         api.MapGet("/expiring", Expiring);
         api.MapPost("/reminded", Reminded);
+        api.MapPost("/staff-changes/{id:int}/steps", StaffStep);   // #95
     }
 
     public static bool Authorized(HttpRequest request, IConfiguration config) =>
@@ -47,5 +48,20 @@ public static class AutomationApi
     {
         if (!Authorized(request, config)) return Results.Unauthorized();
         return await RenewalReminders.MarkAsync(db, body.AccountId, body.EndsOn) ? Results.NoContent() : Results.NotFound();
+    }
+
+    public record StepRequest(string? System, string? Status, string? Detail);
+
+    /// #95: POST /api/automation/staff-changes/7/steps {"system":"n8n","status":"done","detail":"n8n user removed"}
+    /// → 204; 404 = unknown report or step; 400 = bad status or empty detail.
+    public static async Task<IResult> StaffStep(HttpRequest request, IConfiguration config, AppDbContext db, int id, StepRequest body)
+    {
+        if (!Authorized(request, config)) return Results.Unauthorized();
+        return await StaffChanges.ReportStepAsync(db, id, body.System, body.Status, body.Detail) switch
+        {
+            null => Results.NoContent(),
+            "not found" => Results.NotFound(),
+            var problem => Results.BadRequest(new { error = problem }),
+        };
     }
 }

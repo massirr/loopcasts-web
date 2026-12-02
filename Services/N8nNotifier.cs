@@ -9,6 +9,7 @@ namespace LoopCastsWeb.Services;
 /// Replaces "make the invoice in Word and mail it on Friday" (handbook ch. 2).
 ///   invoice.created → invoice e-mail with a link to the invoice (+ set-password link for a new customer)
 ///   customer.disabled / customer.erased (#94) → a short confirmation to the customer; the site already did it
+///   staff.offboarded / staff.onboarded (#95) → the "Staff changes" workflow (n8n users), which reports back
 /// Login e-mails ("Forgot password?") are NOT sent here but by the site itself: LoginEmailSender (#27).
 /// n8n down or not configured? Logged, never thrown: a payment must never fail because an e-mail could not be sent.
 /// </summary>
@@ -53,9 +54,18 @@ public class N8nNotifier
         ["event"] = "customer.erased", ["to"] = email, ["name"] = name,
     });
 
-    private async Task SendAsync(JsonObject body)
+    /// #95: an employee left or joined; the "Staff changes" workflow removes or invites their n8n user and reports each
+    /// step back to /api/automation/staff-changes/{id}/steps. False = n8n not configured or not answering.
+    public Task<bool> StaffChangedAsync(StaffChange change) => SendAsync(new JsonObject
     {
-        if (_config["N8n:WebhookUrl"] is not { Length: > 0 } url) return;   // not configured (e.g. in class demo)
+        ["event"] = change.Kind == StaffChange.Offboard ? "staff.offboarded" : "staff.onboarded",
+        ["id"] = change.Id, ["email"] = change.Email, ["name"] = change.Name,
+    });
+
+    /// True = n8n accepted the event.
+    private async Task<bool> SendAsync(JsonObject body)
+    {
+        if (_config["N8n:WebhookUrl"] is not { Length: > 0 } url) return false;   // not configured (e.g. in class demo)
 
         try
         {
@@ -68,10 +78,13 @@ public class N8nNotifier
                 request.Headers.Add("X-LoopCasts-Secret", secret);   // n8n webhook "Header Auth" checks this
             using var response = await _http.SendAsync(request);
             response.EnsureSuccessStatusCode();
+            return true;
         }
         catch (Exception ex)   // HttpRequestException, timeout, ...
         {
-            _logger.LogWarning(ex, "n8n event {Event} for {To} could not be sent", body["event"], body["to"]);
+            // the event name only: a customer's e-mail doesn't belong in the server log (#94)
+            _logger.LogWarning("n8n event {Event} could not be sent ({Error})", body["event"], ex.GetType().Name);
+            return false;
         }
     }
 }

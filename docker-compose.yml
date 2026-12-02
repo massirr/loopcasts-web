@@ -19,6 +19,8 @@ services:
       LOOPCASTS_SITE_URL: ${LOOPCASTS_SITE_URL:-http://host.docker.internal:5180}   # the site, as n8n reaches it
       LOOPCASTS_PUBLIC_URL: ${LOOPCASTS_PUBLIC_URL:-http://localhost:5180}          # the site, as a visitor's browser reaches it (chat links)
       LOOPCASTS_SECRET: ${LOOPCASTS_SECRET:?Set LOOPCASTS_SECRET in .env (same value as the site's N8n:Secret)}
+      LOOPCASTS_N8N_API_KEY: ${LOOPCASTS_N8N_API_KEY:-}   # #95 "Staff changes": n8n › Settings › n8n API; empty = the report says "manual"
+      LOOPCASTS_N8N_TRANSFER_PROJECT: ${LOOPCASTS_N8N_TRANSFER_PROJECT:-}   # #95: project id that gets a leaver's workflows (the id in the n8n URL /projects/<id>/…); empty = their user stays, report says "manual"
     extra_hosts:
       - "host.docker.internal:host-gateway"   # the site runs on this computer (dotnet watch, port 5180)
     volumes:

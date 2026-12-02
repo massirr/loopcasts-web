@@ -386,6 +386,105 @@ namespace LoopCastsWeb.Migrations
                     b.ToTable("Proposals");
                 });
 
+            modelBuilder.Entity("LoopCastsWeb.Models.RevokedMcpKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fingerprint")
+                        .IsUnique();
+
+                    b.ToTable("RevokedMcpKeys");
+                });
+
+            modelBuilder.Entity("LoopCastsWeb.Models.StaffChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("StaffChanges");
+                });
+
+            modelBuilder.Entity("LoopCastsWeb.Models.StaffChangeStep", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StaffChangeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("System")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StaffChangeId");
+
+                    b.ToTable("StaffChangeStep");
+                });
+
             modelBuilder.Entity("LoopCastsWeb.Models.Video", b =>
                 {
                     b.Property<int>("Id")
@@ -626,6 +725,15 @@ namespace LoopCastsWeb.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("LoopCastsWeb.Models.StaffChangeStep", b =>
+                {
+                    b.HasOne("LoopCastsWeb.Models.StaffChange", null)
+                        .WithMany("Steps")
+                        .HasForeignKey("StaffChangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LoopCastsWeb.Models.Video", b =>
                 {
                     b.HasOne("LoopCastsWeb.Models.Course", "Course")
@@ -691,6 +799,11 @@ namespace LoopCastsWeb.Migrations
             modelBuilder.Entity("LoopCastsWeb.Models.Course", b =>
                 {
                     b.Navigation("Videos");
+                });
+
+            modelBuilder.Entity("LoopCastsWeb.Models.StaffChange", b =>
+                {
+                    b.Navigation("Steps");
                 });
 #pragma warning restore 612, 618
         }

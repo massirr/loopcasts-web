@@ -1,0 +1,336 @@
+{
+  "id": "lcStaffFlow00001",
+  "name": "Staff changes",
+  "active": false,
+  "nodes": [
+    {
+      "id": "s1",
+      "name": "From the site",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "s2",
+      "name": "Leaver or joiner?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.body.event === 'staff.onboarded' ? 1 : 0 }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Find n8n user",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        -100
+      ],
+      "parameters": {
+        "url": "={{ $env.LOOPCASTS_N8N_API_URL || 'http://localhost:5678/api/v1' }}/users/{{ encodeURIComponent($json.body.email) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-API-KEY",
+              "value": "={{ $env.LOOPCASTS_N8N_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "name": "Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f1",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "f2",
+              "leftValue": "={{ $env.LOOPCASTS_N8N_TRANSFER_PROJECT || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "s5",
+      "name": "Remove n8n user",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -200
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $env.LOOPCASTS_N8N_API_URL || 'http://localhost:5678/api/v1' }}/users/{{ $json.body.id }}?transferId={{ encodeURIComponent($env.LOOPCASTS_N8N_TRANSFER_PROJECT) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-API-KEY",
+              "value": "={{ $env.LOOPCASTS_N8N_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "name": "Offboard result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// #95: turn the n8n API answers into one line for the site's report (done / manual / failed)\nconst find = $('Find n8n user').first().json;\nconst removed = $('Remove n8n user').isExecuted ? $('Remove n8n user').first().json : null;\nconst noKey = 'The n8n API key is not set (LOOPCASTS_N8N_API_KEY in .env): remove their user in n8n › Settings › Users.';\nlet status = 'failed', detail = `n8n answered ${find.statusCode} when looking up the user.`;\nif (removed && removed.statusCode < 300) { status = 'done'; detail = 'Their n8n user is removed; their workflows moved to the shared project.'; }\nelse if (removed) { detail = `n8n answered ${removed.statusCode} when removing the user.`; }\nelse if (find.statusCode === 404) { status = 'done'; detail = 'They had no n8n user: nothing to remove.'; }\nelse if (find.statusCode === 200) { status = 'manual'; detail = 'Their n8n user still exists: move their workflows to a colleague, then remove them in n8n › Settings › Users (or set LOOPCASTS_N8N_TRANSFER_PROJECT).'; }\nelse if (find.statusCode === 401 || find.statusCode === 403) { status = 'manual'; detail = noKey; }\nreturn [{ json: { id: $('From the site').first().json.body.id, system: 'n8n', status, detail } }];"
+      }
+    },
+    {
+      "id": "s7",
+      "name": "Invite n8n user",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LOOPCASTS_N8N_API_URL || 'http://localhost:5678/api/v1' }}/users",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-API-KEY",
+              "value": "={{ $env.LOOPCASTS_N8N_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify([{ email: $json.body.email, role: 'global:member' }]) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "name": "Onboard result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        120
+      ],
+      "parameters": {
+        "jsCode": "// #95: the invite answer as one line for the site's report (done / manual / failed)\nconst r = $input.first().json;\nconst answer = Array.isArray(r.body) ? r.body[0] : null;\nlet status = 'failed', detail = `n8n answered ${r.statusCode} to the invite.`;\nif (r.statusCode < 300 && answer && !answer.error) {\n  status = 'done';\n  detail = answer.user?.emailSent ? 'Invited to n8n: the invite mail is on its way.' : 'Invited to n8n: send them the invite link from n8n › Settings › Users.';\n} else if (r.statusCode < 300 && answer?.error) {\n  status = /exist/i.test(answer.error) ? 'done' : 'failed';\n  detail = `n8n: ${answer.error}`;\n} else if (r.statusCode === 401 || r.statusCode === 403) {\n  status = 'manual';\n  detail = 'The n8n API key is not set (LOOPCASTS_N8N_API_KEY in .env): invite them in n8n › Settings › Users.';\n}\nreturn [{ json: { id: $('From the site').first().json.body.id, system: 'n8n', status, detail } }];"
+      }
+    },
+    {
+      "id": "s9",
+      "name": "Report to the site",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LOOPCASTS_SITE_URL }}/api/automation/staff-changes/{{ $json.id }}/steps",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LoopCasts-Secret",
+              "value": "={{ $env.LOOPCASTS_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ system: $json.system, status: $json.status, detail: $json.detail }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "From the site": {
+      "main": [
+        [
+          {
+            "node": "Leaver or joiner?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leaver or joiner?": {
+      "main": [
+        [
+          {
+            "node": "Find n8n user",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invite n8n user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find n8n user": {
+      "main": [
+        [
+          {
+            "node": "Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found?": {
+      "main": [
+        [
+          {
+            "node": "Remove n8n user",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Offboard result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove n8n user": {
+      "main": [
+        [
+          {
+            "node": "Offboard result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invite n8n user": {
+      "main": [
+        [
+          {
+            "node": "Onboard result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Offboard result": {
+      "main": [
+        [
+          {
+            "node": "Report to the site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Onboard result": {
+      "main": [
+        [
+          {
+            "node": "Report to the site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Brussels",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

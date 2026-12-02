@@ -26,6 +26,10 @@
             <input id="setup-url" readonly value="@Model.SetupUrl" onfocus="this.select()" />
         </div>
     }
+    @if (Model.ReportId is int reportId)
+    {
+        <p class="flash flash-info"><span><a href="@Url.Page("/Admin/StaffChange", new { id = reportId })">Open the onboarding report</a> to see what n8n did.</span></p>
+    }
 
     <section class="section" aria-labelledby="team-title">
         <h2 id="team-title">Team</h2>
@@ -65,6 +69,17 @@
                             </button>
                         </form>
                     </div>
+                    @if (id != Model.MyId)
+                    {
+                        @* #95: two deliberate clicks, no JavaScript needed; "Switch access off" stays for a short absence *@
+                        <details class="offboard">
+                            <summary>Offboard @p.Name…</summary>
+                            <p class="small">They left for good: login off, departments removed, the MCP keys they knew refused, their n8n user removed. You get a report.</p>
+                            <form method="post" asp-page-handler="Offboard" asp-route-id="@id">
+                                <button class="btn-danger btn-small" data-busy-text="Offboarding…">Offboard @p.Name</button>
+                            </form>
+                        </details>
+                    }
                 </article>
             }
         </div>
@@ -88,8 +103,22 @@
                     <label class="check"><input type="checkbox" name="roles" value="@role" /> @role</label>
                 }
             </fieldset>
-            <p class="muted small">They get no password: you get a link to send them, and they choose one themselves.</p>
+            <p class="muted small">They get no password: you get a link to send them, and they choose one themselves. n8n invites them too; you get a report.</p>
             <div><button type="submit" class="btn-ink" data-busy-text="Adding…">Add employee</button></div>
         </form>
     </section>
+
+    @if (Model.Recent.Count > 0)
+    {
+        <section class="section" aria-labelledby="changes-title">
+            <h2 id="changes-title">Joiners and leavers</h2>
+            <ul class="plain-list">
+                @foreach (var c in Model.Recent)
+                {
+                    <li><a href="@Url.Page("/Admin/StaffChange", new { id = c.Id })">@(c.Kind == LoopCastsWeb.Models.StaffChange.Offboard ? "Offboarded" : "Onboarded") @c.Name</a>
+                        <span class="muted">@TimeZoneInfo.ConvertTimeFromUtc(c.At, brussels).ToString("dd/MM/yyyy HH:mm")</span></li>
+                }
+            </ul>
+        </section>
+    }
 </div>

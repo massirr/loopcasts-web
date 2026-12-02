@@ -77,6 +77,20 @@ public class McpScopesTests : IAsyncLifetime
         await Assert.ThrowsAnyAsync<Exception>(() => Client("wrong-key"));   // 401
     }
 
+    [Fact]   // #95: a leaver knew the key: once revoked (only its fingerprint is stored) it gets 401, other clients go on
+    public async Task RevokedKey_Refused_OthersKeepWorking()
+    {
+        Use(db =>
+        {
+            db.RevokedMcpKeys.Add(new RevokedMcpKey { Scope = "finance", Fingerprint = McpScopes.Fingerprint("finance-key-not-real"), At = DateTime.UtcNow });
+            return db.SaveChanges();
+        });
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Client("finance-key-not-real"));   // 401
+        await using var content = await Client("content-key-not-real");
+        Assert.NotEmpty(await content.ListToolsAsync());
+    }
+
     [Fact]   // criteria 2 + 5: another scope's tool is refused and audit-logged; nothing is added
     public async Task ToolOutsideTheScope_Forbidden_AndAudited()
     {

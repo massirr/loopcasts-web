@@ -1,7 +1,10 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Services;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Protocol;
 
 namespace LoopCastsWeb.Api;
@@ -23,9 +26,30 @@ public static class McpScopes
         ["finance"] = ["list_courses", "income_summary"],
         ["content"] = ["list_courses", "courses_without_lessons", "propose_publish_course", "add_course", "add_video"],
         ["marketing"] = ["list_courses"],
-        ["security"] = ["list_courses"],
+        ["security"] = ["list_courses", "propose_offboard_staff"],
         ["coder"] = ["list_courses"],
     };
+
+    /// #95: the department that uses each client. When someone of it leaves, they knew the key: offboarding revokes it.
+    public static readonly Dictionary<string, string> Department = new()
+    {
+        ["customer-service"] = StaffService.Support, ["finance"] = StaffService.Finance, ["content"] = StaffService.Content,
+        ["marketing"] = StaffService.Marketing, ["security"] = StaffService.IT, ["coder"] = StaffService.IT,
+    };
+
+    /// The clients whose keys these departments could know (an Admin: all of them).
+    public static List<string> ScopesKnownTo(IEnumerable<string> departments)
+    {
+        var mine = departments.ToList();
+        return Tools.Keys.Where(s => mine.Contains(StaffService.Admin) || mine.Contains(Department[s])).ToList();
+    }
+
+    /// The key values set for a scope right now (the old Mcp:Key counts as content's, #93). Never logged.
+    public static IEnumerable<string> ConfiguredKeys(string scope, IConfiguration config) =>
+        new[] { config[KeySetting(scope)], scope == "content" ? config["Mcp:Key"] : null }.OfType<string>().Where(k => k.Length > 0);
+
+    /// What the site stores of a revoked key: its SHA-256, never the key itself.
+    public static string Fingerprint(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
     public const string ScopeClaim = "mcp_scope";
 
@@ -92,12 +116,15 @@ public static class McpScopes
             });
     }
 
-    /// /mcp: the key header decides the scope; no or a wrong key = 401.
+    /// /mcp: the key header decides the scope; no, a wrong or a revoked key (#95, a leaver knew it) = 401.
     public static void MapLoopCastsMcp(this WebApplication app) =>
         app.MapMcp("/mcp").AddEndpointFilter(async (context, next) =>
         {
-            if (ScopeFor(context.HttpContext.Request.Headers[McpTools.KeyHeader].ToString(), app.Configuration) is not { } scope)
-                return Results.Unauthorized();
+            var key = context.HttpContext.Request.Headers[McpTools.KeyHeader].ToString();
+            if (ScopeFor(key, app.Configuration) is not { } scope) return Results.Unauthorized();
+            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            var fingerprint = Fingerprint(key);
+            if (await db.RevokedMcpKeys.AnyAsync(k => k.Fingerprint == fingerprint)) return Results.Unauthorized();
             context.HttpContext.User = Principal(scope);
             return await next(context);
         });

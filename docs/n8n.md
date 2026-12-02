@@ -34,6 +34,7 @@ docker compose exec n8n n8n import:workflow --separate --input=/loopcasts/workfl
 docker compose exec n8n n8n publish:workflow --id=lcEmailsFlow0001
 docker compose exec n8n n8n publish:workflow --id=lcRenewalFlow001
 docker compose exec n8n n8n publish:workflow --id=lcAssistant00001
+docker compose exec n8n n8n publish:workflow --id=lcStaffFlow00001   # #95 "Staff changes"
 docker compose restart n8n                                       # published workflows start after a restart
 ```
 Then open http://localhost:5678 and create the n8n owner login (local only, your own e-mail + password).
@@ -54,7 +55,8 @@ Changed it in the n8n editor? Export it back into the repo:
 ## 3. Workflow "LoopCasts e-mails" (`lcEmailsFlow0001`)
 `Webhook POST /webhook/loopcasts` → **Secret OK?** (header `X-LoopCasts-Secret` = `LOOPCASTS_SECRET`, else ignored)
 → **Which event?** → `invoice.created`: *Invoice e-mail* → Mailpit; `customer.disabled` / `customer.erased` (#94,
-`to` + `name` only): *Disabled e-mail* / *Erased e-mail*; any other event: *Other event: ignore*.
+`to` + `name` only): *Disabled e-mail* / *Erased e-mail*; `staff.offboarded` / `staff.onboarded` (#95): the workflow
+**Staff changes** (§3b); any other event: *Other event: ignore*.
 
 The site sends (`Services/N8nNotifier.cs`):
 ```jsonc
@@ -69,6 +71,19 @@ The site sends (`Services/N8nNotifier.cs`):
 Invoice e-mail text (in the workflow, loopcasts-ui §6): "Hi Ann, Thanks for your order. Your invoice 2026-0007 for
 Yearly subscription is ready: €180.29 incl. VAT, already paid." + "View or print your invoice" (+ "Your login is ready too.
 Choose your password first; the link works for 24 hours." for a new customer).
+
+## 3b. Workflow "Staff changes" (`lcStaffFlow00001`, #95)
+Started by "LoopCasts e-mails" for `{ "event": "staff.offboarded" | "staff.onboarded", "id": 7, "email", "name" }`.
+Leaver: **Find n8n user** (n8n API `GET /users/{email}`) → found and `LOOPCASTS_N8N_TRANSFER_PROJECT` set? **Remove n8n user** (`DELETE /users/{id}?transferId=…`: their
+workflows and credentials move to that project first; without `transferId` n8n would delete them, so without the
+setting their user stays and the report says ⚠️ manual);
+joiner: **Invite n8n user** (`POST /users`, role member). A Code node turns the API's answer into one line, and
+**Report to the site** posts it to `/api/automation/staff-changes/{id}/steps` (`{ system: "n8n", status:
+"done" | "manual" | "failed", detail }`, header `X-LoopCasts-Secret`). The report in Admin › People shows it.
+
+The n8n API key lives on the n8n side, never in the site: n8n › Settings › n8n API → create a key → put it in `.env`
+as `LOOPCASTS_N8N_API_KEY=…` → `docker compose up -d n8n`. Without it, the report says ⚠️ manual with what to do.
+Note: with `LOOPCASTS_SITE_URL` pointing at the live site (§6), the report goes to the live site, not to localhost.
 
 ## 4. Workflow "Renewal reminder" (`lcRenewalFlow001`)
 `Every day at 08:00` (Ghent time; or **Run now (test)** in the editor)

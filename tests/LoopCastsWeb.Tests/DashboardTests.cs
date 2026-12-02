@@ -125,7 +125,7 @@ public class DashboardTests
     public void Navigation_HasEveryAdminPage()
     {
         var pages = Directory.GetFiles(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin"), "*.cshtml")
-            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer").Select(n => $"/Admin/{n}");
+            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer" and not "StaffChange").Select(n => $"/Admin/{n}");
         var inNav = StaffService.Navigation.SelectMany(g => g.Links).Select(l => l.Page).ToList();
         Assert.All(pages, p => Assert.Contains(p, inNav));
     }
