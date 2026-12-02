@@ -34,6 +34,7 @@ public static class TestDb
         services.AddScoped<PaymentService>();
         services.AddScoped<TeamSeats>();
         services.AddScoped<StaffService>();
+        services.AddScoped<Office>();
         services.AddScoped<Approvals>();
         services.AddScoped<Dashboard>();
         services.AddScoped<CustomerRemoval>();

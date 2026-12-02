@@ -17,9 +17,8 @@ Last update: **02/12/2026**.
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
 - Done: **#89** plan cards → lessons, **#88** account name (claim `name`), **#90** staff roles + Admin › People.
-- Done: **#91** audit log + approvals inbox (ADR 0006: agents only propose, the catalogue's department approves).
-  New agent action = a catalogue entry in `Services/Approvals.cs` + a test. **#104** agents in the app
-  (`Services/Agents/`, Admin › Agents): Content agent (Pieter), daily 08:00. Add an agent: ADR 0006 point 1.
+- Done: **#91** audit log + approvals inbox (ADR 0006: agents only propose); new agent action = a catalogue entry in
+  `Services/Approvals.cs` + a test. **#104** agents (`Services/Agents/`, Admin › Agents); add one: ADR 0006 point 1.
 - Done: **#92** `/Admin` dashboard (`Services/Dashboard.cs`), side nav by department (`StaffService.Navigation`),
   list filters as GET parameters. A new admin page = PageDepartments + one Navigation line (a test checks).
 - Done: **#93** MCP scoped keys: clients customer-service, finance, content, marketing, security, coder. A new tool =
@@ -28,13 +27,14 @@ Last update: **02/12/2026**.
 - Done: **#94** Admin › Customers (Admin + Support): Disable / Enable / Erase (`Services/CustomerRemoval.cs`); Disable
   also as proposal (MCP `propose_disable_customer`), Erase never by an agent; n8n mails; no customer text in the audit.
 - Done: **#95** Offboard/Onboard in Admin › People (`Services/StaffChanges.cs`) → report `/Admin/StaffChange?id=`;
-  MCP keys of the leaver's departments refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" reports its line.
-  n8n workflows re-imported on this laptop (docs/n8n.md §1 again if the n8n volume is reset).
+  leaver's MCP keys refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" (n8n.md §1 if the volume resets).
 - Done: **#96** tickets: `/Contact` + chat "Ask a person" → Admin › Tickets (Support) → reply mailed via n8n,
   customer answers on /My (`Services/Tickets.cs`). **#97** Admin › Finance (`Services/Finance.cs`): daily Stripe sync
   (only this site's sessions: `success_url` = `App:BaseUrl`), mismatches + dashboard item, charts, month CSV.
   **#100** Content agent: lesson outlines for empty courses (`course.lessons`, 5/day), **Dry run** for every agent.
-  Next: first unchecked item in #103. #87 newsletter must skip disabled customers (claim `customer_disabled`).
+  **#105** Admin › Office (`Services/Office.cs`, `wwwroot/js/office.js`, three.js 0.187 in `wwwroot/lib/three/`);
+  ~40 queries per 4 s poll, pauses after 15 min idle. Next: first unchecked item in #103. #87 newsletter must
+  skip disabled customers (claim `customer_disabled`).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
