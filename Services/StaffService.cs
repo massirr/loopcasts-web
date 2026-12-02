@@ -25,6 +25,7 @@ public class StaffService
         ["/Admin/Orders"] = [Support, Finance],
         ["/Admin/Customers"] = [Support],   // #94: Lotte (support) disables / erases customers; Admin too
         ["/Admin/Customer"] = [Support],
+        ["/Admin/Finance"] = [Finance],    // #97: Marieke's Stripe check and income over time
         ["/Admin/Tickets"] = [Support],    // #96: Lotte answers questions; Admin too
         ["/Admin/Ticket"] = [Support],
         ["/Admin/Invoices"] = [Finance, Support],
@@ -48,7 +49,7 @@ public class StaffService
     public static readonly (string Group, NavLink[] Links)[] Navigation =
     [
         ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents")]),
-        ("Finance", [new("/Admin/Invoices", "Invoices & accounts")]),
+        ("Finance", [new("/Admin/Finance", "Income and Stripe"), new("/Admin/Invoices", "Invoices & accounts")]),
         ("Customers and support", [new("/Admin/Tickets", "Tickets"), new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),
         ("Content", [new("/Admin/Courses", "Courses")]),
         ("Marketing", []),   // the newsletter (#87) goes here

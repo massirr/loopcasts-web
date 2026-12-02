@@ -31,8 +31,9 @@ Last update: **02/12/2026**.
   MCP keys of the leaver's departments refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" reports its line.
   n8n workflows re-imported on this laptop (docs/n8n.md §1 again if the n8n volume is reset).
 - Done: **#96** tickets: `/Contact` + chat "Ask a person" → Admin › Tickets (Support) → reply mailed via n8n,
-  customer answers on /My (`Services/Tickets.cs`). Next: **#97** finance (Stripe sync, reconciliation, comparisons).
-  #87 newsletter (decisions in the issue) must skip disabled customers (claim `customer_disabled`).
+  customer answers on /My (`Services/Tickets.cs`). **#97** Admin › Finance (`Services/Finance.cs`): daily Stripe sync
+  (only this site's sessions: `success_url` = `App:BaseUrl`), mismatches + dashboard item, charts, month CSV.
+  Next: the first unchecked item in #103. #87 newsletter must skip disabled customers (claim `customer_disabled`).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
@@ -41,8 +42,7 @@ Last update: **02/12/2026**.
   `LOOPCASTS_N8N_TRANSFER_PROJECT` (project id that gets a leaver's workflows); then `docker compose up -d n8n`.
 - `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (agent text polish,
   Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
-  confirm the real call works (only tested against a fake so far).
-- MCP servers for agents: `Agents:Mcp:<name>:Url`, `:Tools` (read tools only), `:Key`, `:KeyHeader`. None set = off.
+  confirm the real call works (only tested against a fake so far). Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
 - `Course.Price` imported but unused; Koze to confirm #68 (price by level) and #62 (`docs/specs/done/62-…` Notes).

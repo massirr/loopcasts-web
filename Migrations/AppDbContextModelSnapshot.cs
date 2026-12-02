@@ -485,6 +485,41 @@ namespace LoopCastsWeb.Migrations
                     b.ToTable("StaffChangeStep");
                 });
 
+            modelBuilder.Entity("LoopCastsWeb.Models.StripeTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaymentIntent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StripeId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StripeId")
+                        .IsUnique();
+
+                    b.ToTable("StripeTransactions");
+                });
+
             modelBuilder.Entity("LoopCastsWeb.Models.Ticket", b =>
                 {
                     b.Property<int>("Id")

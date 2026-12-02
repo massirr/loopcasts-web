@@ -92,6 +92,13 @@ public class Dashboard
                 $"{waiting} waiting for payment", Trend(first, perMonth)));
         }
 
+        if (May("/Admin/Finance"))   // #97: one line for all mismatches; the list is on the page
+        {
+            var mismatches = await Finance.MismatchesAsync(_db);
+            if (mismatches.Count > 0)
+                attention.Add(new($"Stripe vs invoices: {mismatches.Count} thing(s) don't match", "/Admin/Finance", "mismatches"));
+        }
+
         if (May("/Admin/Approvals"))
         {
             var (pending, _) = await _approvals.ListAsync(user);   // also expires old ones, like the inbox does

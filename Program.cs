@@ -36,6 +36,8 @@ builder.Services.AddScoped<Dashboard>();   // #92: the numbers on Admin › Dash
 builder.Services.AddScoped<CustomerRemoval>();   // #94: disable / enable / erase a customer
 builder.Services.AddScoped<StaffChanges>();     // #95: offboard / onboard an employee, with a report
 builder.Services.AddScoped<Tickets>();          // #96: support tickets (contact form, Admin › Tickets, /My)
+builder.Services.AddScoped<Finance>();          // #97: Stripe sync, reconciliation, income per month
+builder.Services.AddHostedService<FinanceSyncService>();
 // #96: the public contact form may send 5 messages per 10 minutes per IP address; reading the page is never limited
 builder.Services.AddRateLimiter(o =>
 {

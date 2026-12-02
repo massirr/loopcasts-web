@@ -1,0 +1,12 @@
+/* #97: small inline SVG bar charts; the tables under them hold the same numbers for screen readers */
+.chart { width: 100%; max-width: 720px; height: auto; display: block; }   /* scales evenly: text keeps its shape */
+.bar { fill: var(--ink); }
+.bar-before { fill: var(--edge); }
+.axis { font-size: 14px; fill: var(--ink-2); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.stat { margin: 0; font-family: Archivo, sans-serif; font-weight: 800; font-size: 1.6rem; }
+.card h3 { margin: 0; }
+.legend { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.key-before { background: var(--edge); }
+.key-now { background: var(--ink); }
+p.status { white-space: normal; }   /* a sentence, not a badge: let it wrap at 360px */

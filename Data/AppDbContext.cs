@@ -21,6 +21,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<StaffChange> StaffChanges => Set<StaffChange>();     // #95
     public DbSet<RevokedMcpKey> RevokedMcpKeys => Set<RevokedMcpKey>();   // #95
     public DbSet<Ticket> Tickets => Set<Ticket>();                       // #96
+    public DbSet<StripeTransaction> StripeTransactions => Set<StripeTransaction>();   // #97
 
     // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
     // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
@@ -79,5 +80,6 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<Ticket>().Property(t => t.Status).HasConversion<string>();
         modelBuilder.Entity<Ticket>().HasIndex(t => t.Email);
         modelBuilder.Entity<Ticket>().HasIndex(t => new { t.Status, t.WaitingSince });
+        modelBuilder.Entity<StripeTransaction>().HasIndex(t => t.StripeId).IsUnique();   // a sync twice stores nothing twice
     }
 }

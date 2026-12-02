@@ -117,7 +117,7 @@ public class DashboardTests
 
         var marieke = StaffService.NavigationFor(Marieke);
         Assert.DoesNotContain("Marketing", marieke.Select(g => g.Group));   // no marketing page yet (#87)
-        Assert.Equal(11, marieke.Sum(g => g.Links.Length));
+        Assert.Equal(12, marieke.Sum(g => g.Links.Length));
         Assert.Empty(StaffService.NavigationFor(As(MemberService.MemberRole)));
     }
 
