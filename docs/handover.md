@@ -22,8 +22,7 @@ Last update: **02/12/2026**.
   PageDepartments + one Navigation line (a test checks).
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
   `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
-- Done: **#94** Admin › Customers (Admin + Support): Disable / Enable / Erase (`Services/CustomerRemoval.cs`); Disable
-  also as proposal (MCP `propose_disable_customer`), Erase never by an agent; n8n mails; no customer text in the audit.
+- Done: **#94** Admin › Customers: Disable / Enable / Erase (`CustomerRemoval.cs`); Disable also as proposal, Erase never.
 - Done: **#95** Offboard/Onboard in Admin › People (`Services/StaffChanges.cs`) → report `/Admin/StaffChange?id=`;
   leaver's MCP keys refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" (n8n.md §1 if the volume resets).
 - Done: **#96** tickets: `/Contact` + chat "Ask a person" → Admin › Tickets (Support) → reply mailed via n8n,
@@ -34,7 +33,8 @@ Last update: **02/12/2026**.
   ~40 queries per 4 s poll, pauses after 15 min idle. **#98** Customer service agent (Lotte): ticket reply drafts
   (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. **#99** Finance agent (Marieke): mismatch causes,
   `order.markpaid` proposals, last week on Admin › Finance + mailed once a week (n8n `agent.report`, `ReportAsync`).
-  Next: #101; Office look (CC-BY "Isometric office") waits for Koze's download; #87 skips disabled customers.
+  **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
+  Next: Office look (CC-BY "Isometric office", slimmed to 3 MB), then #106 (needs `GitHub:Token`), #87, #102.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
@@ -46,8 +46,8 @@ Last update: **02/12/2026**.
   confirm the real call works (only tested against a fake so far). Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
-- `Course.Price` imported but unused; Koze to confirm #68 (price by level) and #62 (`docs/specs/done/62-…` Notes).
 - `Pages/Admin/Import.cshtml.css` styles `<form>` tags; CSS isolation never reaches them (button row not flex).
+- `Course.Price` imported but unused; Koze to confirm #68 (price by level) and #62 (`docs/specs/done/62-…` Notes).
 - Agents: F1 sleeps (daily runs at the first visit after their time). A new n8n event needs the workflow re-imported
   (n8n.md §1), else n8n says OK and drops it (the Finance summary then counts as mailed).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts

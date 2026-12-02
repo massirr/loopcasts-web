@@ -51,6 +51,22 @@ public static class McpScopes
     /// What the site stores of a revoked key: its SHA-256, never the key itself.
     public static string Fingerprint(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
+    /// #101: which keys are set: scope + the first 12 hex of the fingerprint (never the key), written to the audit log
+    /// at start-up when the set changed. A key's age = since the first entry of its unbroken run (the Security agent).
+    /// ponytail: a key set before #101 counts from the first start-up with #101; a stored "set on" date would need a table
+    public const string KeysAction = "mcp.keys";
+
+    public static string KeySet(IConfiguration config) => string.Join(" ", Tools.Keys
+        .SelectMany(s => ConfiguredKeys(s, config).Select(k => $"{s}:{Fingerprint(k)[..12]}")).Distinct().Order());
+
+    public static async Task RecordKeysAsync(AppDbContext db, IConfiguration config)
+    {
+        var now = KeySet(config);
+        var last = await db.AuditEntries.Where(a => a.Action == KeysAction).OrderByDescending(a => a.Id).Select(a => a.Result).FirstOrDefaultAsync();
+        if (last == now || (last is null && now.Length == 0)) return;
+        await Audit.WriteAsync(db, "system", KeysAction, "mcp", now);
+    }
+
     public const string ScopeClaim = "mcp_scope";
 
     /// Tools whose arguments may name a customer (an e-mail, a search, a reason): the audit log keeps only the argument
