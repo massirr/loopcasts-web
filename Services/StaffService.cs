@@ -34,6 +34,7 @@ public class StaffService
         ["/Admin/Approvals"] = [Finance, Support, Content, Marketing, IT],   // #91: each sees its own department's
         ["/Admin/Audit"] = [IT],                                             // #91: Tom (security) + Admin
         ["/Admin/Agents"] = [Finance, Support, Content, Marketing, IT],   // #104: all see the agents; who may act: AgentRunner.MayManage
+        ["/Admin/Office"] = [Finance, Support, Content, Marketing, IT],   // #105: the whole office for everyone; links follow this map
     };
 
     public static string[] RolesFor(string page) => [Admin, .. PageDepartments.GetValueOrDefault(page, [])];
@@ -48,7 +49,7 @@ public class StaffService
     public record NavLink(string Page, string Text);
     public static readonly (string Group, NavLink[] Links)[] Navigation =
     [
-        ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents")]),
+        ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents"), new("/Admin/Office", "Office")]),
         ("Finance", [new("/Admin/Finance", "Income and Stripe"), new("/Admin/Invoices", "Invoices & accounts")]),
         ("Customers and support", [new("/Admin/Tickets", "Tickets"), new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),
         ("Content", [new("/Admin/Courses", "Courses")]),

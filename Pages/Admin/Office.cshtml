@@ -1,0 +1,34 @@
+@page
+@model LoopCastsWeb.Pages.Admin.OfficeModel
+@{
+    ViewData["Title"] = "Office";
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Office</h1>
+        <p>Every department, its people and its agents, live. Click a room or an agent to see what it is doing.</p>
+    </header>
+
+    <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")">
+        <div class="office-stage" id="office-stage" aria-hidden="true">
+            <div class="office-labels" id="office-labels"></div>
+        </div>
+        <aside class="office-side">
+            <section class="card card-tight office-panel" id="office-panel" aria-live="polite" aria-labelledby="panel-title">
+                <h2 id="panel-title" class="small muted">Details</h2>
+                <p class="muted">Click a room or an agent (or a name in the list below).</p>
+            </section>
+            <section aria-labelledby="list-title">
+                <h2 id="list-title">Who is doing what</h2>
+                <ul class="office-list" id="office-list" role="list"><li class="muted">Loading…</li></ul>
+                <noscript><p>This page needs JavaScript. The same information is on Dashboard, Agents and Approvals.</p></noscript>
+                <p class="small muted" id="office-updated"></p>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/office.js" asp-append-version="true"></script>
+}
