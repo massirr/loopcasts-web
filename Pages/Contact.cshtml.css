@@ -1,0 +1,4 @@
+/* #96: one readable column for the form */
+.contact {
+    width: min(100%, 44rem);
+}

@@ -42,4 +42,13 @@ const warned = "Please don't share card details in a chat. " + refused;
 assert.equal(check(warned, card), warned);                              // already warned → not twice
 assert.equal(check(refused, "Is the yearly plan 149 euro?"), refused);   // no card → unchanged
 
+// #96: can't help → "Ask a person" = the contact form with the question (card numbers hidden); a good answer: no link
+const toSupport = "I can't see your account. Please mail support@loopcasts.example.";
+assert.match(check(toSupport, "Why was I charged twice?"),
+  /\n\n\[Ask a person\]\(https:\/\/shop\.test\/Contact\?from=chat&q=Why%20was%20I%20charged%20twice%3F\)$/);
+assert.match(check(undefined, "Hi"), /\[Ask a person\]/);                // the model failed
+assert.doesNotMatch(check(toSupport, card), /4111/);                     // never in the link either
+assert.match(check(toSupport, "Refund to BE68 5390 0754 7034 please"), /q=Refund%20to%20%5Bhidden%5D%20please\)$/);   // the word after an IBAN stays
+assert.doesNotMatch(check(good, "Price of yearly?"), /Ask a person/);
+
 console.log("check-answer: all good");

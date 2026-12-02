@@ -1,0 +1,25 @@
+/* #96: conversation + reply on the left, the customer beside it; stacked on a phone */
+.ticket-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.message-body {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.from-staff {
+    border-left: 3px solid var(--enamel);
+}
+
+.ticket-layout h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+@media (max-width: 960px) {
+    .ticket-layout { grid-template-columns: minmax(0, 1fr); }
+}

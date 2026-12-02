@@ -54,6 +54,14 @@ public class N8nNotifier
         ["event"] = "customer.erased", ["to"] = email, ["name"] = name,
     });
 
+    /// #96: Support answered a ticket. Plain text; replies to the e-mail don't reach us (no inbound mail), so the mail
+    /// points to /My or the contact page. False = n8n not reached (the reply is still on /My).
+    public Task<bool> TicketRepliedAsync(Ticket ticket, string message) => SendAsync(new JsonObject
+    {
+        ["event"] = "ticket.replied", ["to"] = ticket.Email, ["name"] = ticket.Name, ["reference"] = ticket.Reference,
+        ["subject"] = ticket.Subject, ["message"] = message, ["myUrl"] = $"{BaseUrl}/My#tickets", ["contactUrl"] = $"{BaseUrl}/Contact",
+    });
+
     /// #95: an employee left or joined; the "Staff changes" workflow removes or invites their n8n user and reports each
     /// step back to /api/automation/staff-changes/{id}/steps. False = n8n not configured or not answering.
     public Task<bool> StaffChangedAsync(StaffChange change) => SendAsync(new JsonObject

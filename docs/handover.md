@@ -12,9 +12,8 @@ Last update: **02/12/2026**.
 - **MCP server** at `/mcp` (#84, #93, docs/mcp.md): one key per client (`Mcp:Clients:<scope>:Key`), each client only
   its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set locally yet; old `Mcp:Key` = content key.
   A `-` in a scope becomes `_` in the setting name (Azure allows no `-`): `Mcp:Clients:customer_service:Key`.
-- Koze demos to the teacher **every week**; final exam = the big presentation.
 
-## Roadmap (since 02/12/2026)
+## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
 - Done: **#89** plan cards → lessons, **#88** account name (claim `name`), **#90** staff roles + Admin › People.
@@ -31,8 +30,9 @@ Last update: **02/12/2026**.
 - Done: **#95** Offboard/Onboard in Admin › People (`Services/StaffChanges.cs`) → report `/Admin/StaffChange?id=`;
   MCP keys of the leaver's departments refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" reports its line.
   n8n workflows re-imported on this laptop (docs/n8n.md §1 again if the n8n volume is reset).
-- Next: Phase 2: #96, #97: "needs attention" items + tiles in `Dashboard.LoadAsync` and their MCP tools. #87
-  newsletter (decisions in the issue) must skip disabled customers (claim `customer_disabled`).
+- Done: **#96** tickets: `/Contact` + chat "Ask a person" → Admin › Tickets (Support) → reply mailed via n8n,
+  customer answers on /My (`Services/Tickets.cs`). Next: **#97** finance (Stripe sync, reconciliation, comparisons).
+  #87 newsletter (decisions in the issue) must skip disabled customers (claim `customer_disabled`).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"

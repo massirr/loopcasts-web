@@ -35,9 +35,9 @@ public class DashboardTests
     [Fact]   // criterion 1: a tile only for people who may open the page it links to
     public async Task Tiles_FollowWhoMayOpenThePage()
     {
-        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Courses without lessons", "Agents"],
+        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Open tickets", "Courses without lessons", "Agents"],
             Titles(await Dashboard.LoadAsync(Marieke, Now)));
-        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Agents"],
+        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Open tickets", "Agents"],
             Titles(await Dashboard.LoadAsync(Lotte, Now)));
         Assert.Equal(["Approvals waiting", "Courses without lessons", "Agents"], Titles(await Dashboard.LoadAsync(Pieter, Now)));
         Assert.Equal(["Approvals waiting", "Agents"], Titles(await Dashboard.LoadAsync(Yasmine, Now)));
@@ -113,11 +113,11 @@ public class DashboardTests
     {
         var lotte = StaffService.NavigationFor(Lotte);
         Assert.Equal(["Overview", "Finance", "Customers and support"], lotte.Select(g => g.Group));
-        Assert.Equal(["/Admin/Orders", "/Admin/Customers"], lotte[2].Links.Select(l => l.Page));   // not Import (Admin only)
+        Assert.Equal(["/Admin/Tickets", "/Admin/Orders", "/Admin/Customers"], lotte[2].Links.Select(l => l.Page));   // not Import (Admin only)
 
         var marieke = StaffService.NavigationFor(Marieke);
         Assert.DoesNotContain("Marketing", marieke.Select(g => g.Group));   // no marketing page yet (#87)
-        Assert.Equal(10, marieke.Sum(g => g.Links.Length));
+        Assert.Equal(11, marieke.Sum(g => g.Links.Length));
         Assert.Empty(StaffService.NavigationFor(As(MemberService.MemberRole)));
     }
 
@@ -125,7 +125,7 @@ public class DashboardTests
     public void Navigation_HasEveryAdminPage()
     {
         var pages = Directory.GetFiles(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin"), "*.cshtml")
-            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer" and not "StaffChange").Select(n => $"/Admin/{n}");
+            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer" and not "StaffChange" and not "Ticket").Select(n => $"/Admin/{n}");
         var inNav = StaffService.Navigation.SelectMany(g => g.Links).Select(l => l.Page).ToList();
         Assert.All(pages, p => Assert.Contains(p, inNav));
     }

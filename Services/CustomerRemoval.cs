@@ -127,8 +127,10 @@ public class CustomerRemoval
         // a proposal's reason and reject note are free text ("Ann Peeters asked to cancel"): they go too
         foreach (var p in await _db.Proposals.Where(p => p.Target == userId).ToListAsync())
             (p.Reason, p.Note) = ("(erased)", p.Status == ProposalStatus.Rejected ? "(erased)" : p.Note);
+        var tickets = await Tickets.RemoveForAsync(_db, email);   // #96: their questions and our replies
         _db.Users.Remove(c.User);   // its claims and roles go with it (Identity's cascade)
-        var done = $"Erased: login deleted, {c.Orders.Count} order(s) and {Accounts(c.Accounts.Count)} anonymised, invoices kept. " +
+        var done = $"Erased: login deleted, {c.Orders.Count} order(s) and {Accounts(c.Accounts.Count)} anonymised, " +
+            $"{tickets} ticket(s) deleted, invoices kept. " +
             (stripe is { } n ? $"Stripe: {n} customer record(s) deleted." : "Stripe: nothing deleted (off or failed): check the Stripe dashboard.");
         Audit.Add(_db, Audit.Who(actor), "customer.erase", userId, done);
         await _db.SaveChangesAsync();

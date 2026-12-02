@@ -17,19 +17,22 @@ public class MyModel : PageModel
     private readonly UserManager<IdentityUser> _users;
     private readonly TeamSeats _seats;
     private readonly MemberService _members;
+    private readonly Tickets _tickets;
 
-    public MyModel(AppDbContext db, UserManager<IdentityUser> users, TeamSeats seats, MemberService members)
+    public MyModel(AppDbContext db, UserManager<IdentityUser> users, TeamSeats seats, MemberService members, Tickets tickets)
     {
         _db = db;
         _users = users;
         _seats = seats;
         _members = members;
+        _tickets = tickets;
     }
 
     public string Email { get; set; } = "";
     public List<CustomerData.Subscription> Subscriptions { get; set; } = [];
     public List<Invoice> Invoices { get; set; } = [];
     public List<TeamSeats.Licence> Licences { get; set; } = [];
+    public List<Ticket> MyTickets { get; set; } = [];     // #96: their questions and our replies
     public List<Course> Watchable { get; set; } = [];     // #62: courses with lessons this member may open now
 
     [TempData] public string? Message { get; set; }
@@ -46,6 +49,7 @@ public class MyModel : PageModel
         Subscriptions = await CustomerData.SubscriptionsAsync(_db, Email);
         Invoices = await CustomerData.InvoicesAsync(_db, Email);
         Licences = await _seats.LicencesAsync(Email);
+        MyTickets = await _tickets.ForCustomerAsync(Email);
 
         // Same rule as the lesson page itself (Subscription.Opens), so a link here never leads to "no access"
         Watchable = await CustomerData.WatchableAsync(_db, Subscriptions, DateOnly.FromDateTime(DateTime.UtcNow));
@@ -77,6 +81,15 @@ public class MyModel : PageModel
             }
         }
         return RedirectToPage();   // Post-Redirect-Get
+    }
+
+    // #96: answer on an open ticket (there is no inbound e-mail); Tickets checks it is theirs
+    public async Task<IActionResult> OnPostAnswerAsync(int id, string? message)
+    {
+        var email = await MyEmailAsync();
+        Error = await _tickets.AnswerAsync(id, email, await CustomerData.NameAsync(_db, email), message);
+        if (Error is null) Message = "Thanks, we have your answer. We reply within one working day.";
+        return RedirectToPage();   // no #tickets: the thanks (or the error) shows at the top
     }
 
     public async Task<IActionResult> OnPostRemoveSeatAsync(int orderId, int accountId)
