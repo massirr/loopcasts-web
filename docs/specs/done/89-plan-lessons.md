@@ -1,5 +1,5 @@
 # My courses links to lessons (#89)
-Status: in progress · Area: ui · Tests: unit + full suite
+Status: done · Area: ui · Tests: unit + full suite
 
 ## Goal
 A customer who bought a course must always find its lessons (and the presenter from #62) from My courses, or see
@@ -8,23 +8,23 @@ As a customer who bought a course, I want each plan on My courses to take me to 
 ready yet, so that I am never left clicking something that does nothing.
 
 ## Acceptance criteria
-1. [ ] Given an active plan for a course with lessons, when I open My courses, then its card has a "Watch lessons"
+1. [x] Given an active plan for a course with lessons, when I open My courses, then its card has a "Watch lessons"
    link to lesson 1 of that course (`/Lesson/{courseId}/1`).
-2. [ ] Given an active plan for a course without lessons, when I open My courses, then its card says
+2. [x] Given an active plan for a course without lessons, when I open My courses, then its card says
    "Lessons coming soon" and has no link.
-3. [ ] Given a plan that covers several courses (all-access, team), when I open My courses, then every course with
+3. [x] Given a plan that covers several courses (all-access, team), when I open My courses, then every course with
    lessons is still reachable (the Lessons section as today).
-4. [ ] Given an ended plan, when I open My courses, then its card shows no watch link.
-5. [ ] Given a course with lessons, when I look at its card on Courses, then the video count equals its number of
+4. [x] Given an ended plan, when I open My courses, then its card shows no watch link.
+5. [x] Given a course with lessons, when I look at its card on Courses, then the video count equals its number of
    lessons; without lessons the CSV number is shown, as today.
-6. [ ] The link uses the lesson page's access rule (`CustomerData.CanWatchAsync` / `Subscription.Opens`), so it
+6. [x] The link uses the lesson page's access rule (`CustomerData.CanWatchAsync` / `Subscription.Opens`), so it
    never leads to "no access".
-7. [ ] Tests cover criteria 1, 2, 4, 5 and 6.
+7. [x] Tests cover criteria 1, 2, 4, 5 and 6.
 
 ## Affected code
-- `Pages/My.cshtml(.cs)`: per-plan lesson state on the card (to confirm)
-- `Services/CustomerData.cs`: one place that answers "which course does this plan open, and can it be watched" (to confirm)
-- `Services/CourseCatalogue.cs` `Recalculate`: video count from lessons (to confirm, may already be right)
+- `Pages/My.cshtml(.cs)`: per-plan lesson state on the card
+- `Services/CustomerData.cs`: `WatchableAsync` + `Subscription.LessonsOn` (one rule for card, list and /Lesson)
+- `Services/CourseCatalogue.cs` `Recalculate`: already right, unchanged
 - Migration: none
 - Security: link only for the logged-in customer's own plans; same rule as `/Lesson` (no second copy of the rule)
 

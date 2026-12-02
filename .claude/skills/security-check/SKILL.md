@@ -17,5 +17,6 @@ Checklist:
 - [ ] Every POST validates input server-side; price/plan from `Plans`, never from the form.
 - [ ] Webhooks: never trust the payload; re-fetch status from the provider by id.
 - [ ] No sensitive data (passwords, tokens, full card/bank data) written to logs.
-- [ ] Repo still private: `gh repo view --json visibility`.
+- [ ] Repo is **public** (HARD RULE 5): nothing in the diff, PR or issue text may be personal data (real names of
+  customers, customer e-mails). The fictional handbook staff names are fine.
 Report findings; fix before committing.
