@@ -19,7 +19,7 @@ public static class McpScopes
     /// Tools whose data doesn't exist yet come with their issue (tickets #96, reconciliation #97, newsletter #87, …).
     public static readonly Dictionary<string, string[]> Tools = new()
     {
-        ["customer-service"] = ["list_courses", "list_members"],
+        ["customer-service"] = ["list_courses", "list_members", "propose_disable_customer"],
         ["finance"] = ["list_courses", "income_summary"],
         ["content"] = ["list_courses", "courses_without_lessons", "propose_publish_course", "add_course", "add_video"],
         ["marketing"] = ["list_courses"],
@@ -29,14 +29,21 @@ public static class McpScopes
 
     public const string ScopeClaim = "mcp_scope";
 
+    /// Tools whose arguments may name a customer (an e-mail, a search, a reason): the audit log keeps only the argument
+    /// names, because it is append-only and an erased customer must not stay in it (#94).
+    private static readonly string[] PersonalTools = ["list_members", "propose_disable_customer"];
+
     /// The scope whose key was sent (constant-time compare), or null = 401. Mcp:Key from #84 still works as the
     /// content key, so a client connected before #93 keeps working.
     public static string? ScopeFor(string sentKey, IConfiguration config)
     {
         foreach (var scope in Tools.Keys)
-            if (AutomationApi.SecretMatches(sentKey, config[$"Mcp:Clients:{scope}:Key"])) return scope;
+            if (AutomationApi.SecretMatches(sentKey, config[KeySetting(scope)])) return scope;
         return AutomationApi.SecretMatches(sentKey, config["Mcp:Key"]) ? "content" : null;
     }
+
+    /// Azure allows only letters, digits, "." and "_" in setting names: customer-service → Mcp:Clients:customer_service:Key.
+    public static string KeySetting(string scope) => $"Mcp:Clients:{scope.Replace('-', '_')}:Key";
 
     public static ClaimsPrincipal Principal(string scope) => new(new ClaimsIdentity([new Claim(ScopeClaim, scope)], "mcp-key"));
 
@@ -67,7 +74,7 @@ public static class McpScopes
                     var tool = context.Params?.Name ?? "";
                     if (tool.Length > 100) tool = tool[..100] + "…";   // the client chooses the name: keep audit rows short
                     var db = context.Services!.GetRequiredService<AppDbContext>();
-                    var args = Arguments(context.Params?.Arguments);
+                    var args = Arguments(context.Params?.Arguments, PersonalTools.Contains(tool));
                     if (!Allowed(scope, tool))
                     {
                         await Audit.WriteAsync(db, Actor(scope), "mcp.refused", tool, $"{args} → not in this client's scope");
@@ -96,9 +103,11 @@ public static class McpScopes
         });
 
     // The arguments for the audit log, short. The key is a header, never an argument.
-    private static string Arguments(IDictionary<string, JsonElement>? args)
+    private static string Arguments(IDictionary<string, JsonElement>? args, bool namesOnly)
     {
-        var text = args is { Count: > 0 } ? JsonSerializer.Serialize(args) : "{}";
+        var text = args is not { Count: > 0 } ? "{}"
+            : namesOnly ? $"{{{string.Join(", ", args.Keys)}}}"
+            : JsonSerializer.Serialize(args);
         return text.Length <= 300 ? text : text[..300] + "…";
     }
 }

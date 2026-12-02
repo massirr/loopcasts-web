@@ -113,19 +113,19 @@ public class DashboardTests
     {
         var lotte = StaffService.NavigationFor(Lotte);
         Assert.Equal(["Overview", "Finance", "Customers and support"], lotte.Select(g => g.Group));
-        Assert.Equal(["/Admin/Orders"], lotte[2].Links.Select(l => l.Page));   // not Import (Admin only)
+        Assert.Equal(["/Admin/Orders", "/Admin/Customers"], lotte[2].Links.Select(l => l.Page));   // not Import (Admin only)
 
         var marieke = StaffService.NavigationFor(Marieke);
         Assert.DoesNotContain("Marketing", marieke.Select(g => g.Group));   // no marketing page yet (#87)
-        Assert.Equal(9, marieke.Sum(g => g.Links.Length));
+        Assert.Equal(10, marieke.Sum(g => g.Links.Length));
         Assert.Empty(StaffService.NavigationFor(As(MemberService.MemberRole)));
     }
 
-    [Fact]   // criterion 2: a new admin page can't be forgotten in the side nav (one course = part of Courses)
+    [Fact]   // criterion 2: a new admin page can't be forgotten in the side nav (one course/customer = part of the list)
     public void Navigation_HasEveryAdminPage()
     {
         var pages = Directory.GetFiles(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin"), "*.cshtml")
-            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n != "Course").Select(n => $"/Admin/{n}");
+            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer").Select(n => $"/Admin/{n}");
         var inNav = StaffService.Navigation.SelectMany(g => g.Links).Select(l => l.Page).ToList();
         Assert.All(pages, p => Assert.Contains(p, inNav));
     }

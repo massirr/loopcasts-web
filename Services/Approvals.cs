@@ -17,23 +17,27 @@ public class Approvals
     /// Check returns the problem (null = fine). Run changes tracked entities (saved together with the proposal's new
     /// status and the audit entries, in ONE SaveChanges) and says what it did. Describe turns the target (an id) into
     /// what the approver reads, looked up when shown, so it is never a stale name the agent typed.
-    /// ponytail: actions get the DbContext only; give them more (UserManager, n8n) when an action needs it.
+    /// After (optional, #94) runs only once the save succeeded, for what can't be undone or saved: an e-mail via n8n.
     public record ActionType(string Title, string Department,
         Func<AppDbContext, Proposal, Task<string?>> Check, Func<AppDbContext, Proposal, Task<string>> Run,
-        Func<AppDbContext, string, Task<string>> Describe);
+        Func<AppDbContext, string, Task<string>> Describe, Func<IServiceProvider, Proposal, Task>? After = null);
 
     public static readonly Dictionary<string, ActionType> Catalogue = new()
     {
         // Draft courses come from Admin › Courses or an MCP client (always draft, #84); Pieter decides when they go live
         ["course.publish"] = new("Publish a draft course", StaffService.Content, CheckPublishAsync, RunPublishAsync, CourseNameAsync),
+        // #94: Lotte decides; only Disable (it can be undone). Erase is never an agent action.
+        ["customer.disable"] = new("Disable a customer", StaffService.Support, CheckDisableAsync, RunDisableAsync, CustomerNameAsync,
+            AfterDisableAsync),
     };
 
     /// Created = a new proposal was made (false when the same one was already waiting).
     public record Outcome(string? Error, string? Done = null, Proposal? Proposal = null, bool Created = false);
 
     private readonly AppDbContext _db;
+    private readonly IServiceProvider _services;
 
-    public Approvals(AppDbContext db) => _db = db;
+    public Approvals(AppDbContext db, IServiceProvider services) => (_db, _services) = (db, services);
 
     /// An agent or MCP client asks for a change. Refused when the action is unknown, there is no reason, or the site's
     /// check fails. The same pending proposal is not made twice (an agent that runs daily doesn't fill the inbox).
@@ -59,7 +63,7 @@ public class Approvals
             ProposedBy = proposedBy, CreatedAt = DateTime.UtcNow, Status = ProposalStatus.Pending,
         };
         _db.Proposals.Add(proposal);
-        Audit.Add(_db, proposedBy, "proposal.created", $"{type} {target}", proposal.Reason);
+        Audit.Add(_db, proposedBy, "proposal.created", $"{type} {target}", AuditText(type, proposal.Reason));
         await _db.SaveChangesAsync();
         return new(null, "Waiting for approval.", proposal, Created: true);
     }
@@ -126,8 +130,14 @@ public class Approvals
         Decide(p, ProposalStatus.Approved, who, done);
         Audit.Add(_db, who, "proposal.approved", $"proposal {p.Id}", done);
         Audit.Add(_db, who, p.Type, p.Target, done);
-        return await SaveOnceAsync(new(null, done, p));
+        var outcome = await SaveOnceAsync(new(null, done, p));
+        if (outcome.Error is null && action.After is { } after) await after(_services, p);   // only after it really ran
+        return outcome;
     }
+
+    /// #94: a reason or note about a customer may name them ("Ann Peeters asked to cancel"). The audit log is append-only,
+    /// so it keeps only a pointer; the text stays on the proposal, which Erase clears.
+    private static string AuditText(string type, string text) => type.StartsWith("customer.") ? "(text on the proposal)" : text;
 
     public async Task<Outcome> RejectAsync(int id, ClaimsPrincipal user, string? note)
     {
@@ -141,7 +151,7 @@ public class Approvals
 
         var who = Audit.Who(user);
         Decide(p, ProposalStatus.Rejected, who, note);
-        Audit.Add(_db, who, "proposal.rejected", $"proposal {p.Id}", note);
+        Audit.Add(_db, who, "proposal.rejected", $"proposal {p.Id}", AuditText(p.Type, note));
         return await SaveOnceAsync(new(null, "Rejected.", p));
     }
 
@@ -180,5 +190,26 @@ public class Approvals
         course.Status = "live";
         course.EditedInAdmin = true;   // #78: the start-up CSV import leaves it alone from now on
         return $"\"{course.Title}\" is live on Courses.";
+    }
+
+    // ---- customer.disable (#94): target = the customer's login id ----
+    private static async Task<string> CustomerNameAsync(AppDbContext db, string target) =>
+        await db.Users.FindAsync(target) is { Email: { } email } ? email : "a customer who was erased";
+
+    private static async Task<string?> CheckDisableAsync(AppDbContext db, Proposal p)
+    {
+        if (await db.Users.FindAsync(p.Target) is null) return "This customer doesn't exist.";
+        if (await CustomerRemoval.IsStaffAsync(db, p.Target)) return "This is a staff login: switch its access off in Admin › People.";
+        return await CustomerRemoval.IsDisabledAsync(db, p.Target) ? "This customer is already disabled." : null;
+    }
+
+    private static async Task<string> RunDisableAsync(AppDbContext db, Proposal p) =>
+        await CustomerRemoval.ApplyDisableAsync(db, (await db.Users.FindAsync(p.Target))!);
+
+    private static async Task AfterDisableAsync(IServiceProvider services, Proposal p)
+    {
+        var db = services.GetRequiredService<AppDbContext>();
+        if (await db.Users.FindAsync(p.Target) is { Email: { } email })
+            await services.GetRequiredService<N8nNotifier>().CustomerDisabledAsync(email, await CustomerData.NameAsync(db, email));
     }
 }

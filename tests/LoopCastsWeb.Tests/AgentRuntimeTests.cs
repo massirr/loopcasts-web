@@ -303,7 +303,7 @@ public class AgentRuntimeTests
     }
 
     private static Task<Approvals.Outcome> RejectByPieter(AppDbContext db, int id) =>
-        new Approvals(db).RejectAsync(id, Pieter, "Lesson 3 is missing");
+        new Approvals(db, new ServiceCollection().BuildServiceProvider()).RejectAsync(id, Pieter, "Lesson 3 is missing");   // a reject runs no After step
 }
 
 /// A tiny MCP server for the test above: one read tool and one that must never be called by an agent.

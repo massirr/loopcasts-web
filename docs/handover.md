@@ -14,30 +14,31 @@ Last update: **02/12/2026**.
   Demo: laptop awake (`caffeinate -dis`).
 - **MCP server** at `/mcp` (#84, #93, docs/mcp.md): one key per client (`Mcp:Clients:<scope>:Key`), each client only
   its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set locally yet; old `Mcp:Key` = content key.
+  A `-` in a scope becomes `_` in the setting name (Azure allows no `-`): `Mcp:Clients:customer_service:Key`.
 - Koze demos to the teacher **every week**; final exam = the big presentation.
 
 ## Roadmap (since 02/12/2026)
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
-- Done: **#89** plan cards link to lessons · **#88** account name (claim `name`) · **#90** staff roles + Admin › People.
-- Done: **#91** audit log (Admin › Audit, Admin + IT) + approvals inbox (Admin › Approvals, per department).
-  ADR 0006: agents only propose; a person of the catalogue's department approves; the site re-checks and runs it once.
-  New agent actions = a catalogue entry in `Services/Approvals.cs` (title, department, check, run, describe) + a test.
-- Done: **#104** agents live in the app (`Services/Agents/`, Admin › Agents). First agent: Content agent (Pieter),
-  daily 08:00, proposes publishing drafts whose lessons are all live. Add an agent: ADR 0006 point 1.
-- Done: **#92** `/Admin` = dashboard for every staff member (tiles + needs attention, `Services/Dashboard.cs`), side nav
-  grouped by department (`StaffService.Navigation`, drawn once in `Pages/Admin/_AdminLayout`), search + filter links on
-  Orders / Invoices / Courses (GET parameters). A new admin page = PageDepartments + one Navigation line (a test checks).
+- Done: **#89** plan cards → lessons · **#88** account name (claim `name`) · **#90** staff roles + Admin › People.
+- Done: **#91** audit log + approvals inbox (ADR 0006: agents only propose, the catalogue's department approves).
+  New agent action = a catalogue entry in `Services/Approvals.cs` + a test. **#104** agents in the app
+  (`Services/Agents/`, Admin › Agents): Content agent (Pieter), daily 08:00. Add an agent: ADR 0006 point 1.
+- Done: **#92** `/Admin` dashboard (`Services/Dashboard.cs`), side nav by department (`StaffService.Navigation`),
+  list filters as GET parameters. A new admin page = PageDepartments + one Navigation line (a test checks).
 - Done: **#93** MCP scoped keys: clients customer-service, finance, content, marketing, security, coder. A new tool =
   a method in `Api/McpTools.cs` + its scope in `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests checks).
   Shared reads live in `CourseCatalogue` / `CustomerData` / `Dashboard`, so site, agents and tools agree.
-- Next: Phase 2: **#94** remove a customer (adds `propose_disable_customer`), #95, #96, #97. Tickets (#96) and
-  mismatches (#97) add "needs attention" items and tiles in `Dashboard.LoadAsync` and their MCP tools.
+- Done: **#94** Admin › Customers (Admin + Support): Disable / Enable / Erase (`Services/CustomerRemoval.cs`); Disable
+  also as proposal (MCP `propose_disable_customer`), Erase never by an agent; n8n mails; no customer text in the audit.
+  The n8n e-mails workflow is re-imported on this laptop (docs/n8n.md §1 again if the n8n volume is reset).
+- Next: Phase 2: #95, #96, #97. Tickets (#96) and mismatches (#97) add "needs attention" items and tiles in
+  `Dashboard.LoadAsync` and their MCP tools. #87 newsletter must skip disabled customers (claim `customer_disabled`).
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
-  "$(openssl rand -hex 24)"` (same for finance, customer-service, …); Azure `Mcp__Clients__content__Key`.
+  "$(openssl rand -hex 24)"` (same for finance, `customer_service`, …); Azure `Mcp__Clients__content__Key`.
 - `N8n:ApiKey` (#95), `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (agent text polish,
   Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
   confirm the real call works (only tested against a fake so far).
@@ -51,8 +52,8 @@ Last update: **02/12/2026**.
   yet; Run now waits for the run (cap AI calls per run if #100 makes it long).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
-- Audit: append-only only through EF (raw SQL could bypass); People entries are best effort; hand edits in
-  Admin › Courses are not audited yet.
+- Audit: append-only only through EF (raw SQL could bypass); People entries best effort; Courses edits not audited.
+- #94 Left (spec Reviews): seats of a disabled buyer stay on; a disabled customer who pays again stays locked.
 
 ## Team (handbook)
 Marieke De Smet (founder, Admin, finance), Lotte Janssens (orders, accounts, support), Pieter Claes (content),

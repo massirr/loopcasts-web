@@ -33,6 +33,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInter
 builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<Approvals>();   // #91: agents propose, the right department approves (ADR 0006)
 builder.Services.AddScoped<Dashboard>();   // #92: the numbers on Admin › Dashboard
+builder.Services.AddScoped<CustomerRemoval>();   // #94: disable / enable / erase a customer
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));
 

@@ -13,7 +13,7 @@ itself is never logged (`list_members` returns e-mails); the arguments are, so n
 
 | Client | Tools |
 |---|---|
-| `customer-service` | `list_courses`, `list_members` |
+| `customer-service` | `list_courses`, `list_members`, `propose_disable_customer` |
 | `finance` | `list_courses`, `income_summary` |
 | `content` | `list_courses`, `courses_without_lessons`, `propose_publish_course`, `add_course`, `add_video` |
 | `marketing` | `list_courses` |
@@ -27,15 +27,17 @@ itself is never logged (`list_members` returns e-mails); the arguments are, so n
 | `income_summary` | income excl. VAT per Brussels month, last 6 months (same numbers as the dashboard) |
 | `courses_without_lessons` | live and draft courses with no lesson yet (same list as the dashboard tile) |
 | `propose_publish_course` | asks Content to publish a draft; nothing changes until someone of Content approves |
+| `propose_disable_customer` | asks Support to disable a customer (by e-mail); nothing changes until someone of Support approves. Erasing is never an MCP action (#94) |
 | `add_course` | new course with a level, **always a draft** |
 | `add_video` | a lesson: duration `05:30`, optional chapters (`00:00 Intro` per line), position (default: at the end), "being generated" |
 
 More tools come with the issue that adds their data: tickets (#96/#98), reconciliation (#97/#99), offboarding and
-security findings (#95/#101), disabling a customer (#94), lessons for empty courses (#100), newsletter (#87/#102).
+security findings (#95/#101), lessons for empty courses (#100), newsletter (#87/#102).
 
 ## Keys (one per client)
 Header `X-LoopCasts-Mcp-Key`. The key decides the client on the server; no key or a wrong key = 401. A client whose
-key isn't set is off. The old `Mcp:Key` (#84) still works as the `content` key.
+key isn't set is off. The old `Mcp:Key` (#84) still works as the `content` key. Azure allows no `-` in a setting
+name, so `customer-service` uses `Mcp:Clients:customer_service:Key` (Azure `Mcp__Clients__customer_service__Key`).
 ```bash
 dotnet user-secrets set "Mcp:Clients:finance:Key" "$(openssl rand -hex 24)"   # local; Azure: Mcp__Clients__finance__Key
 dotnet user-secrets list | grep -c "Mcp:Clients"                              # how many are set (never print the values)

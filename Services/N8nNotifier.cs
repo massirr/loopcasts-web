@@ -8,6 +8,7 @@ namespace LoopCastsWeb.Services;
 /// Sends events to ONE n8n webhook (config N8n:WebhookUrl); the n8n workflow sends the e-mails (docs/n8n.md).
 /// Replaces "make the invoice in Word and mail it on Friday" (handbook ch. 2).
 ///   invoice.created → invoice e-mail with a link to the invoice (+ set-password link for a new customer)
+///   customer.disabled / customer.erased (#94) → a short confirmation to the customer; the site already did it
 /// Login e-mails ("Forgot password?") are NOT sent here but by the site itself: LoginEmailSender (#27).
 /// n8n down or not configured? Logged, never thrown: a payment must never fail because an e-mail could not be sent.
 /// </summary>
@@ -38,6 +39,18 @@ public class N8nNotifier
         ["invoiceUrl"] = $"{BaseUrl}/Invoice?number={Uri.EscapeDataString(invoice.Number)}",
         ["setPasswordUrl"] = passwordSetupCode is null ? null
             : $"{BaseUrl}/Identity/Account/ResetPassword?code={passwordSetupCode}",
+    });
+
+    /// #94: the customer's access was stopped (it can be switched on again: they reply to support).
+    public Task CustomerDisabledAsync(string email, string name) => SendAsync(new JsonObject
+    {
+        ["event"] = "customer.disabled", ["to"] = email, ["name"] = name,
+    });
+
+    /// #94: their personal data was erased on request; invoices are kept as the law asks.
+    public Task CustomerErasedAsync(string email, string name) => SendAsync(new JsonObject
+    {
+        ["event"] = "customer.erased", ["to"] = email, ["name"] = name,
     });
 
     private async Task SendAsync(JsonObject body)

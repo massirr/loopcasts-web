@@ -23,6 +23,8 @@ public class StaffService
     {
         ["/Admin/Index"] = [Finance, Support, Content, Marketing, IT],    // #92: the dashboard; tiles follow the pages below
         ["/Admin/Orders"] = [Support, Finance],
+        ["/Admin/Customers"] = [Support],   // #94: Lotte (support) disables / erases customers; Admin too
+        ["/Admin/Customer"] = [Support],
         ["/Admin/Invoices"] = [Finance, Support],
         ["/Admin/Courses"] = [Content],
         ["/Admin/Course"] = [Content],
@@ -45,7 +47,7 @@ public class StaffService
     [
         ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents")]),
         ("Finance", [new("/Admin/Invoices", "Invoices & accounts")]),
-        ("Customers and support", [new("/Admin/Orders", "Orders"), new("/Admin/Import", "Import old data")]),
+        ("Customers and support", [new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),
         ("Content", [new("/Admin/Courses", "Courses")]),
         ("Marketing", []),   // the newsletter (#87) goes here
         ("People and security", [new("/Admin/People", "People"), new("/Admin/Audit", "Audit log")]),

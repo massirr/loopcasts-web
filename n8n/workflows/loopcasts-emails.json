@@ -67,8 +67,8 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 2,
-        "output": "={{ $json.body.event === 'invoice.created' ? 0 : 1 }}",
+        "numberOutputs": 4,
+        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2})[$json.body.event] ?? 3 }}",
         "options": {}
       }
     },
@@ -105,7 +105,7 @@
       "typeVersion": 1,
       "position": [
         680,
-        0
+        220
       ],
       "parameters": {}
     },
@@ -119,6 +119,58 @@
         120
       ],
       "parameters": {}
+    },
+    {
+      "id": "e7",
+      "name": "Disabled e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        -60
+      ],
+      "parameters": {
+        "fromEmail": "LoopCasts <support@loopcasts.example>",
+        "toEmail": "={{ $json.body.to }}",
+        "subject": "=Your LoopCasts access has been stopped",
+        "emailFormat": "html",
+        "html": "=<p>Hi {{ ($json.body.name || '').split(' ')[0] || 'there' }},</p><p>We stopped your LoopCasts access: you can no longer log in and your courses are closed. Your invoices are kept, as the law asks.</p><p>Was this a mistake? Reply to this e-mail and we switch it on again.</p><p>The LoopCasts team<br>Questions? Mail support@loopcasts.example</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lcMailpitSmtp001",
+          "name": "Mailpit (local)"
+        }
+      }
+    },
+    {
+      "id": "e8",
+      "name": "Erased e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        80
+      ],
+      "parameters": {
+        "fromEmail": "LoopCasts <support@loopcasts.example>",
+        "toEmail": "={{ $json.body.to }}",
+        "subject": "=Your LoopCasts data has been erased",
+        "emailFormat": "html",
+        "html": "=<p>Hi {{ ($json.body.name || '').split(' ')[0] || 'there' }},</p><p>As you asked, we erased your personal data at LoopCasts: your login is deleted and your name and e-mail are removed from your orders. Only your invoices stay, because Belgian law asks us to keep them for 7 years.</p><p>This is the last e-mail you get from us.</p><p>The LoopCasts team<br>Questions? Mail support@loopcasts.example</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lcMailpitSmtp001",
+          "name": "Mailpit (local)"
+        }
+      }
     }
   ],
   "connections": {
@@ -156,6 +208,20 @@
         [
           {
             "node": "Invoice e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Disabled e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erased e-mail",
             "type": "main",
             "index": 0
           }

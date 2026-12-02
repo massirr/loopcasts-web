@@ -32,6 +32,29 @@ public class StripeService
     public bool Enabled => _http.DefaultRequestHeaders.Authorization is not null;
 
     /// What the customer pays: price incl. VAT, the same calculation as the invoice.
+    /// #94 (GDPR erase): deletes the Stripe Customer objects with this e-mail. Checkout in payment mode usually makes
+    /// none; the payments themselves stay at Stripe (they must keep them). Returns how many were deleted, null = Stripe
+    /// off or the call failed (the erase still happens; staff delete it in the Stripe dashboard).
+    public async Task<int?> DeleteCustomersAsync(string email)
+    {
+        if (!Enabled) return null;
+        try
+        {
+            using var list = await _http.GetAsync($"customers?email={Uri.EscapeDataString(email)}&limit=100");
+            list.EnsureSuccessStatusCode();
+            var ids = JsonNode.Parse(await list.Content.ReadAsStringAsync())!["data"]!.AsArray()
+                .Select(c => (string?)c?["id"]).OfType<string>().Where(id => id.StartsWith("cus_")).ToList();
+            foreach (var id in ids)
+                (await _http.DeleteAsync($"customers/{id}")).EnsureSuccessStatusCode();
+            return ids.Count;
+        }
+        catch (Exception ex)   // never the e-mail in the log
+        {
+            _logger.LogWarning("Stripe customer delete failed ({Error})", ex.GetType().Name);
+            return null;
+        }
+    }
+
     public static decimal Total(Order order) =>
         VatCalculator.Calculate(order.Price, order.Country, order.IsCompany, order.VatCheckResult).Total;
 
