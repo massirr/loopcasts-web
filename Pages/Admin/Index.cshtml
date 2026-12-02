@@ -1,0 +1,54 @@
+@page
+@model LoopCastsWeb.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+    string Amount(Dashboard.Tile t, decimal v) => t.Money ? Dashboard.Euro(v) : $"{v:0}";
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Dashboard</h1>
+        <p>What is waiting for you, and how this month is going.</p>
+    </header>
+
+    <section class="section" aria-labelledby="attention-title">
+        <h2 id="attention-title">Needs attention</h2>
+        @if (Model.View.Attention.Count == 0)
+        {
+            <p><span class="status status-ok">All clear</span> Nothing is waiting for you.</p>
+        }
+        else
+        {
+            <ul class="attention">
+                @foreach (var item in Model.View.Attention)
+                {
+                    <li><a href="@($"{Url.Page(item.Page)}#{item.Fragment}")">@item.Text</a></li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="section" aria-labelledby="numbers-title">
+        <h2 id="numbers-title">At a glance</h2>
+        <ul class="tiles">
+            @foreach (var t in Model.View.Tiles)
+            {
+                <li>
+                    <a class="tile" href="@Url.Page(t.Page, t.Filter)">
+                        <span class="tile-title">@t.Title</span>
+                        <span class="tile-value">@t.Value</span>
+                        <span class="tile-detail">@t.Detail</span>
+                        @if (t.Trend is { } trend)
+                        {
+                            @* Inline SVG, no chart library (#92). The numbers are in the hidden text for screen readers. *@
+                            <svg class="spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                                <polyline points="@Dashboard.Points(trend, 120, 40)" />
+                            </svg>
+                            <span class="visually-hidden">Last @trend.Count months: @string.Join(", ", trend.Select(p => $"{p.Month} {Amount(t, p.Value)}")).</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+</div>

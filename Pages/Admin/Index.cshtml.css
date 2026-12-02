@@ -1,0 +1,26 @@
+/* Admin › Dashboard (#92): tiles are plain links (not tag helpers), so this scoped CSS reaches them */
+.attention { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 72ch; }
+.attention a {
+    display: flex; align-items: center; min-height: 44px; padding: 10px 14px; background: var(--surface);
+    border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--warn); border-radius: var(--r-card);
+    color: var(--ink); text-decoration: none; font-weight: 600; overflow-wrap: anywhere;
+}
+.attention a:hover { border-color: var(--ink); }
+
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.tile {
+    display: grid; gap: 4px; align-content: start; height: 100%; min-width: 0; padding: 16px 20px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--ink); text-decoration: none;
+}
+.tile:hover { border-color: var(--ink); }
+.tile:active { background: var(--thumb); }
+.tile-title { font-weight: 600; color: var(--ink-2); }
+.tile-value { font: 700 1.75rem/1.2 var(--font-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile-detail { font-size: .875rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.spark { width: 100%; height: 40px; margin-top: 8px; overflow: visible; }
+.spark polyline { fill: none; stroke: var(--enamel); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .tile, .attention a { transition: border-color var(--fast) var(--ease); }
+    .tile:active, .attention a:active { transform: translateY(1px); }
+}

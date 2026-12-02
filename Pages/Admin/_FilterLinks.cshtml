@@ -1,0 +1,20 @@
+@* #92: filter links of an admin list. Each link = the current URL with one parameter changed, so filters combine and
+   a filtered list is a link you can share. An unknown value marks the "all" link, like the page model treats it. *@
+@model FilterLinks
+@{
+    string? current = Context.Request.Query[Model.Param].ToString();
+    if (!Model.Options.Any(o => o.Value == current)) current = null;
+    string? Link(string? value)
+    {
+        var values = new RouteValueDictionary();
+        foreach (var (key, v) in Context.Request.Query.Where(p => p.Key != "handler")) values[key] = v.ToString();
+        values[Model.Param] = value;   // null = left out of the URL
+        return Url.Page(null, values);
+    }
+}
+<div class="filter-links" role="group" aria-label="@Model.Label">
+    @foreach (var o in Model.Options)
+    {
+        <a href="@Link(o.Value)" aria-current="@(o.Value == current ? "true" : null)">@o.Text</a>
+    }
+</div>

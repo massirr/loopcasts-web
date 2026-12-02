@@ -1,17 +1,32 @@
-@* Staff sub-navigation, shared by all /Admin pages. #90: only the pages your department may open (the server checks
-   each page again, StaffService.PageDepartments; hiding a link is only convenience). *@
+@* #92: side nav grouped by department, from StaffService.Navigation. Only the pages your department may open (#90;
+   the server checks each page again, hiding a link is only convenience). A <details>: always open on wide screens,
+   one "Admin menu" button below 720px. *@
 @{
     var current = ViewContext.RouteData.Values["page"] as string;
-    string? Here(string page) => current == page ? "page" : null;
-    bool May(string page) => StaffService.MayOpen(User, page);
+    if (current == "/Admin/Course") current = "/Admin/Courses";   // one course is part of Courses
+    var groups = StaffService.NavigationFor(User);
 }
-<nav class="subnav" aria-label="Admin">
-    @if (May("/Admin/Orders")) { <a asp-page="/Admin/Orders" aria-current="@Here("/Admin/Orders")">Orders</a> }
-    @if (May("/Admin/Courses")) { <a asp-page="/Admin/Courses" aria-current="@(current is "/Admin/Courses" or "/Admin/Course" ? "page" : null)">Courses</a> }
-    @if (May("/Admin/Invoices")) { <a asp-page="/Admin/Invoices" aria-current="@Here("/Admin/Invoices")">Invoices &amp; accounts</a> }
-    @if (May("/Admin/Approvals")) { <a asp-page="/Admin/Approvals" aria-current="@Here("/Admin/Approvals")">Approvals</a> }
-    @if (May("/Admin/Agents")) { <a asp-page="/Admin/Agents" aria-current="@Here("/Admin/Agents")">Agents</a> }
-    @if (May("/Admin/Audit")) { <a asp-page="/Admin/Audit" aria-current="@Here("/Admin/Audit")">Audit</a> }
-    @if (May("/Admin/People")) { <a asp-page="/Admin/People" aria-current="@Here("/Admin/People")">People</a> }
-    @if (May("/Admin/Import")) { <a asp-page="/Admin/Import" aria-current="@Here("/Admin/Import")">Import</a> }
-</nav>
+<details class="adminnav" open>
+    <summary class="btn-outline btn-small">Admin menu</summary>
+    <nav aria-label="Admin">
+        @for (var g = 0; g < groups.Count; g++)
+        {
+            <p class="adminnav-group" id="adminnav-@g">@groups[g].Group</p>
+            <ul aria-labelledby="adminnav-@g">
+                @foreach (var link in groups[g].Links)
+                {
+                    <li><a href="@Url.Page(link.Page)" aria-current="@(link.Page == current ? "page" : null)">@link.Text</a></li>
+                }
+            </ul>
+        }
+    </nav>
+</details>
+@* Inline, right after the element: closes the menu on phones before the first paint (no flash of an open menu) *@
+<script>
+    (() => {
+        const nav = document.currentScript.previousElementSibling, phone = matchMedia("(max-width: 720px)");
+        const fit = () => { nav.open = !phone.matches; };
+        fit();
+        phone.addEventListener("change", fit);
+    })();
+</script>

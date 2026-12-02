@@ -1,0 +1,12 @@
+@* #92: the search box of an admin list (GET ?q=…). The other filters in the URL stay, as hidden fields.
+   The page model checks q again (Input.Search); this is only the form. *@
+@model (string Label, string Placeholder)
+<form method="get" role="search">
+    <label for="list-q" class="visually-hidden">@Model.Label</label>
+    <input id="list-q" name="q" type="search" value="@Context.Request.Query["q"]" placeholder="@Model.Placeholder" maxlength="100" />
+    @foreach (var (key, value) in Context.Request.Query.Where(p => p.Key is not ("q" or "handler")))
+    {
+        <input type="hidden" name="@key" value="@value" />
+    }
+    <button type="submit" class="btn-outline btn-small">Search</button>
+</form>

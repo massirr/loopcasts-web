@@ -18,6 +18,14 @@ public class CoursesModel : PageModel
     public Dictionary<int, int> LessonCounts { get; set; } = [];
 
     [BindProperty] public NewCourse Input { get; set; } = new();
+
+    // #92: filters are GET parameters (?q=…&status=draft), checked here; unknown = all.
+    // "bare" = live or draft but no lesson yet (the dashboard tile "Courses without lessons" links here).
+    [BindProperty(SupportsGet = true)] public string? Q { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Status { get; set; }
+    public static readonly string[] Statuses = [.. CourseCatalogue.CourseStatuses, "bare"];
+    public int Total { get; set; }
+    public int Live { get; set; }
     [TempData] public string? Message { get; set; }
 
     public class NewCourse
@@ -33,8 +41,17 @@ public class CoursesModel : PageModel
 
     private async Task LoadAsync()
     {
+        Q = LoopCastsWeb.Services.Input.Search(Q);   // full name: "Input" is also the form property here
+        if (!Statuses.Contains(Status)) Status = null;
+        var q = _db.Courses.AsNoTracking();
+        if (Status == "bare") q = q.Where(c => c.Status != "retired" && !c.Videos.Any());
+        else if (Status is not null) q = q.Where(c => c.Status == Status);
+        if (Q is not null) q = q.Where(c => EF.Functions.Like(c.Title, $"%{Q}%"));
+
         // Level is stored as text, so sort in C# (Beginner → Advanced), like /Courses
-        Courses = (await _db.Courses.ToListAsync()).OrderBy(c => c.Level).ThenBy(c => c.Title).ToList();
+        Courses = (await q.ToListAsync()).OrderBy(c => c.Level).ThenBy(c => c.Title).ToList();
+        Total = await _db.Courses.CountAsync();
+        Live = await _db.Courses.CountAsync(c => c.Status == "live");
         LessonCounts = await _db.Videos.GroupBy(v => v.CourseId).ToDictionaryAsync(g => g.Key, g => g.Count());
     }
 

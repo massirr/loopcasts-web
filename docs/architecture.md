@@ -43,7 +43,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Pages/Shared/` | `_Layout`, `_Logo`, `_CourseCard`, `_WorkflowThumb`, `_PersonChip`, `_SupportLine`, `_Progress` (Order → Pay → Done), `_LoginPartial` (whole right side of the nav: links, account menu, phone sheet; keep the name, the Identity UI looks for it) |
 | `Areas/Identity/Pages/Account/` | Our views for Login, Register, Forgot/Reset password, Access denied, Lockout, LoginWith2fa/RecoveryCode (Identity package PageModels); `_Flash` = status messages in our words; own `ConfirmEmailChange` PageModel (moves orders/seats to the new e-mail) |
 | `Areas/Identity/Pages/Account/Manage/` | Account settings (`_ManageLayout`): Name and e-mail (own `IndexModel`: account name, #88), Password, Two-factor login, Your data. No username/phone |
-| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import, People (#90), Approvals + Audit (#91), Agents (#104). Who opens what: `StaffService.PageDepartments` |
+| `Pages/Admin/` | Dashboard `Index` (#92: tiles + needs attention, numbers in `Services/Dashboard.cs`, Brussels months), Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import, People (#90), Approvals + Audit (#91), Agents (#104). Who opens what: `StaffService.PageDepartments`; the side nav groups: `StaffService.Navigation` (drawn once in `_AdminLayout` → `_AdminNav`; a test fails when a page is missing). List filters = GET parameters (`_ListSearch`, `_FilterLinks`), checked in each page model |
 
 ## Flow
 Pricing → `/Order?plan=…` (validation, VAT number check, company fields only for companies, team licence = company only)

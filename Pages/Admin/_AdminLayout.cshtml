@@ -1,0 +1,12 @@
+@* #92: the admin shell. The side nav is drawn once here, so an admin page only has its own content. *@
+@{
+    Layout = "_Layout";
+}
+<div class="admin-shell">
+    <partial name="_AdminNav" />
+    <div class="admin-main">@RenderBody()</div>
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

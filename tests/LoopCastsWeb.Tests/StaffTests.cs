@@ -44,9 +44,9 @@ public class StaffTests
             page => Assert.True(StaffService.MayOpen(As(StaffService.Admin), page)));
         Assert.False(StaffService.MayOpen(As(MemberService.MemberRole), "/Admin/Orders"));   // a customer
 
-        Assert.Equal("/Admin/Orders", StaffService.Home(lotte));
-        Assert.Equal("/Admin/Courses", StaffService.Home(pieter));
-        Assert.Equal("/Admin/Approvals", StaffService.Home(As(StaffService.Marketing)));   // #91: their inbox
+        Assert.Equal("/Admin/Index", StaffService.Home(lotte));   // #92: every department opens on the dashboard
+        Assert.Equal("/Admin/Index", StaffService.Home(pieter));
+        Assert.Equal("/Admin/Index", StaffService.Home(As(StaffService.Marketing)));
         Assert.Null(StaffService.Home(As(MemberService.MemberRole)));   // a customer: no "Admin" link
     }
 

@@ -101,7 +101,7 @@ public class AuditApprovalsTests
 
     [Fact]   // review #91: the audit date filter uses Brussels days, like the table
     public void AuditFilter_DayStartsAtMidnightBrussels() =>
-        Assert.Equal(new DateTime(2026, 12, 2, 23, 0, 0), LoopCastsWeb.Pages.Admin.AuditModel.StartUtc(new DateOnly(2026, 12, 3)));
+        Assert.Equal(new DateTime(2026, 12, 2, 23, 0, 0), Dashboard.StartUtc(new DateOnly(2026, 12, 3)));
 
     [Fact]   // criteria 4 + 6: only the right department; approve = the site runs it, everything logged
     public async Task Approve_RightDepartment_PublishesCourse()

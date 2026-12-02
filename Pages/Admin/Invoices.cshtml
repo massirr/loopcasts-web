@@ -2,18 +2,26 @@
 @model LoopCastsWeb.Pages.Admin.InvoicesModel
 @{
     ViewData["Title"] = "Invoices & accounts";
-    var thisMonth = Model.Invoices.Where(i => i.IssuedOn.Year == DateTime.Today.Year && i.IssuedOn.Month == DateTime.Today.Month).ToList();
-    var today = DateOnly.FromDateTime(DateTime.Today);
+    var today = Model.Today;
 }
 
 <div class="page admin">
-    <partial name="_AdminNav" />
 
     <section class="section" aria-labelledby="inv-title">
         <header class="page-head">
             <h1 id="inv-title">Invoices</h1>
-            <p class="num">Revenue this month excl. VAT: <strong>@($"€{thisMonth.Sum(i => i.AmountExclVat):0.00}")</strong> from @thisMonth.Count invoices.</p>
+            <p class="num">Revenue this month excl. VAT: <strong>@($"€{Model.MonthRevenue:0.00}")</strong> from @Model.MonthInvoices invoices.</p>
         </header>
+        <div class="filters">
+            <partial name="_ListSearch" model='("Search invoices and accounts", "Number, customer, VAT or e-mail")' />
+            <partial name="_FilterLinks" model='new FilterLinks("Show invoices", "show", (null, "All"), ("month", "This month"), ("reverse", "Reverse charge"))' />
+        </div>
+        @if (Model.Invoices.Count == 0)
+        {
+            <p>No invoices match.</p>
+        }
+        else
+        {
         <div class="table-scroll">
             <table class="table table-dense">
                 <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th class="end">Excl.</th><th class="end">VAT</th><th class="end">Total</th><th><span class="visually-hidden">Note</span></th></tr></thead>
@@ -33,6 +41,7 @@
                 </tbody>
             </table>
         </div>
+        }
     </section>
 
     <section class="section" aria-labelledby="acc-title">
@@ -46,6 +55,13 @@
         {
             <p class="flash flash-info" role="status"><span>@Model.Message</span></p>
         }
+        <partial name="_FilterLinks" model='new FilterLinks("Show accounts", "accounts", (null, "All"), ("active", "Active"), ("ending", $"Ending in {LoopCastsWeb.Pages.Admin.InvoicesModel.EndingDays} days"), ("ended", "Ended"))' />
+        @if (Model.Accounts.Count == 0)
+        {
+            <p>No accounts match.</p>
+        }
+        else
+        {
         <div class="table-scroll">
             <table class="table table-dense">
                 <thead><tr><th>E-mail</th><th>Order</th><th>Start</th><th>Ends</th><th>Status</th></tr></thead>
@@ -68,5 +84,6 @@
                 </tbody>
             </table>
         </div>
+        }
     </section>
 </div>

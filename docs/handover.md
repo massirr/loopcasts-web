@@ -24,7 +24,11 @@ Last update: **02/12/2026**.
   New agent actions = a catalogue entry in `Services/Approvals.cs` (title, department, check, run, describe) + a test.
 - Done: **#104** agents live in the app (`Services/Agents/`, Admin › Agents). First agent: Content agent (Pieter),
   daily 08:00, proposes publishing drafts whose lessons are all live. Add an agent: ADR 0006 point 1.
-- Next: **#92** dashboard + navigation by department, then #93 MCP scoped keys, then Phase 2 (#94 …).
+- Done: **#92** `/Admin` = dashboard for every staff member (tiles + needs attention, `Services/Dashboard.cs`), side nav
+  grouped by department (`StaffService.Navigation`, drawn once in `Pages/Admin/_AdminLayout`), search + filter links on
+  Orders / Invoices / Courses (GET parameters). A new admin page = PageDepartments + one Navigation line (a test checks).
+- Next: **#93** MCP scoped keys, then Phase 2 (#94 …). Tickets (#96) and mismatches (#97) add "needs attention" items
+  and tiles in `Dashboard.LoadAsync`.
 - For #93: `ProposedBy` must come from the authenticated MCP client, never from the client's input.
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
@@ -40,6 +44,8 @@ Last update: **02/12/2026**.
 - `Pages/Admin/Import.cshtml.css` styles `<form>` tags; CSS isolation never reaches them (button row not flex).
 - Agents: F1 sleeps, so the daily run happens at the first visit after 08:00; no agent raises/listens to app events
   yet; Run now waits for the run (cap AI calls per run if #100 makes it long).
+- Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
+  Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
 - Audit: append-only only through EF (raw SQL could bypass); People entries are best effort; hand edits in
   Admin › Courses are not audited yet.
 

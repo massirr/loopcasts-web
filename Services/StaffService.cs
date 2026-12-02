@@ -21,6 +21,7 @@ public class StaffService
     /// Marieke invoicing, Pieter the catalogue). Not listed (Import, People, …) = Admin only.
     public static readonly Dictionary<string, string[]> PageDepartments = new()
     {
+        ["/Admin/Index"] = [Finance, Support, Content, Marketing, IT],    // #92: the dashboard; tiles follow the pages below
         ["/Admin/Orders"] = [Support, Finance],
         ["/Admin/Invoices"] = [Finance, Support],
         ["/Admin/Courses"] = [Content],
@@ -34,9 +35,25 @@ public class StaffService
     public static bool MayOpen(ClaimsPrincipal user, string page) => RolesFor(page).Any(user.IsInRole);
     public static bool IsStaff(ClaimsPrincipal user) => Roles.Any(user.IsInRole);
 
-    /// Where the header's "Admin" link goes: the first admin page this person may open (null = none yet).
-    public static string? Home(ClaimsPrincipal user) =>
-        new[] { "/Admin/Orders", "/Admin/Courses", "/Admin/Invoices", "/Admin/Approvals" }.FirstOrDefault(p => MayOpen(user, p));
+    /// Where the header's "Admin" link goes: the dashboard (#92) for every staff member, null for a customer.
+    public static string? Home(ClaimsPrincipal user) => MayOpen(user, "/Admin/Index") ? "/Admin/Index" : null;
+
+    /// #92: the admin side nav, grouped by department. Each person sees only the links they may open (MayOpen) and
+    /// only the groups that keep a link. A new admin page = one line here + its departments in PageDepartments.
+    public record NavLink(string Page, string Text);
+    public static readonly (string Group, NavLink[] Links)[] Navigation =
+    [
+        ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents")]),
+        ("Finance", [new("/Admin/Invoices", "Invoices & accounts")]),
+        ("Customers and support", [new("/Admin/Orders", "Orders"), new("/Admin/Import", "Import old data")]),
+        ("Content", [new("/Admin/Courses", "Courses")]),
+        ("Marketing", []),   // the newsletter (#87) goes here
+        ("People and security", [new("/Admin/People", "People"), new("/Admin/Audit", "Audit log")]),
+    ];
+
+    public static List<(string Group, NavLink[] Links)> NavigationFor(ClaimsPrincipal user) =>
+        Navigation.Select(g => (g.Group, g.Links.Where(l => MayOpen(user, l.Page)).ToArray()))
+            .Where(g => g.Item2.Length > 0).ToList();
 
     /// The handbook team, seeded once (AdminSeeder). Fictional e-mails on the reserved .example domain.
     public static readonly (string Name, string Email, string Role)[] Team =
