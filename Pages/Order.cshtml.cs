@@ -48,9 +48,8 @@ public class OrderModel : PageModel
         Order.IsCompany = SelectedPlan.CompanyOnly;      // team licence: company fields shown from the start
         if (ChoosesCourse) Order.CourseId = course;      // from the course card; checked again on POST
         await LoadChoicesAsync();
-        if (AccountEmail is not null)                    // returning customer: name from their last PAID order (an unpaid one could be typed by anyone)
-            Order.Name = await _db.Orders.Where(o => o.Email == AccountEmail && o.IsPaid).OrderByDescending(o => o.Id)
-                .Select(o => o.Name).FirstOrDefaultAsync() ?? "";
+        if (AccountEmail is not null)                    // #88: the account name (or last PAID order), changeable for this order only
+            Order.Name = await CustomerData.StoredNameAsync(_db, AccountEmail) ?? "";
         return Page();
     }
 

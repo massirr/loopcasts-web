@@ -19,11 +19,11 @@ Last update: **02/12/2026**.
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
 - Done: **#89** My courses: each plan card links to its lessons or says "coming soon" (PR #107).
-- Next: **#88** account name (draft idea: store it as an Identity user claim, no new table), then #90 staff logins.
+- Done: **#88** account name = Identity user claim `name` (Account settings › Name and e-mail); orders no longer rename.
+- Next: **#90** staff logins + department roles (set-password links, no staff passwords anywhere), then #91, #104.
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
-- `SeedStaff:Password` (#90 staff demo logins; Azure `SeedStaff__Password`)
 - `N8n:ApiKey` (#95), `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (text polish)
 
 ## Known leftovers

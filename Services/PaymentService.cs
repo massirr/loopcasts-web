@@ -1,5 +1,6 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Services;
@@ -40,14 +41,32 @@ public class PaymentService
         // 4. Login for the customer — AFTER the payment is safely saved: if this fails, the payment is not lost,
         //    and the next call (webhook retry) tries again because EnsureMemberAsync is idempotent.
         string? setupCode = null;
+        IdentityUser? user = null;
         try
         {
-            var user = await _members.EnsureMemberAsync(order.Email);
+            user = await _members.EnsureMemberAsync(order.Email);
             setupCode = await _members.SetupCodeIfNoPasswordAsync(user);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Order {OrderId} is paid, but creating the customer login failed", order.Id);
+        }
+
+        // #88: a login without a name gets one, once. A login from before #88 keeps the name it showed until now (its
+        // previous paid order); a new login takes this order's name. Its own try: never costs the setup link above.
+        if (user is not null)
+        {
+            try
+            {
+                var e = order.Email.ToLower();
+                var shown = await _db.Orders.Where(o => o.Email.ToLower() == e && o.IsPaid && o.Id != order.Id)
+                    .OrderByDescending(o => o.Id).Select(o => o.Name).FirstOrDefaultAsync();
+                await _members.NameIfMissingAsync(user, string.IsNullOrWhiteSpace(shown) ? order.Name : shown);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Order {OrderId} is paid, but storing the account name failed", order.Id);
+            }
         }
 
         // 5. Invoice e-mail via n8n (never throws). The set-password link goes to the order's own e-mail address.
