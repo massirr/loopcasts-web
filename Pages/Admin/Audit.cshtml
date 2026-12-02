@@ -1,0 +1,73 @@
+@page
+@model LoopCastsWeb.Pages.Admin.AuditModel
+@{
+    ViewData["Title"] = "Audit log";
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+}
+
+<div class="page admin">
+    <partial name="_AdminNav" />
+
+    <header class="page-head">
+        <h1>Audit log</h1>
+        <p>What people and agents did, newest first. Nobody can change or delete an entry.</p>
+    </header>
+
+    <form method="get" aria-label="Filter the audit log">
+        @* the grid is on a div: scoped CSS (Audit.cshtml.css) isn't applied to tag-helper elements like <form> *@
+        <div class="audit-filters">
+            <div class="field">
+                <label for="who">Who</label>
+                <select id="who" name="who">
+                    <option value="">Everyone</option>
+                    @foreach (var a in Model.Actors) { <option value="@a" selected="@(a == Model.Who)">@a</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="action">What</label>
+                <select id="action" name="action">
+                    <option value="">Every action</option>
+                    @foreach (var a in Model.Actions) { <option value="@a" selected="@(a == Model.Action)">@a</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="from">From</label>
+                <input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="field">
+                <label for="to">To</label>
+                <input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="audit-buttons">
+                <button type="submit" class="btn-ink">Filter</button>
+                <a class="btn-quiet" asp-page="/Admin/Audit">Clear</a>
+            </div>
+        </div>
+    </form>
+
+    @if (Model.Entries.Count == 0)
+    {
+        <p class="muted">Nothing found.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>Result</th></tr></thead>
+                <tbody>
+                    @foreach (var e in Model.Entries)
+                    {
+                        <tr>
+                            <td class="num">@TimeZoneInfo.ConvertTimeFromUtc(e.At, brussels).ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="wrap-any">@e.Actor</td>
+                            <td>@e.Action</td>
+                            <td class="wrap-any">@e.Target</td>
+                            <td>@e.Result</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Entries.Count == AuditModel.Max) { <p class="muted small">Showing the newest @AuditModel.Max. Filter to see older ones.</p> }
+    }
+</div>

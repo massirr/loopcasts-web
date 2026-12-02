@@ -14,6 +14,28 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Video> Videos => Set<Video>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<Proposal> Proposals => Set<Proposal>();
+
+    // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
+    // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        RefuseAuditChanges();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RefuseAuditChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    private void RefuseAuditChanges()
+    {
+        if (ChangeTracker.Entries<AuditEntry>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("The audit log is append-only: entries can't be changed or deleted.");
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,5 +55,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         // #63: lessons; one position per course, status readable as text
         modelBuilder.Entity<Video>().HasIndex(v => new { v.CourseId, v.Position }).IsUnique();
         modelBuilder.Entity<Video>().Property(v => v.Status).HasConversion<string>();
+
+        // #91: audit log (newest first, filter by who) and proposals (pending per department)
+        modelBuilder.Entity<AuditEntry>().HasIndex(a => a.At);
+        modelBuilder.Entity<AuditEntry>().HasIndex(a => a.Actor);
+        modelBuilder.Entity<Proposal>().Property(p => p.Status).HasConversion<string>().IsConcurrencyToken();
+        modelBuilder.Entity<Proposal>().HasIndex(p => new { p.Status, p.Department });
     }
 }

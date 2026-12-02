@@ -1,0 +1,183 @@
+using System.Security.Claims;
+using LoopCastsWeb.Data;
+using LoopCastsWeb.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace LoopCastsWeb.Services;
+
+/// <summary>
+/// #91 (ADR 0006): agents PROPOSE, a person of the right department APPROVES, the site RUNS it with its normal
+/// rules. The catalogue below is the only list of changes an agent can ask for; each action says who approves it,
+/// how the site checks it (when proposed AND again when approved) and how it runs. Every step is audit-logged.
+/// </summary>
+public class Approvals
+{
+    public const int DaysValid = 7;
+
+    /// Check returns the problem (null = fine). Run changes tracked entities (saved together with the proposal's new
+    /// status and the audit entries, in ONE SaveChanges) and says what it did. Describe turns the target (an id) into
+    /// what the approver reads, looked up when shown, so it is never a stale name the agent typed.
+    /// ponytail: actions get the DbContext only; give them more (UserManager, n8n) when an action needs it.
+    public record ActionType(string Title, string Department,
+        Func<AppDbContext, Proposal, Task<string?>> Check, Func<AppDbContext, Proposal, Task<string>> Run,
+        Func<AppDbContext, string, Task<string>> Describe);
+
+    public static readonly Dictionary<string, ActionType> Catalogue = new()
+    {
+        // Draft courses come from Admin › Courses or an MCP client (always draft, #84); Pieter decides when they go live
+        ["course.publish"] = new("Publish a draft course", StaffService.Content, CheckPublishAsync, RunPublishAsync, CourseNameAsync),
+    };
+
+    public record Outcome(string? Error, string? Done = null, Proposal? Proposal = null);
+
+    private readonly AppDbContext _db;
+
+    public Approvals(AppDbContext db) => _db = db;
+
+    /// An agent or MCP client asks for a change. Refused when the action is unknown, there is no reason, or the site's
+    /// check fails. The same pending proposal is not made twice (an agent that runs daily doesn't fill the inbox).
+    public async Task<Outcome> ProposeAsync(string type, string target, string payload, string? reason, string proposedBy)
+    {
+        var problem = !Catalogue.TryGetValue(type, out var action) ? $"Unknown action \"{type}\"."
+            : string.IsNullOrWhiteSpace(reason) ? "Give a reason: the approver reads it."
+            : target.Length > 100 || payload.Length > 4000 || reason.Length > 1000 || proposedBy.Length > 100
+                ? "Too long: target 100, payload 4000, reason 1000 characters."
+            : await action.Check(_db, new Proposal { Type = type, Target = target, Payload = payload });
+        if (problem is not null)
+        {
+            await Audit.WriteAsync(_db, proposedBy, "proposal.refused", $"{type} {target}", problem);
+            return new(problem);
+        }
+
+        var existing = await _db.Proposals.FirstOrDefaultAsync(p => p.Type == type && p.Target == target && p.Status == ProposalStatus.Pending);
+        if (existing is not null) return new(null, "Already waiting for approval.", existing);
+
+        var proposal = new Proposal
+        {
+            Type = type, Target = target, Payload = payload, Reason = reason!.Trim(), Department = action!.Department,
+            ProposedBy = proposedBy, CreatedAt = DateTime.UtcNow, Status = ProposalStatus.Pending,
+        };
+        _db.Proposals.Add(proposal);
+        Audit.Add(_db, proposedBy, "proposal.created", $"{type} {target}", proposal.Reason);
+        await _db.SaveChangesAsync();
+        return new(null, "Waiting for approval.", proposal);
+    }
+
+    /// What each proposal is about, in words (Admin › Approvals shows this instead of the raw id).
+    /// ponytail: one lookup per proposal (at most ~20 + pending); one query per action type if the inbox grows.
+    public async Task<Dictionary<int, string>> NamesAsync(IEnumerable<Proposal> proposals)
+    {
+        var names = new Dictionary<int, string>();
+        foreach (var p in proposals)
+            names[p.Id] = Catalogue.TryGetValue(p.Type, out var a) ? await a.Describe(_db, p.Target) : p.Target;
+        return names;
+    }
+
+    public static bool MayDecide(ClaimsPrincipal user, Proposal p) =>
+        user.IsInRole(StaffService.Admin) || user.IsInRole(p.Department);
+
+    /// What this person sees in Admin › Approvals: pending ones they may decide, and the latest decisions.
+    public async Task<(List<Proposal> Pending, List<Proposal> Decided)> ListAsync(ClaimsPrincipal user)
+    {
+        await ExpireAsync();
+        var admin = user.IsInRole(StaffService.Admin);
+        var departments = StaffService.Roles.Where(user.IsInRole).ToList();
+        var mine = _db.Proposals.AsNoTracking().Where(p => admin || departments.Contains(p.Department))
+            .OrderByDescending(p => p.CreatedAt);
+        return (await mine.Where(p => p.Status == ProposalStatus.Pending).ToListAsync(),
+                await mine.Where(p => p.Status != ProposalStatus.Pending).Take(20).ToListAsync());
+    }
+
+    /// Pending for more than 7 days → Expired (nobody approves an old idea by accident).
+    public async Task ExpireAsync()
+    {
+        var limit = DateTime.UtcNow.AddDays(-DaysValid);
+        var old = await _db.Proposals.Where(p => p.Status == ProposalStatus.Pending && p.CreatedAt < limit).ToListAsync();
+        foreach (var p in old)
+        {
+            Decide(p, ProposalStatus.Expired, "system", $"Not decided within {DaysValid} days.");
+            Audit.Add(_db, "system", "proposal.expired", $"proposal {p.Id}", p.Note!);
+        }
+        if (old.Count == 0) return;
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException) { _db.ChangeTracker.Clear(); }   // another request expired or decided it first
+    }
+
+    /// Approve = the site checks it again and runs it, in one save with the status change, so it runs at most once.
+    public async Task<Outcome> ApproveAsync(int id, ClaimsPrincipal user)
+    {
+        await ExpireAsync();
+        var p = await _db.Proposals.FindAsync(id);
+        if (p is null || !MayDecide(user, p)) return new("This proposal is not in your inbox.");
+        if (p.Status != ProposalStatus.Pending) return new($"This proposal is already {p.Status.ToString().ToLower()}.");
+        var who = Audit.Who(user);
+        var problem = !Catalogue.TryGetValue(p.Type, out var action) ? $"The site no longer has the action \"{p.Type}\"."
+            : await action.Check(_db, p);
+
+        if (problem is not null)   // the world (or the catalogue) changed since it was proposed
+        {
+            Decide(p, ProposalStatus.Failed, who, problem);
+            Audit.Add(_db, who, "proposal.failed", $"proposal {p.Id}", problem);
+            return await SaveOnceAsync(new(problem));
+        }
+
+        var done = await action!.Run(_db, p);
+        Decide(p, ProposalStatus.Approved, who, done);
+        Audit.Add(_db, who, "proposal.approved", $"proposal {p.Id}", done);
+        Audit.Add(_db, who, p.Type, p.Target, done);
+        return await SaveOnceAsync(new(null, done, p));
+    }
+
+    public async Task<Outcome> RejectAsync(int id, ClaimsPrincipal user, string? note)
+    {
+        await ExpireAsync();
+        var p = await _db.Proposals.FindAsync(id);
+        if (p is null || !MayDecide(user, p)) return new("This proposal is not in your inbox.");
+        if (p.Status != ProposalStatus.Pending) return new($"This proposal is already {p.Status.ToString().ToLower()}.");
+        note = note?.Trim() ?? "";
+        if (note.Length == 0) return new("Add a short note: the agent's owner reads why.");
+        if (note.Length > 500) return new("Keep the note under 500 characters.");
+
+        var who = Audit.Who(user);
+        Decide(p, ProposalStatus.Rejected, who, note);
+        Audit.Add(_db, who, "proposal.rejected", $"proposal {p.Id}", note);
+        return await SaveOnceAsync(new(null, "Rejected.", p));
+    }
+
+    private static void Decide(Proposal p, ProposalStatus status, string who, string note) =>
+        (p.Status, p.DecidedBy, p.DecidedAt, p.Note) = (status, who, DateTime.UtcNow, note);
+
+    // Status is a concurrency token: if someone else decided in the meantime, nothing of this save is kept
+    private async Task<Outcome> SaveOnceAsync(Outcome outcome)
+    {
+        try
+        {
+            await _db.SaveChangesAsync();
+            return outcome;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return new("Someone else just decided this proposal. Nothing was run twice.");
+        }
+    }
+
+    // ---- course.publish ----
+    private static async Task<string> CourseNameAsync(AppDbContext db, string target) =>
+        int.TryParse(target, out var id) && await db.Courses.FindAsync(id) is { } course ? course.Title : $"course {target} (gone)";
+
+    private static async Task<string?> CheckPublishAsync(AppDbContext db, Proposal p)
+    {
+        var course = int.TryParse(p.Target, out var id) ? await db.Courses.FindAsync(id) : null;
+        if (course is null) return "This course doesn't exist.";
+        return course.Status == "draft" ? null : $"\"{course.Title}\" is already {course.Status}.";
+    }
+
+    private static async Task<string> RunPublishAsync(AppDbContext db, Proposal p)
+    {
+        var course = (await db.Courses.FindAsync(int.Parse(p.Target)))!;
+        course.Status = "live";
+        course.EditedInAdmin = true;   // #78: the start-up CSV import leaves it alone from now on
+        return $"\"{course.Title}\" is live on Courses.";
+    }
+}

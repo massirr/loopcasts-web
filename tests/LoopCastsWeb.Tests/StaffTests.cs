@@ -46,7 +46,8 @@ public class StaffTests
 
         Assert.Equal("/Admin/Orders", StaffService.Home(lotte));
         Assert.Equal("/Admin/Courses", StaffService.Home(pieter));
-        Assert.Null(StaffService.Home(As(StaffService.Marketing)));   // no Marketing page yet: no "Admin" link
+        Assert.Equal("/Admin/Approvals", StaffService.Home(As(StaffService.Marketing)));   // #91: their inbox
+        Assert.Null(StaffService.Home(As(MemberService.MemberRole)));   // a customer: no "Admin" link
     }
 
     [Fact]   // criteria 1 + 2: roles and the handbook team once, no passwords; a removed employee stays removed

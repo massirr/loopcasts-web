@@ -31,6 +31,7 @@ builder.Services.ConfigureApplicationCookie(LoginCookie.Apply);   // #66: log ou
 // #90: open sessions re-read their roles every minute, and end within a minute when an Admin switches access off
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.AddScoped<StaffService>();
+builder.Services.AddScoped<Approvals>();   // #91: agents propose, the right department approves (ADR 0006)
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));
 

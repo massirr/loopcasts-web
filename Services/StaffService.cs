@@ -25,6 +25,8 @@ public class StaffService
         ["/Admin/Invoices"] = [Finance, Support],
         ["/Admin/Courses"] = [Content],
         ["/Admin/Course"] = [Content],
+        ["/Admin/Approvals"] = [Finance, Support, Content, Marketing, IT],   // #91: each sees its own department's
+        ["/Admin/Audit"] = [IT],                                             // #91: Tom (security) + Admin
     };
 
     public static string[] RolesFor(string page) => [Admin, .. PageDepartments.GetValueOrDefault(page, [])];
@@ -33,7 +35,7 @@ public class StaffService
 
     /// Where the header's "Admin" link goes: the first admin page this person may open (null = none yet).
     public static string? Home(ClaimsPrincipal user) =>
-        new[] { "/Admin/Orders", "/Admin/Courses", "/Admin/Invoices" }.FirstOrDefault(p => MayOpen(user, p));
+        new[] { "/Admin/Orders", "/Admin/Courses", "/Admin/Invoices", "/Admin/Approvals" }.FirstOrDefault(p => MayOpen(user, p));
 
     /// The handbook team, seeded once (AdminSeeder). Fictional e-mails on the reserved .example domain.
     public static readonly (string Name, string Email, string Role)[] Team =
@@ -50,14 +52,12 @@ public class StaffService
     private readonly UserManager<IdentityUser> _users;
     private readonly MemberService _members;
     private readonly AppDbContext _db;
-    private readonly ILogger<StaffService> _log;
 
-    public StaffService(UserManager<IdentityUser> users, MemberService members, AppDbContext db, ILogger<StaffService> log)
+    public StaffService(UserManager<IdentityUser> users, MemberService members, AppDbContext db)
     {
         _users = users;
         _members = members;
         _db = db;
-        _log = log;
     }
 
     public record Person(IdentityUser User, string Name, List<string> Roles, DateTime? LastLogin, bool AccessOff, bool HasPassword);
@@ -108,7 +108,7 @@ public class StaffService
             await _members.NameIfMissingAsync(user, name);
         }
         await _users.AddToRolesAsync(user, picked);
-        _log.LogInformation("Staff {Email} invited with {Roles} by {Actor}", email, string.Join(",", picked), actor);
+        await Audit.WriteAsync(_db, actor, "staff.invite", email, string.Join(", ", picked));   // #91
         return new(null, created ? await _members.PasswordSetupCodeAsync(user) : null);
     }
 
@@ -129,8 +129,7 @@ public class StaffService
 
         await _users.RemoveFromRolesAsync(user, current.Except(picked));
         await _users.AddToRolesAsync(user, picked.Except(current));
-        _log.LogInformation("Staff {Email} roles {Old} -> {New} by {Actor}", user.Email,
-            string.Join(",", current), string.Join(",", picked), actor.Identity?.Name);
+        await Audit.WriteAsync(_db, Audit.Who(actor), "staff.roles", user.Email!, $"{string.Join(", ", current)} → {string.Join(", ", picked)}");
         return new(null);
     }
 
@@ -155,7 +154,7 @@ public class StaffService
             await _users.SetLockoutEndDateAsync(user, null);
             await _users.ResetAccessFailedCountAsync(user);
         }
-        _log.LogInformation("Staff {Email} access {State} by {Actor}", user.Email, on ? "on" : "off", actor.Identity?.Name);
+        await Audit.WriteAsync(_db, Audit.Who(actor), on ? "staff.access-on" : "staff.access-off", user.Email!);
         return new(null);
     }
 
@@ -165,7 +164,7 @@ public class StaffService
         var user = await _users.FindByIdAsync(userId);
         if (user is null || !(await _users.GetRolesAsync(user)).Any(Roles.Contains)) return new("This person no longer exists.");
         if (await _users.HasPasswordAsync(user)) return new("They already chose a password. They can use \"Forgot password\".");
-        _log.LogInformation("Staff {Email} setup link made by {Actor}", user.Email, actor.Identity?.Name);   // never the code
+        await Audit.WriteAsync(_db, Audit.Who(actor), "staff.setup-link", user.Email!);   // never the code itself
         return new(null, await _members.PasswordSetupCodeAsync(user));
     }
 
