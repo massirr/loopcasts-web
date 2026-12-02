@@ -14,10 +14,10 @@ public static class TestDb
     public static AppDbContext Create() => Services().GetRequiredService<AppDbContext>();
 
     /// The app's services (Identity, PaymentService, ...) on an in-memory database, like Program.cs registers them.
-    /// stripe / n8n: fake HTTP endpoints (null = not configured, like a dev machine without user-secrets).
+    /// stripe / n8n / claude: fake HTTP endpoints (null = not configured, like a dev machine without user-secrets).
     /// config: extra settings, e.g. { ["N8n:WebhookUrl"] = "https://n8n.test/webhook/x" }.
     public static ServiceProvider Services(HttpMessageHandler? stripe = null, HttpMessageHandler? n8n = null,
-        Dictionary<string, string?>? config = null)
+        Dictionary<string, string?>? config = null, HttpMessageHandler? claude = null)
     {
         var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();   // the in-memory db exists as long as this connection is open
@@ -35,6 +35,10 @@ public static class TestDb
         services.AddScoped<TeamSeats>();
         services.AddScoped<StaffService>();
         services.AddScoped<Approvals>();
+        services.AddSingleton<LoopCastsWeb.Services.Agents.AgentRunner>();   // #104 (not started: tests run agents themselves)
+        services.AddScoped<LoopCastsWeb.Services.Agents.McpReader>();
+        var polish = services.AddHttpClient<LoopCastsWeb.Services.Agents.TextPolish>();
+        if (claude is not null) polish.ConfigurePrimaryHttpMessageHandler(() => claude);
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(config ?? []).Build());
         var n8nClient = services.AddHttpClient<N8nNotifier>();
         if (n8n is not null) n8nClient.ConfigurePrimaryHttpMessageHandler(() => n8n);

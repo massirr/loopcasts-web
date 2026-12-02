@@ -58,6 +58,12 @@ builder.Services.AddHttpClient<N8nNotifier>(client => client.Timeout = TimeSpan.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IEmailSender, LoginEmailSender>();
 builder.Services.AddHostedService<ExpireAccountsService>();   // nightly: switch off expired accounts
+// #104: in-app agents (ADR 0006). The runner is ONE object (it knows which agent is running) and its own background loop.
+builder.Services.AddSingleton<LoopCastsWeb.Services.Agents.AgentRunner>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<LoopCastsWeb.Services.Agents.AgentRunner>());
+builder.Services.AddScoped<LoopCastsWeb.Services.Agents.McpReader>();
+// Optional AI polish of agent texts (Anthropic:ApiKey in secrets; none = template text). Short timeout: agents don't wait long.
+builder.Services.AddHttpClient<LoopCastsWeb.Services.Agents.TextPolish>(client => client.Timeout = TimeSpan.FromSeconds(20));
 // MCP server (#84): AI assistants add courses/lessons with the admin's rules (Api/McpTools.cs). Stateless HTTP.
 builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools([typeof(LoopCastsWeb.Api.McpTools)]);
 

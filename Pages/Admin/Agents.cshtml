@@ -1,0 +1,112 @@
+@page
+@model LoopCastsWeb.Pages.Admin.AgentsModel
+@using LoopCastsWeb.Services.Agents
+@{
+    ViewData["Title"] = "Agents";
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string When(DateTime? utc) => utc is { } u ? TimeZoneInfo.ConvertTimeFromUtc(u, brussels).ToString("dd/MM/yyyy HH:mm") : "never";
+    string StateClass(string state) => state switch
+    {
+        "failing" => "status-error", "paused" => "status-off", "running" => "status-warn", _ => "status-ok",
+    };
+    string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    string ActionTitle(string type) => Approvals.Catalogue.TryGetValue(type, out var a) ? a.Title : type;
+    var isAdmin = User.IsInRole(StaffService.Admin);
+}
+
+<div class="page admin">
+    <partial name="_AdminNav" />
+
+    <header class="page-head">
+        <h1>Agents</h1>
+        <p>Each agent is code in the site. It reads, and it proposes changes in Approvals; a person decides.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    <section class="section" aria-labelledby="agents-title">
+        <h2 id="agents-title">Department agents</h2>
+        <div class="grid">
+            @foreach (var a in Model.Agents)
+            {
+                var agent = AgentRunner.Find(a.Key)!;
+                var may = AgentRunner.MayManage(User, agent);
+                <article class="card" aria-labelledby="agent-@a.Key">
+                    <div class="section-head">
+                        <h3 id="agent-@a.Key">@a.Name</h3>
+                        <p class="status @StateClass(a.State)">@Cap(a.State)</p>
+                    </div>
+                    <dl class="facts">
+                        <dt>Department</dt><dd>@a.Department</dd>
+                        <dt>Owner</dt><dd>@a.Owner</dd>
+                        <dt>Runs</dt><dd>@a.Trigger</dd>
+                        <dt>Last run</dt><dd>@When(a.LastRunAt)@(a.LastResult is null ? "" : $", {a.LastResult}")</dd>
+                        <dt>Next run</dt><dd>@(a.Paused ? "paused" : a.NextRunAt is null ? "on its event" : When(a.NextRunAt))</dd>
+                        <dt>May propose</dt><dd>@string.Join(", ", agent.Actions.Select(ActionTitle))</dd>
+                    </dl>
+
+                    @if (isAdmin)
+                    {
+                        <form method="post" asp-page-handler="Instructions" asp-route-key="@a.Key" class="stack">
+                            <div class="field">
+                                <label for="instructions-@a.Key">Instructions</label>
+                                <textarea id="instructions-@a.Key" name="instructions" rows="5" required maxlength="@AgentRunner.MaxInstructions">@a.Instructions</textarea>
+                            </div>
+                            <div><button class="btn-quiet btn-small" data-busy-text="Saving…">Save instructions</button></div>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="stack">
+                            <h4 class="small muted">Instructions</h4>
+                            <p>@a.Instructions</p>
+                        </div>
+                    }
+
+                    @if (may)
+                    {
+                        <div class="row">
+                            <form method="post" asp-page-handler="Run" asp-route-key="@a.Key">
+                                <button class="btn-ink btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Run now: @a.Name">Run now</button>
+                            </form>
+                            <form method="post" asp-page-handler="@(a.Paused ? "Resume" : "Pause")" asp-route-key="@a.Key">
+                                <button class="btn-quiet btn-small" aria-label="@(a.Paused ? "Resume" : "Pause"): @a.Name">@(a.Paused ? "Resume" : "Pause")</button>
+                            </form>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="runs-title">
+        <h2 id="runs-title">Recent runs</h2>
+        @if (Model.Runs.Count == 0)
+        {
+            <p class="muted">No runs yet.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>Started</th><th>Agent</th><th>Why</th><th>Result</th><th>Handled</th><th>Proposals</th><th>Log</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Runs)
+                        {
+                            <tr>
+                                <td class="num">@When(r.StartedAt)</td>
+                                <td>@(AgentRunner.Find(r.Agent)?.Name ?? r.Agent)</td>
+                                <td class="wrap-any">@r.Trigger</td>
+                                <td>@AgentRunner.Words(r.Status)</td>
+                                <td class="num">@r.Handled</td>
+                                <td class="num">@r.Proposals</td>
+                                <td class="wrap-any small">@r.Log</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

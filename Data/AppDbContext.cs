@@ -16,6 +16,8 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Video> Videos => Set<Video>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
+    public DbSet<AgentRun> AgentRuns => Set<AgentRun>();             // #104
+    public DbSet<AgentSetting> AgentSettings => Set<AgentSetting>();   // #104
 
     // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
     // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
@@ -61,5 +63,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<AuditEntry>().HasIndex(a => a.Actor);
         modelBuilder.Entity<Proposal>().Property(p => p.Status).HasConversion<string>().IsConcurrencyToken();
         modelBuilder.Entity<Proposal>().HasIndex(p => new { p.Status, p.Department });
+
+        // #104: agent runs (history per agent, newest first) and the few settings people change
+        modelBuilder.Entity<AgentRun>().Property(r => r.Status).HasConversion<string>();
+        modelBuilder.Entity<AgentRun>().HasIndex(r => new { r.Agent, r.StartedAt });
+        modelBuilder.Entity<AgentSetting>().HasKey(s => s.Agent);
     }
 }

@@ -20,6 +20,9 @@ language model decides what happens. LoopCasts is small (five people) and must s
    event) and a fixed list of actions. One background service runs them. The **code** decides who and what, never
    an AI. Text (a reply, a newsletter) = a template filled with data, optionally polished by one AI call that only
    rewrites the text; without a key, or when the call fails, the template is used.
+   Code: `Services/Agents/` (`AgentRunner` runs them, every run stored). **Add an agent** = one file like
+   `ContentAgent.cs` (an `AgentDef`), one line in `AgentRunner.All`, and tests. Agents may read MCP servers that are
+   allowlisted in config (read tools only).
 2. **Agents only read and propose.** A change is a `Proposal` (`Services/Approvals.cs`): an action from the fixed
    catalogue, a target, a payload and a reason. The **catalogue** says which department approves it, how the site
    checks it, and how it runs. The department comes from the catalogue, never from the agent.

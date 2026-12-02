@@ -10,6 +10,7 @@
     @if (May("/Admin/Courses")) { <a asp-page="/Admin/Courses" aria-current="@(current is "/Admin/Courses" or "/Admin/Course" ? "page" : null)">Courses</a> }
     @if (May("/Admin/Invoices")) { <a asp-page="/Admin/Invoices" aria-current="@Here("/Admin/Invoices")">Invoices &amp; accounts</a> }
     @if (May("/Admin/Approvals")) { <a asp-page="/Admin/Approvals" aria-current="@Here("/Admin/Approvals")">Approvals</a> }
+    @if (May("/Admin/Agents")) { <a asp-page="/Admin/Agents" aria-current="@Here("/Admin/Agents")">Agents</a> }
     @if (May("/Admin/Audit")) { <a asp-page="/Admin/Audit" aria-current="@Here("/Admin/Audit")">Audit</a> }
     @if (May("/Admin/People")) { <a asp-page="/Admin/People" aria-current="@Here("/Admin/People")">People</a> }
     @if (May("/Admin/Import")) { <a asp-page="/Admin/Import" aria-current="@Here("/Admin/Import")">Import</a> }

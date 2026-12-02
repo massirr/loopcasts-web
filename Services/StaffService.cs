@@ -27,6 +27,7 @@ public class StaffService
         ["/Admin/Course"] = [Content],
         ["/Admin/Approvals"] = [Finance, Support, Content, Marketing, IT],   // #91: each sees its own department's
         ["/Admin/Audit"] = [IT],                                             // #91: Tom (security) + Admin
+        ["/Admin/Agents"] = [Finance, Support, Content, Marketing, IT],   // #104: all see the agents; who may act: AgentRunner.MayManage
     };
 
     public static string[] RolesFor(string page) => [Admin, .. PageDepartments.GetValueOrDefault(page, [])];

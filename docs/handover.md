@@ -22,17 +22,24 @@ Last update: **02/12/2026**.
 - Done: **#91** audit log (Admin › Audit, Admin + IT) + approvals inbox (Admin › Approvals, per department).
   ADR 0006: agents only propose; a person of the catalogue's department approves; the site re-checks and runs it once.
   New agent actions = a catalogue entry in `Services/Approvals.cs` (title, department, check, run, describe) + a test.
-- Next: **#104** agent runtime (agents call `Approvals.ProposeAsync`), then #92 dashboard, #93 MCP scoped keys.
+- Done: **#104** agents live in the app (`Services/Agents/`, Admin › Agents). First agent: Content agent (Pieter),
+  daily 08:00, proposes publishing drafts whose lessons are all live. Add an agent: ADR 0006 point 1.
+- Next: **#92** dashboard + navigation by department, then #93 MCP scoped keys, then Phase 2 (#94 …).
 - For #93: `ProposedBy` must come from the authenticated MCP client, never from the client's input.
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
-- `N8n:ApiKey` (#95), `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (text polish)
+- `N8n:ApiKey` (#95), `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (agent text polish,
+  Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
+  confirm the real call works (only tested against a fake so far).
+- MCP servers for agents: `Agents:Mcp:<name>:Url`, `:Tools` (read tools only), `:Key`, `:KeyHeader`. None set = off.
 
 ## Known leftovers
 - `Course.Price` (CSV `single_price`) imported but unused (#68 prices by level in code).
 - Koze to confirm: #68 (price by level), #62 decisions (`docs/specs/done/62-lesson-page.md` Notes).
 - `Pages/Admin/Import.cshtml.css` styles `<form>` tags; CSS isolation never reaches them (button row not flex).
+- Agents: F1 sleeps, so the daily run happens at the first visit after 08:00; no agent raises/listens to app events
+  yet; Run now waits for the run (cap AI calls per run if #100 makes it long).
 - Audit: append-only only through EF (raw SQL could bypass); People entries are best effort; hand edits in
   Admin › Courses are not audited yet.
 

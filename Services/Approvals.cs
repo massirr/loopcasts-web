@@ -28,7 +28,8 @@ public class Approvals
         ["course.publish"] = new("Publish a draft course", StaffService.Content, CheckPublishAsync, RunPublishAsync, CourseNameAsync),
     };
 
-    public record Outcome(string? Error, string? Done = null, Proposal? Proposal = null);
+    /// Created = a new proposal was made (false when the same one was already waiting).
+    public record Outcome(string? Error, string? Done = null, Proposal? Proposal = null, bool Created = false);
 
     private readonly AppDbContext _db;
 
@@ -60,7 +61,7 @@ public class Approvals
         _db.Proposals.Add(proposal);
         Audit.Add(_db, proposedBy, "proposal.created", $"{type} {target}", proposal.Reason);
         await _db.SaveChangesAsync();
-        return new(null, "Waiting for approval.", proposal);
+        return new(null, "Waiting for approval.", proposal, Created: true);
     }
 
     /// What each proposal is about, in words (Admin › Approvals shows this instead of the raw id).
