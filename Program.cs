@@ -32,6 +32,7 @@ builder.Services.ConfigureApplicationCookie(LoginCookie.Apply);   // #66: log ou
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.AddScoped<StaffService>();
 builder.Services.AddScoped<Approvals>();   // #91: agents propose, the right department approves (ADR 0006)
+builder.Services.AddScoped<Dashboard>();   // #92: the numbers on Admin › Dashboard
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));
 

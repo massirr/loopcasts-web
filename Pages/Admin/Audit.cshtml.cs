@@ -1,5 +1,6 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using LoopCastsWeb.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -32,12 +33,9 @@ public class AuditModel : PageModel
         var q = _db.AuditEntries.AsNoTracking();
         if (!string.IsNullOrEmpty(Who)) q = q.Where(a => a.Actor == Who);
         if (!string.IsNullOrEmpty(Action)) q = q.Where(a => a.Action == Action);
-        if (From is { } from) { var start = StartUtc(from); q = q.Where(a => a.At >= start); }
-        if (To is { } to) { var end = StartUtc(to.AddDays(1)); q = q.Where(a => a.At < end); }
+        // The table shows Brussels time, so a day in the filter is a Brussels day too (stored times are UTC)
+        if (From is { } from) { var start = Dashboard.StartUtc(from); q = q.Where(a => a.At >= start); }
+        if (To is { } to) { var end = Dashboard.StartUtc(to.AddDays(1)); q = q.Where(a => a.At < end); }
         Entries = await q.OrderByDescending(a => a.Id).Take(Max).ToListAsync();   // ponytail: newest 200, paging when needed
     }
-
-    // The table shows Brussels time, so a day in the filter is a Brussels day too (stored times are UTC)
-    public static DateTime StartUtc(DateOnly day) =>
-        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels"));
 }

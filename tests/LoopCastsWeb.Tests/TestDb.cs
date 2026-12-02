@@ -35,6 +35,7 @@ public static class TestDb
         services.AddScoped<TeamSeats>();
         services.AddScoped<StaffService>();
         services.AddScoped<Approvals>();
+        services.AddScoped<Dashboard>();
         services.AddSingleton<LoopCastsWeb.Services.Agents.AgentRunner>();   // #104 (not started: tests run agents themselves)
         services.AddScoped<LoopCastsWeb.Services.Agents.McpReader>();
         var polish = services.AddHttpClient<LoopCastsWeb.Services.Agents.TextPolish>();

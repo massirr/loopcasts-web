@@ -2,19 +2,30 @@
 @model LoopCastsWeb.Pages.Admin.OrdersModel
 @{
     ViewData["Title"] = "Orders";
-    var open = Model.Orders.Count(o => !o.IsPaid);
+    var filtered = Model.Q is not null || Model.Status is not null;
 }
 
 <div class="page admin">
-    <partial name="_AdminNav" />
     <header class="page-head">
         <h1>Orders</h1>
-        <p class="num">@Model.Orders.Count orders, @open waiting for payment.</p>
+        <p class="num">@Model.Total orders, @Model.Waiting waiting for payment.@(filtered ? $" Showing {Model.Orders.Count}." : "")</p>
     </header>
+
+    <div class="filters">
+        <partial name="_ListSearch" model='("Search orders", "Name, e-mail, company or order number")' />
+        <partial name="_FilterLinks" model='new FilterLinks("Show orders", "status", (null, "All"), ("waiting", "Waiting for payment"), ("paid", "Paid"))' />
+    </div>
 
     @if (Model.Orders.Count == 0)
     {
-        <p>No orders yet. Place one on the <a asp-page="/Pricing">Pricing</a> page.</p>
+        if (filtered)
+        {
+            <p>No orders match. <a asp-page="/Admin/Orders">Show all orders</a></p>
+        }
+        else
+        {
+            <p>No orders yet. Place one on the <a asp-page="/Pricing">Pricing</a> page.</p>
+        }
     }
     else
     {
