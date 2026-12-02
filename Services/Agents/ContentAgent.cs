@@ -33,19 +33,9 @@ public static class ContentAgent
         await ProposeLessonsAsync(ctx);
     }
 
-    /// Not again while one waits, nor for a week after Pieter said no (or let it expire): a "no" isn't asked daily.
-    private static async Task<List<string>> AskedAsync(AgentContext ctx, string type)
-    {
-        var weekAgo = ctx.NowUtc.AddDays(-Approvals.DaysValid);
-        return await ctx.Db.Proposals
-            .Where(p => p.Type == type && (p.Status == ProposalStatus.Pending
-                || ((p.Status == ProposalStatus.Rejected || p.Status == ProposalStatus.Expired) && p.DecidedAt >= weekAgo)))
-            .Select(p => p.Target).ToListAsync();
-    }
-
     private static async Task ProposePublishAsync(AgentContext ctx)
     {
-        var asked = await AskedAsync(ctx, "course.publish");
+        var asked = await ctx.AskedAsync("course.publish");
         var ready = await ctx.Db.Courses.AsNoTracking()
             .Where(c => c.Status == "draft" && c.Videos.Any() && c.Videos.All(v => v.Status == VideoStatus.Live))
             .OrderBy(c => c.Id)
@@ -70,7 +60,7 @@ public static class ContentAgent
 
     private static async Task ProposeLessonsAsync(AgentContext ctx)
     {
-        var asked = await AskedAsync(ctx, "course.lessons");
+        var asked = await ctx.AskedAsync("course.lessons");
         var empty = await WithoutLessons(ctx.Db.Courses.AsNoTracking())
             .OrderBy(c => c.Status == "live" ? 0 : 1).ThenBy(c => c.Id).ToListAsync();
         var todo = empty.Where(c => !asked.Contains(c.Id.ToString())).ToList();

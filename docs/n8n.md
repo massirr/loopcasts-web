@@ -57,7 +57,9 @@ Changed it in the n8n editor? Export it back into the repo:
 → **Which event?** → `invoice.created`: *Invoice e-mail* → Mailpit; `customer.disabled` / `customer.erased` (#94,
 `to` + `name` only): *Disabled e-mail* / *Erased e-mail*; `staff.offboarded` / `staff.onboarded` (#95): the workflow
 **Staff changes** (§3b); `ticket.replied` (#96): *Ticket reply e-mail* (plain text: our reply, and "answer on My
-courses or the contact page": replies to the mail don't reach us); any other event: *Other event: ignore*.
+courses or the contact page": replies to the mail don't reach us); `agent.report` (#99): *Agent report e-mail* (an
+agent's report to staff, e.g. the Monday finance summary: `to`, `subject`, `text`); any other event: *Other event: ignore*.
+A new event needs the workflow re-imported (§1: import, publish, restart), else n8n answers OK and drops it.
 
 The site sends (`Services/N8nNotifier.cs`):
 ```jsonc

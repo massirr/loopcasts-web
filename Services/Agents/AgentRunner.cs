@@ -15,7 +15,7 @@ namespace LoopCastsWeb.Services.Agents;
 public class AgentRunner : BackgroundService
 {
     /// Every agent of the site. Add a new one here (and its own file + tests).
-    public static readonly AgentDef[] All = [ContentAgent.Definition, CustomerServiceAgent.Definition];
+    public static readonly AgentDef[] All = [ContentAgent.Definition, CustomerServiceAgent.Definition, FinanceAgent.Definition];
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<AgentRunner> _logger;
@@ -106,7 +106,7 @@ public class AgentRunner : BackgroundService
 
         var context = new AgentContext(agent, setting?.Instructions ?? agent.Instructions, db,
             services.GetRequiredService<Approvals>(), services.GetRequiredService<TextPolish>(),
-            services.GetRequiredService<McpReader>(), run.StartedAt) { DryRun = dryRun };
+            services.GetRequiredService<McpReader>(), services.GetRequiredService<N8nNotifier>(), run.StartedAt) { DryRun = dryRun };
         try
         {
             await agent.Run(context);

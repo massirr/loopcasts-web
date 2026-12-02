@@ -136,6 +136,57 @@ public class FinanceTests
         Assert.Equal(0, EndedWithoutRenewal(accounts, nov, new(2026, 11, 12)));   // mid-November: Bob still has access
     }
 
+    [Fact]   // #99 criterion 1: last week (Brussels), the week before and the same week a year earlier
+    public void Week_LastWeekAndAYearEarlier()
+    {
+        Assert.Equal(new DateOnly(2026, 11, 23), LastWeek(new(2026, 11, 30)));   // on a Monday: the week before
+        Assert.Equal(new DateOnly(2026, 11, 23), LastWeek(new(2026, 12, 6)));    // Sunday: this week isn't over yet
+        Assert.Equal(new DateOnly(2026, 11, 30), LastWeek(new(2026, 12, 9)));    // Wednesday
+        var monday = new DateOnly(2026, 11, 23);
+        Assert.Equal(DayOfWeek.Monday, monday.AddDays(-YearOfWeeks).DayOfWeek);
+
+        var books = new Books(
+            [
+                new(monday, 180.29m, 149m, 31.29m), new(monday.AddDays(6), 149m, 149m, 0m),   // Monday and Sunday
+                new(monday.AddDays(7), 18.15m, 15m, 3.15m),                                     // next Monday: not this week
+                new(monday.AddDays(-YearOfWeeks), 121m, 100m, 21m),                             // the same week, a year earlier
+            ],
+            // Sunday 22:30 UTC is 23:30 in Brussels: still this week
+            [new() { Kind = StripeTransaction.Refund, AmountCents = 1815, CreatedAt = new(2026, 11, 29, 22, 30, 0, DateTimeKind.Utc) }],
+            [("ann@example.com", monday.AddDays(1)), ("bob@example.com", new(2025, 1, 1)), ("bob@example.com", monday.AddDays(2))],
+            [("cy@example.com", monday.AddDays(3))]);
+        var today = new DateOnly(2026, 11, 30);
+
+        var now = Sum(books, monday, monday.AddDays(7), today);
+        Assert.Equal(new Totals(329.29m, 298m, 31.29m, 18.15m, 1, 1), now);   // Bob ordered before: only Ann is new
+        var yearAgo = Sum(books, monday.AddDays(-YearOfWeeks), monday.AddDays(-YearOfWeeks + 7), today);
+        Assert.Equal(new Totals(121m, 100m, 21m, 0m, 0, 0), yearAgo);
+        var lines = Lines(new Week(monday, now, Sum(books, monday.AddDays(-7), monday, today), yearAgo, []));
+        Assert.Equal("Income excl. VAT: €298.00 (week before €0.00, a year earlier €100.00)", lines[0]);
+        Assert.Equal("New customers: 1 (week before 0, a year earlier 0)", lines[4]);
+        Assert.Equal("23/11 to 29/11/2026", WeekName(monday));
+    }
+
+    [Fact]   // #99 criterion 4: more refunds than usual, a country outside our list, a VAT number VIES didn't verify
+    public void Highlights_UnusualThings()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        StripeTransaction Refund(DateOnly day) =>
+            new() { Kind = StripeTransaction.Refund, AmountCents = 1815, CreatedAt = day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc) };
+
+        var found = Highlights([Refund(monday), Refund(monday.AddDays(2)), Refund(monday.AddDays(-30))],
+            [new("2026-0050", "BE", false), new("2026-0051", "XX", false), new("2026-0052", "DE", true), new("2026-0053", "ZZ", false)], monday);
+        Assert.Equal(4, found.Count);
+        Assert.StartsWith("More refunds than usual: 2 last week, about 0.1 a week", found[0]);
+        Assert.Contains("2026-0051 is for a country outside our list (code XX)", found[1]);
+        Assert.Contains("2026-0052: VIES didn't answer", found[2]);
+        Assert.Contains("2026-0053 is for a country outside our list (code ZZ)", found[3]);
+
+        Assert.Empty(Highlights([Refund(monday)], [], monday));   // one refund isn't a spike
+        List<StripeTransaction> usual = [.. Enumerable.Range(0, 13).SelectMany(w => new[] { Refund(monday.AddDays(-7 * w)), Refund(monday.AddDays(1 - 7 * w)) })];
+        Assert.Empty(Highlights(usual, [], monday));              // 2 a week is what we always have
+    }
+
     [Fact]   // criterion 4: one line per invoice + totals; customer text can't start a formula
     public async Task Csv_MonthWithTotals()
     {

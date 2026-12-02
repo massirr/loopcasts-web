@@ -10,6 +10,7 @@ namespace LoopCastsWeb.Services;
 ///   invoice.created → invoice e-mail with a link to the invoice (+ set-password link for a new customer)
 ///   customer.disabled / customer.erased (#94) → a short confirmation to the customer; the site already did it
 ///   staff.offboarded / staff.onboarded (#95) → the "Staff changes" workflow (n8n users), which reports back
+///   ticket.replied (#96) → the reply to the customer; agent.report (#99) → an agent's report to staff
 /// Login e-mails ("Forgot password?") are NOT sent here but by the site itself: LoginEmailSender (#27).
 /// n8n down or not configured? Logged, never thrown: a payment must never fail because an e-mail could not be sent.
 /// </summary>
@@ -68,6 +69,12 @@ public class N8nNotifier
     {
         ["event"] = change.Kind == StaffChange.Offboard ? "staff.offboarded" : "staff.onboarded",
         ["id"] = change.Id, ["email"] = change.Email, ["name"] = change.Name,
+    });
+
+    /// #99: an agent's report to staff (the Monday finance summary): plain text, nothing to approve.
+    public Task<bool> AgentReportAsync(IReadOnlyList<string> to, string subject, string text) => SendAsync(new JsonObject
+    {
+        ["event"] = "agent.report", ["to"] = string.Join(", ", to), ["subject"] = subject, ["text"] = text,
     });
 
     /// True = n8n accepted the event.
