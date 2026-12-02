@@ -33,11 +33,15 @@ ready yet, so that I am never left clicking something that does nothing.
 - Changing the lesson page itself.
 
 ## Reviews
+- Reviewer (business/security/UX): all 7 criteria met; access rule shared with /Lesson, no new data exposure.
+  Fixed: aria-label per card link, all-courses link says "Choose a lesson". Left: video count becomes empty after
+  the last lesson of a course is deleted (existing #78 behaviour).
 
 ## Notes
 - Decisions by Koze: from the issue; "we fix the videos first" (#103).
-- Root cause (bugs): to fill in.
-- Tests: to fill in.
+- Root cause (bugs): plan cards said nothing about lessons; the only way in was the Lessons list, hidden when empty.
+  The rule now lives in `CustomerData` (`WatchableAsync` + `Subscription.LessonsOn`), shared by card and list.
+- Tests: `LessonPageTests` (5 new: Card_*); criterion 5 already covered by `AdminCoursesTests` (Recalculate).
 
 ## Manual check
 - Seed: as Admin, add 2 lessons to one course in `http://localhost:5180/Admin/Courses`; buy that course and one
