@@ -26,7 +26,8 @@ builder.Services.AddDbContext<AppDbContext>
 // Login system: personal accounts + roles, stored in our own database (AspNet* tables)
 builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager<LoopCastsSignInManager>();   // #101: 5 wrong passwords lock a login for 5 minutes (audit-logged)
 builder.Services.ConfigureApplicationCookie(LoginCookie.Apply);   // #66: log out after 1 hour without activity
 // #90: open sessions re-read their roles every minute, and end within a minute when an Admin switches access off
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
@@ -97,6 +98,7 @@ using (var scope = app.Services.CreateScope())
     var csvPath = Path.Combine(app.Environment.ContentRootPath, "Data", "Seed", "course-catalogue.csv");
     await CourseCsvImporter.SeedAsync(db, csvPath, logger);
     await AdminSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, logger);
+    await McpScopes.RecordKeysAsync(db, app.Configuration);   // #101: MCP key ages (fingerprints only)
 
     // #60: outside Development no key means /Pay refuses payments (no mock). Say so once; never log the key itself.
     if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(app.Configuration["Stripe:SecretKey"]))
