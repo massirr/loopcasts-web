@@ -1,10 +1,22 @@
 @page
-@model IndexModel
+@model LoopCastsWeb.Areas.Identity.Pages.Account.Manage.IndexModel
 @{
-    ViewData["Title"] = "Login and e-mail";
+    ViewData["Title"] = "Name and e-mail";
 }
-@* No username or phone number (loopcasts-ui §8): the login is the e-mail. The form posts to the Email page. *@
+@* No username or phone number (loopcasts-ui §8): the login is the e-mail. The e-mail form posts to the Email page. *@
 <partial name="_Flash" model="Model.StatusMessage" />
+<section class="card">
+    <h2>Your name</h2>
+    <form method="post" asp-page-handler="Name" class="form">
+        <div class="field">
+            <label asp-for="Name">Name</label>
+            <input asp-for="Name" autocomplete="name" required maxlength="100" aria-describedby="name-help" />
+            <span asp-validation-for="Name"></span>
+        </div>
+        <p id="name-help" class="muted small">We show it at the top of the site. Invoices keep the name you ordered with.</p>
+        <div><button type="submit" class="btn-ink" data-busy-text="Saving…">Save name</button></div>
+    </form>
+</section>
 <section class="card">
     <h2>Login and e-mail</h2>
     <p>You log in with <strong class="wrap-any">@Model.Username</strong>. Your invoices go to the same address.</p>

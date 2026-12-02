@@ -33,7 +33,7 @@ public static class RenewalReminders
             var colleague = x.Order is not null && !string.Equals(x.Order.Email, x.a.Email, StringComparison.OrdinalIgnoreCase);
             if (colleague) continue;
 
-            var name = x.Order?.Name is { Length: > 0 } n ? n.Split(' ')[0] : await CustomerData.NameAsync(db, x.a.Email);
+            var name = (await CustomerData.NameAsync(db, x.a.Email)).Split(' ')[0];   // #88: the account name first
             var end = x.a.EndsOn!.Value;
             due.Add(new Due(x.a.Id, x.a.Email, name, plan.Name, end, end.ToString("dd/MM/yyyy"),
                 $"{baseUrl.TrimEnd('/')}/Order?plan={plan.Code}"));

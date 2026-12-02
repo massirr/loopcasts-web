@@ -124,7 +124,7 @@ Rule from `frontend-design`: ONE motion that plays by itself; everything else an
 | My courses `/My` | Plan, access end date, invoices table, team seats (one card: list + inline add row); setup link as a "Copy link" button |
 | Invoice | Print-friendly: no dot grid, no nav (`@media print`), plain ink on white |
 | Admin `/Admin/*` | Same tokens, quieter: no handwritten note, no hero, no thumbnails; dense tables in `.table-scroll` |
-| Account settings (`/Identity/Account/Manage/*`, our own views) | Left list (desktop) / stacked (phone) with: **Login and e-mail**, **Password**, **Two-factor login** (for every account), **Your data** (download, delete account; invoices kept as the law requires). No username or phone number fields. |
+| Account settings (`/Identity/Account/Manage/*`, our own views) | Left list (desktop) / stacked (phone) with: **Name and e-mail** (account name, #88; login e-mail), **Password**, **Two-factor login** (for every account), **Your data** (download, delete account; invoices kept as the law requires). No username or phone number fields. |
 | Identity pages (login, reset password) | Centered card on the canvas, logo above, one `.btn-sign` |
 
 ## 9. Implementation rules

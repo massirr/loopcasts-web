@@ -85,15 +85,27 @@ public static class CustomerData
             .ToListAsync();
     }
 
-    /// The name for the account button: the name on the newest PAID order (an unpaid one could be typed by anyone
-    /// with your e-mail, #57), else the e-mail before the @ ("ann.peeters" → "Ann").
-    /// Identity only stores the e-mail; staff and colleagues on a team seat never ordered themselves.
+    /// #88: the account's own name (Account settings, or its first paid order: MemberService.NameClaim), else, for
+    /// logins from before #88, the name on the newest PAID order (an unpaid one could be typed by anyone, #57). Null = none.
+    public static async Task<string?> StoredNameAsync(AppDbContext db, string email)
+    {
+        var upper = email.ToUpperInvariant();   // Identity keeps NormalizedEmail in upper case
+        var own = await db.UserClaims
+            .Where(c => c.ClaimType == MemberService.NameClaim && db.Users.Any(u => u.Id == c.UserId && u.NormalizedEmail == upper))
+            .Select(c => c.ClaimValue).FirstOrDefaultAsync();
+        if (!string.IsNullOrWhiteSpace(own)) return own.Trim();
+
+        var e = email.ToLower();
+        var paid = await db.Orders.Where(o => o.Email.ToLower() == e && o.IsPaid)
+            .OrderByDescending(o => o.Id).Select(o => o.Name).FirstOrDefaultAsync();
+        return string.IsNullOrWhiteSpace(paid) ? null : paid.Trim();
+    }
+
+    /// The name for the account button: StoredNameAsync, else the e-mail before the @ ("ann.peeters" → "Ann"),
+    /// e.g. a colleague on a team seat who never ordered.
     public static async Task<string> NameAsync(AppDbContext db, string email)
     {
-        var e = email.ToLower();
-        var name = await db.Orders.Where(o => o.Email.ToLower() == e && o.IsPaid)
-            .OrderByDescending(o => o.Id).Select(o => o.Name).FirstOrDefaultAsync();
-        if (!string.IsNullOrWhiteSpace(name)) return name.Trim();
+        if (await StoredNameAsync(db, email) is { } name) return name;
         var part = email.Split('@')[0].Split('.', '_', '-', '+')[0];
         return part.Length == 0 ? email : char.ToUpperInvariant(part[0]) + part[1..];
     }
