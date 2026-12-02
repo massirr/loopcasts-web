@@ -1,14 +1,27 @@
 @page
 @model AccessDeniedModel
+@using LoopCastsWeb.Services
 @{
     ViewData["Title"] = "No access";
+    ViewContext.HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;   // #90: a refused admin page answers 403, not 200
+    var home = StaffService.Home(User);
 }
 
 <div class="narrow">
     <partial name="_AccountLogo" />
     <section class="card">
-        <h1>This page is for LoopCasts staff</h1>
-        <p>You are logged in, but your account can't open it. Looking for your courses and invoices?</p>
-        <a class="btn-sign btn-wide" asp-area="" asp-page="/My">Go to My courses</a>
+        @if (StaffService.IsStaff(User))
+        {
+            <h1>This page belongs to another department</h1>
+            <p>Your login can't open it. Need it for your work? Ask an Admin to add the department in People.</p>
+            @if (home is not null) { <a class="btn-sign btn-wide" asp-area="" asp-page="@home">Back to your admin pages</a> }
+            else { <a class="btn-sign btn-wide" asp-area="" asp-page="/My">Go to My courses</a> }
+        }
+        else
+        {
+            <h1>This page is for LoopCasts staff</h1>
+            <p>You are logged in, but your account can't open it. Looking for your courses and invoices?</p>
+            <a class="btn-sign btn-wide" asp-area="" asp-page="/My">Go to My courses</a>
+        }
     </section>
 </div>

@@ -30,7 +30,7 @@ public class InvoiceModel : PageModel
     public async Task<IActionResult> OnGetAsync(string number)
     {
         var user = await _users.GetUserAsync(User);
-        var invoice = await CustomerData.InvoiceAsync(_db, number, user?.Email, User.IsInRole(AdminSeeder.AdminRole));
+        var invoice = await CustomerData.InvoiceAsync(_db, number, user?.Email, StaffService.MayOpen(User, "/Admin/Invoices"));   // #90: Finance + Support see every invoice
         if (invoice is null) return NotFound();   // not yours = "doesn't exist" (don't reveal which numbers exist)
 
         Invoice = invoice;

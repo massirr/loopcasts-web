@@ -20,6 +20,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Api/PublicApi.cs`, `Pages/Shared/_Chat.cshtml` | Chat assistant (#22): public read-only `/api/public/courses|plans|faq` for the n8n "LoopCasts assistant" (Groq `openai/gpt-oss-120b`; was Gemini); widget only when `Chat:Url` is set. FAQ/prompt in `n8n/knowledge/`, eval in `n8n/eval/` + `docs/ai-evaluation.md`. Only public data goes to the model |
 | `Services/VatCalculator.cs` | Handbook VAT rules (BE 21%, EU private 21%, EU company with VIES-valid VAT nr 0% reverse charge, non-EU 0%) |
 | `Services/VatNumber.cs`, `Services/ViesClient.cs` | VAT number format + BE checksum; EU VIES check (`Vies:BaseUrl`, test service in Development). VIES down → 21% + "not verified" (ADR 0002, #33) |
+| `Services/StaffService.cs`, `Pages/Admin/People` | Staff logins (#90): roles Admin, Finance, Support, Content, Marketing, IT; **the one page → department map** (`PageDepartments`, applied to every /Admin page in `Program.cs`; not listed = Admin only); handbook team seeded once without passwords (`AdminSeeder`); People = invite (setup link), departments, access off (lockout + security stamp, 1-min check) |
 | `Services/MemberService.cs` | Customer logins: Identity user, role **Member**, no password → password-setup code. Account name (#88) = Identity user claim `name` (no own table); first paid order sets it once, Account settings changes it |
 | `Services/CustomerData.cs` | "Which rows belong to this e-mail?" in one place (used by /My and /Invoice) |
 | `Services/TeamSeats.cs` | Team licence: buyer adds/removes colleagues on /My (`Plan.Seats`), seat = Account on the team order |
@@ -40,7 +41,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Pages/Shared/` | `_Layout`, `_Logo`, `_CourseCard`, `_WorkflowThumb`, `_PersonChip`, `_SupportLine`, `_Progress` (Order → Pay → Done), `_LoginPartial` (whole right side of the nav: links, account menu, phone sheet; keep the name, the Identity UI looks for it) |
 | `Areas/Identity/Pages/Account/` | Our views for Login, Register, Forgot/Reset password, Access denied, Lockout, LoginWith2fa/RecoveryCode (Identity package PageModels); `_Flash` = status messages in our words; own `ConfirmEmailChange` PageModel (moves orders/seats to the new e-mail) |
 | `Areas/Identity/Pages/Account/Manage/` | Account settings (`_ManageLayout`): Name and e-mail (own `IndexModel`: account name, #88), Password, Two-factor login, Your data. No username/phone |
-| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import. Folder locked by `AdminOnly` policy |
+| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import, People (#90). Who opens what: `StaffService.PageDepartments` |
 
 ## Flow
 Pricing → `/Order?plan=…` (validation, VAT number check, company fields only for companies, team licence = company only)

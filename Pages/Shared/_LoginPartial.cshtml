@@ -17,7 +17,7 @@
     var email = User.Identity?.Name ?? "";   // the login name is the e-mail
     var name = signedIn ? await CustomerData.NameAsync(Db, email) : "";
     var first = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
-    var isAdmin = User.IsInRole(AdminSeeder.AdminRole);
+    var adminHome = StaffService.Home(User);   // #90: staff see "Admin" when their department has a page
 }
 
 <nav class="nav-links" aria-label="Main">
@@ -35,9 +35,9 @@
                 <p class="menu-who">Signed in as <strong>@email</strong></p>
                 <a class="menu-item" asp-area="" asp-page="/My" aria-current="@Here("/My")">My courses</a>
                 <a class="menu-item" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@HereIf(inSettings)">Account settings</a>
-                @if (isAdmin)
+                @if (adminHome is not null)
                 {
-                    <a class="menu-item" asp-area="" asp-page="/Admin/Orders" aria-current="@HereIf(inAdmin)">Admin</a>
+                    <a class="menu-item" asp-area="" asp-page="@adminHome" aria-current="@HereIf(inAdmin)">Admin</a>
                 }
                 <hr class="menu-sep" />
                 <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post">
@@ -66,9 +66,9 @@
             <p class="menu-who">Signed in as <strong>@email</strong></p>
             <a class="menu-item" asp-area="" asp-page="/My" aria-current="@Here("/My")">My courses</a>
             <a class="menu-item" asp-area="Identity" asp-page="/Account/Manage/Index" aria-current="@HereIf(inSettings)">Account settings</a>
-            @if (isAdmin)
+            @if (adminHome is not null)
             {
-                <a class="menu-item" asp-area="" asp-page="/Admin/Orders" aria-current="@HereIf(inAdmin)">Admin</a>
+                <a class="menu-item" asp-area="" asp-page="@adminHome" aria-current="@HereIf(inAdmin)">Admin</a>
             }
             <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post">
                 <button type="submit" class="menu-item">Log out</button>

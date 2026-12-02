@@ -1,0 +1,5 @@
+/* Admin › People (#90): department checkboxes as a wrapping row, actions under each card */
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+.check { font-weight: 400; }
+.people-actions { display: flex; flex-wrap: wrap; gap: 8px; }

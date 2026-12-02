@@ -20,7 +20,9 @@ Last update: **02/12/2026**.
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
 - Done: **#89** My courses: each plan card links to its lessons or says "coming soon" (PR #107).
 - Done: **#88** account name = Identity user claim `name` (Account settings › Name and e-mail); orders no longer rename.
-- Next: **#90** staff logins + department roles (set-password links, no staff passwords anywhere), then #91, #104.
+- Done: **#90** staff logins: roles per department, Admin › People (setup links, access off). Who opens which admin
+  page: `StaffService.PageDepartments`. Handbook team seeded on `@loopcasts.example` without passwords.
+- Next: **#91** audit log + approvals (migration), then #104 agent runtime, #92 dashboard, #93 MCP.
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)

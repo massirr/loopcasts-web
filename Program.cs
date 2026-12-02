@@ -11,8 +11,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
 {
-    // Lock the whole /Admin folder: only logged-in users with the Admin role
-    options.Conventions.AuthorizeFolder("/Admin", "AdminOnly");
+    // #90: every page in /Admin gets the roles from ONE map (StaffService.PageDepartments): Admin + its departments.
+    // Not in the map = Admin only. Checked on the server for every request; hiding links is only convenience.
+    options.Conventions.AddFolderApplicationModelConvention("/Admin", page => page.Filters.Add(
+        new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+            .RequireRole(StaffService.RolesFor(page.ViewEnginePath)).Build())));
     // Only admins may create new accounts (no public sign-up for staff logins)
     options.Conventions.AuthorizeAreaPage("Identity", "/Account/Register", "AdminOnly");
 });
@@ -25,6 +28,9 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.Requ
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>();
 builder.Services.ConfigureApplicationCookie(LoginCookie.Apply);   // #66: log out after 1 hour without activity
+// #90: open sessions re-read their roles every minute, and end within a minute when an Admin switches access off
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+builder.Services.AddScoped<StaffService>();
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));
 

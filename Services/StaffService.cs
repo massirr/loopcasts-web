@@ -1,0 +1,196 @@
+using System.Security.Claims;
+using LoopCastsWeb.Data;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+
+namespace LoopCastsWeb.Services;
+
+/// <summary>
+/// #90: staff logins with department roles, managed by an Admin in Admin › People.
+/// Which admin page a department may open lives HERE, in one map: Program.cs applies it to every page in /Admin
+/// (server-side); the admin nav, the header and the invoice/lesson pages only read it.
+/// A page that is not in the map is Admin-only, so a new admin page is never open to every department by accident.
+/// </summary>
+public class StaffService
+{
+    public const string Admin = AdminSeeder.AdminRole, Finance = "Finance", Support = "Support", Content = "Content",
+        Marketing = "Marketing", IT = "IT";
+    public static readonly string[] Roles = [Admin, Finance, Support, Content, Marketing, IT];
+
+    /// Admin page → the departments that may open it, besides Admin (handbook: Lotte orders + accounts,
+    /// Marieke invoicing, Pieter the catalogue). Not listed (Import, People, …) = Admin only.
+    public static readonly Dictionary<string, string[]> PageDepartments = new()
+    {
+        ["/Admin/Orders"] = [Support, Finance],
+        ["/Admin/Invoices"] = [Finance, Support],
+        ["/Admin/Courses"] = [Content],
+        ["/Admin/Course"] = [Content],
+    };
+
+    public static string[] RolesFor(string page) => [Admin, .. PageDepartments.GetValueOrDefault(page, [])];
+    public static bool MayOpen(ClaimsPrincipal user, string page) => RolesFor(page).Any(user.IsInRole);
+    public static bool IsStaff(ClaimsPrincipal user) => Roles.Any(user.IsInRole);
+
+    /// Where the header's "Admin" link goes: the first admin page this person may open (null = none yet).
+    public static string? Home(ClaimsPrincipal user) =>
+        new[] { "/Admin/Orders", "/Admin/Courses", "/Admin/Invoices" }.FirstOrDefault(p => MayOpen(user, p));
+
+    /// The handbook team, seeded once (AdminSeeder). Fictional e-mails on the reserved .example domain.
+    public static readonly (string Name, string Email, string Role)[] Team =
+    [
+        ("Marieke De Smet", "marieke@loopcasts.example", Admin),
+        ("Lotte Janssens", "lotte@loopcasts.example", Support),
+        ("Pieter Claes", "pieter@loopcasts.example", Content),
+        ("Yasmine El Amrani", "yasmine@loopcasts.example", Marketing),
+        ("Tom Verhaeghe", "tom@loopcasts.example", IT),
+    ];
+
+    public const string LastLoginClaim = "last_login";
+
+    private readonly UserManager<IdentityUser> _users;
+    private readonly MemberService _members;
+    private readonly AppDbContext _db;
+    private readonly ILogger<StaffService> _log;
+
+    public StaffService(UserManager<IdentityUser> users, MemberService members, AppDbContext db, ILogger<StaffService> log)
+    {
+        _users = users;
+        _members = members;
+        _db = db;
+        _log = log;
+    }
+
+    public record Person(IdentityUser User, string Name, List<string> Roles, DateTime? LastLogin, bool AccessOff, bool HasPassword);
+    public record Result(string? Error, string? SetupCode = null);
+
+    /// Everyone with a staff role, Admins first. ponytail: a few queries per person; fine for a team of ~10.
+    public async Task<List<Person>> ListAsync()
+    {
+        var users = new Dictionary<string, IdentityUser>();
+        foreach (var role in Roles)
+            foreach (var u in await _users.GetUsersInRoleAsync(role)) users.TryAdd(u.Id, u);
+
+        var people = new List<Person>();
+        foreach (var u in users.Values)
+        {
+            var roles = (await _users.GetRolesAsync(u)).Where(Roles.Contains).OrderBy(r => Array.IndexOf(Roles, r)).ToList();
+            var last = (await _users.GetClaimsAsync(u)).FirstOrDefault(c => c.Type == LastLoginClaim)?.Value;
+            people.Add(new(u, await CustomerData.NameAsync(_db, u.Email ?? ""), roles,
+                DateTime.TryParse(last, null, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null,
+                IsLockedOut(u), await _users.HasPasswordAsync(u)));
+        }
+        return people.OrderBy(p => p.Roles.Contains(Admin) ? 0 : 1).ThenBy(p => p.Name).ToList();
+    }
+
+    /// New employee: a login WITHOUT password (they choose one via the setup link, shown once to the Admin), the name
+    /// and the departments. An existing customer login just gets the roles (no setup link: it has its own password).
+    public async Task<Result> InviteAsync(string? name, string? email, IEnumerable<string>? roles, string actor)
+    {
+        if (!Input.IsEmail(email)) return new("Enter a valid e-mail address.");
+        if (MemberService.NameProblem(name) is { } nameProblem) return new(nameProblem);
+        var picked = Clean(roles);
+        if (picked.Count == 0) return new("Choose at least one department.");
+
+        email = email.Trim();
+        var user = await _users.FindByEmailAsync(email);
+        if (user is not null && (await _users.GetRolesAsync(user)).Any(Roles.Contains))
+            return new($"{email} already works here. Change their departments below.");
+
+        var created = user is null;
+        if (user is null)
+        {
+            user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+            if (!(await _users.CreateAsync(user)).Succeeded) return new("This login could not be created. Try again.");
+            await _members.SetNameAsync(user, name);
+        }
+        else
+        {
+            await _members.NameIfMissingAsync(user, name);
+        }
+        await _users.AddToRolesAsync(user, picked);
+        _log.LogInformation("Staff {Email} invited with {Roles} by {Actor}", email, string.Join(",", picked), actor);
+        return new(null, created ? await _members.PasswordSetupCodeAsync(user) : null);
+    }
+
+    /// Departments of one person. Open sessions pick the change up within a minute (security stamp check, Program.cs).
+    public async Task<Result> SetRolesAsync(string userId, IEnumerable<string>? roles, ClaimsPrincipal actor)
+    {
+        var user = await _users.FindByIdAsync(userId);
+        var current = user is null ? [] : (await _users.GetRolesAsync(user)).Where(Roles.Contains).ToList();
+        if (user is null || current.Count == 0) return new("This person no longer exists.");   // staff only, never a customer
+        var picked = Clean(roles);
+        if (picked.Count == 0) return new("Choose at least one department. To stop someone's work here, switch their access off.");
+
+        if (current.Contains(Admin) && !picked.Contains(Admin))
+        {
+            if (user.Id == _users.GetUserId(actor)) return new("You can't remove your own Admin role.");
+            if (await ActiveAdminsAsync() <= 1) return new("LoopCasts needs at least one Admin.");
+        }
+
+        await _users.RemoveFromRolesAsync(user, current.Except(picked));
+        await _users.AddToRolesAsync(user, picked.Except(current));
+        _log.LogInformation("Staff {Email} roles {Old} -> {New} by {Actor}", user.Email,
+            string.Join(",", current), string.Join(",", picked), actor.Identity?.Name);
+        return new(null);
+    }
+
+    /// Access off = the login can't sign in (Identity lockout without end) and its open session ends (new security
+    /// stamp). The person and their departments stay, so access on gives everything back.
+    public async Task<Result> SetAccessAsync(string userId, bool on, ClaimsPrincipal actor)
+    {
+        var user = await _users.FindByIdAsync(userId);
+        if (user is null || !(await _users.GetRolesAsync(user)).Any(Roles.Contains))
+            return new("This person no longer exists.");   // staff only: People never locks out a customer
+        if (!on)
+        {
+            if (user.Id == _users.GetUserId(actor)) return new("You can't switch off your own access.");
+            if (await _users.IsInRoleAsync(user, Admin) && !IsLockedOut(user) && await ActiveAdminsAsync() <= 1)
+                return new("LoopCasts needs at least one Admin.");
+            await _users.SetLockoutEnabledAsync(user, true);
+            await _users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+            await _users.UpdateSecurityStampAsync(user);
+        }
+        else
+        {
+            await _users.SetLockoutEndDateAsync(user, null);
+            await _users.ResetAccessFailedCountAsync(user);
+        }
+        _log.LogInformation("Staff {Email} access {State} by {Actor}", user.Email, on ? "on" : "off", actor.Identity?.Name);
+        return new(null);
+    }
+
+    /// A new set-password link for a staff login that has no password yet (seeded team, lost invite).
+    public async Task<Result> SetupCodeAsync(string userId, ClaimsPrincipal actor)
+    {
+        var user = await _users.FindByIdAsync(userId);
+        if (user is null || !(await _users.GetRolesAsync(user)).Any(Roles.Contains)) return new("This person no longer exists.");
+        if (await _users.HasPasswordAsync(user)) return new("They already chose a password. They can use \"Forgot password\".");
+        _log.LogInformation("Staff {Email} setup link made by {Actor}", user.Email, actor.Identity?.Name);   // never the code
+        return new(null, await _members.PasswordSetupCodeAsync(user));
+    }
+
+    /// Cookie event after a successful login: staff get "last login" stored for Admin › People. Customers: nothing.
+    /// Never fails the login itself (a busy database only costs the timestamp).
+    public static async Task RecordLoginAsync(CookieSignedInContext context)
+    {
+        if (context.Principal is not { } principal || !IsStaff(principal)) return;
+        var services = context.HttpContext.RequestServices;
+        try
+        {
+            var users = services.GetRequiredService<UserManager<IdentityUser>>();
+            if (await users.GetUserAsync(principal) is { } user)
+                await MemberService.SetClaimAsync(users, user, LastLoginClaim, DateTime.UtcNow.ToString("O"));
+        }
+        catch (Exception ex)
+        {
+            services.GetRequiredService<ILogger<StaffService>>().LogWarning(ex, "Could not store the last login");
+        }
+    }
+
+    private static List<string> Clean(IEnumerable<string>? roles) =>   // never trust the form: only known roles
+        roles?.Where(Roles.Contains).Distinct().ToList() ?? [];
+
+    private static bool IsLockedOut(IdentityUser u) => u.LockoutEnd is { } end && end > DateTimeOffset.UtcNow;
+
+    private async Task<int> ActiveAdminsAsync() => (await _users.GetUsersInRoleAsync(Admin)).Count(u => !IsLockedOut(u));
+}

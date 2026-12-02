@@ -14,5 +14,6 @@ public static class LoginCookie
     {
         options.ExpireTimeSpan = IdleLimit;
         options.SlidingExpiration = true;
+        options.Events.OnSignedIn = StaffService.RecordLoginAsync;   // #90: "last login" on Admin › People
     }
 }

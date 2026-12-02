@@ -1,3 +1,4 @@
+using LoopCastsWeb.Services;
 using Microsoft.AspNetCore.Identity;
 
 namespace LoopCastsWeb.Data;
@@ -18,6 +19,20 @@ public static class AdminSeeder
 
         if (!await roles.RoleExistsAsync(AdminRole))
             await roles.CreateAsync(new IdentityRole(AdminRole));
+
+        // #90: the department roles + the handbook team, ONCE (the first start that has no Support role yet).
+        // So an employee Marieke removes later (Tom, the demo leaver) doesn't come back at the next restart.
+        // No passwords: each person gets a set-password link from Admin › People.
+        if (!await roles.RoleExistsAsync(StaffService.Support))
+        {
+            foreach (var role in StaffService.Roles.Where(r => r != AdminRole))
+                await roles.CreateAsync(new IdentityRole(role));
+            var staff = services.GetRequiredService<StaffService>();
+            foreach (var (name, email, role) in StaffService.Team)
+                if ((await staff.InviteAsync(name, email, [role], "seed")).Error is { } error)
+                    logger.LogWarning("Staff {Email} not seeded: {Error}", email, error);
+            logger.LogInformation("Seeded the department roles and {Count} staff logins (no passwords)", StaffService.Team.Length);
+        }
 
         var people = config.GetSection("SeedAdmins").GetChildren().ToList();
         if (people.Count == 0)
