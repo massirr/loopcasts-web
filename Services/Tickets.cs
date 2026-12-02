@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
 using LoopCastsWeb.Data;
@@ -79,6 +80,31 @@ public partial class Tickets
         return await q.OrderBy(t => t.WaitingSince).ToListAsync();
     }
 
+    /// #98: a drafted reply (the Customer service agent, or an MCP client) waiting in Approvals, and what the ticket
+    /// becomes when it is sent. Closed stays a person's choice.
+    public record Draft(string Reply, TicketStatus Next);
+
+    public static Draft? ParseDraft(string payload)
+    {
+        try { return JsonSerializer.Deserialize<Draft>(payload); }
+        catch (JsonException) { return null; }
+    }
+
+    public static string? CheckDraft(Draft? d) =>
+        d is null || string.IsNullOrWhiteSpace(d.Reply) ? "The draft has no reply text."
+        : d.Reply.Length > MessageMax ? $"Keep the reply under {MessageMax} characters."
+        : d.Next is not (TicketStatus.Answered or TicketStatus.Waiting) ? "A draft leaves the ticket Answered or Waiting for customer."
+        : null;
+
+    /// One staff reply on a tracked ticket (saved by the caller): typed here, or an approved draft (#98).
+    public static TicketMessage AddReply(Ticket t, string author, string body, TicketStatus next)
+    {
+        var reply = new TicketMessage { FromStaff = true, Author = author, Body = Clean(body, MessageMax), At = DateTime.UtcNow };
+        t.Messages.Add(reply);
+        t.Status = next;
+        return reply;
+    }
+
     /// Support replies: stored first, then n8n mails it. Next = Waiting (we asked something), Answered or Closed.
     public async Task<(string? Error, bool Emailed)> ReplyAsync(int id, string? message, TicketStatus next, ClaimsPrincipal staff)
     {
@@ -86,10 +112,13 @@ public partial class Tickets
         if (string.IsNullOrWhiteSpace(message)) return ("Write your reply first.", false);
         if (next == TicketStatus.New || !Enum.IsDefined(next)) return ("Choose what happens next: waiting for customer, answered or closed.", false);
 
-        var reply = new TicketMessage { FromStaff = true, Author = await FirstNameAsync(staff), Body = Clean(message, MessageMax), At = DateTime.UtcNow };
-        t.Messages.Add(reply);
-        t.Status = next;
-        Audit.Add(_db, Audit.Who(staff), "ticket.reply", t.Reference, Label(next));
+        var who = Audit.Who(staff);
+        var reply = AddReply(t, await FirstNameAsync(_db, staff.Identity?.Name), message, next);
+        Audit.Add(_db, who, "ticket.reply", t.Reference, Label(next));
+        // #98: a draft waiting for this ticket leaves the inbox: this reply (the draft edited, or written anew) replaced it
+        // ponytail: an Approve at the very same moment makes this save fail (concurrency token); one of the two wins
+        await Approvals.SettleAsync(_db, "ticket.reply", t.Id.ToString(), ProposalStatus.Approved, who,
+            "Answered on the ticket page instead (the draft edited or replaced).");
         await _db.SaveChangesAsync();
 
         reply.Emailed = await _n8n.TicketRepliedAsync(t, reply.Body);
@@ -129,6 +158,9 @@ public partial class Tickets
         _db.Add(new TicketMessage { TicketId = t.Id, Author = OneLine(name, NameMax), Body = Clean(message, MessageMax), At = now });
         (t.Status, t.WaitingSince) = (TicketStatus.New, now);
         Audit.Add(_db, "customer", "ticket.answer", t.Reference, Label(TicketStatus.New));
+        // #98: a draft for their earlier message is out of date; the agent drafts again for this one
+        await Approvals.SettleAsync(_db, "ticket.reply", t.Id.ToString(), ProposalStatus.Expired, "system",
+            "Out of date: the customer wrote again before anyone decided.");
         await _db.SaveChangesAsync();
         return null;
     }
@@ -139,9 +171,17 @@ public partial class Tickets
         var e = email.ToLower();
         var tickets = await db.Tickets.Where(t => t.Email.ToLower() == e).ToListAsync();
         db.Tickets.RemoveRange(tickets);   // messages cascade
+        // #98: a drafted reply names their invoice and plan: its text goes too, and a waiting one leaves the inbox
+        var ids = tickets.Select(t => t.Id.ToString()).ToList();
+        foreach (var p in await db.Proposals.Where(p => p.Type == "ticket.reply" && ids.Contains(p.Target)).ToListAsync())
+        {
+            (p.Payload, p.Reason, p.Note) = ("", "(erased)", "(erased)");
+            if (p.Status == ProposalStatus.Pending) (p.Status, p.DecidedBy, p.DecidedAt) = (ProposalStatus.Expired, "system", DateTime.UtcNow);
+        }
         return tickets.Count;
     }
 
-    private async Task<string> FirstNameAsync(ClaimsPrincipal staff) =>
-        (staff.Identity?.Name is { } email ? await CustomerData.StoredNameAsync(_db, email) : null)?.Split(' ')[0] ?? "LoopCasts support";
+    /// What the customer sees as the author of a staff reply: the first name of the staff login.
+    public static async Task<string> FirstNameAsync(AppDbContext db, string? email) =>
+        (email is not null ? await CustomerData.StoredNameAsync(db, email) : null)?.Split(' ')[0] ?? "LoopCasts support";
 }

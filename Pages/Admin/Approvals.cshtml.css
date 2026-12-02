@@ -1,0 +1,2 @@
+/* #98: a drafted reply, shown as it will be sent (line breaks kept) */
+.preview { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--thumb); white-space: pre-line; }

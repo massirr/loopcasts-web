@@ -22,7 +22,9 @@ public class Approvals
     public record ActionType(string Title, string Department,
         Func<AppDbContext, Proposal, Task<string?>> Check, Func<AppDbContext, Proposal, IServiceProvider, Task<string>> Run,
         Func<AppDbContext, string, Task<string>> Describe, Func<IServiceProvider, Proposal, Task>? After = null,
-        Func<Proposal, IReadOnlyList<string>>? Details = null);   // #100: what the approver reads before deciding
+        Func<Proposal, IReadOnlyList<string>>? Details = null,   // #100: what the approver reads before deciding
+        Func<Proposal, string?>? Preview = null,                 // #98: a text shown as it will be sent (a reply)
+        Func<Proposal, string?>? EditPage = null);               // #98: where a person can change it and do it themselves
 
     public static readonly Dictionary<string, ActionType> Catalogue = new()
     {
@@ -35,6 +37,9 @@ public class Approvals
         // #94: Lotte decides; only Disable (it can be undone). Erase is never an agent action.
         ["customer.disable"] = new("Disable a customer", StaffService.Support, CheckDisableAsync, RunDisableAsync, CustomerNameAsync,
             AfterDisableAsync),
+        // #98: the Customer service agent's (or an MCP client's) answer to a ticket; Lotte sends it, or edits it on the ticket
+        ["ticket.reply"] = new("Send a reply to a ticket", StaffService.Support, CheckReplyAsync, RunReplyAsync, TicketNameAsync,
+            AfterReplyAsync, Preview: p => Tickets.ParseDraft(p.Payload)?.Reply, EditPage: p => $"/Admin/Ticket?id={p.Target}"),
         // #95: a leaver's access everywhere; proposed by the security client (Tom), only an Admin decides
         ["staff.offboard"] = new("Offboard an employee", StaffService.Admin, StaffChanges.CheckOffboardAsync, RunOffboardAsync,
             StaffNameAsync, AfterOffboardAsync),
@@ -142,6 +147,7 @@ public class Approvals
             return await SaveOnceAsync(new(problem));
         }
 
+        p.DecidedBy = who;   // #98: Run may need the approver (a ticket reply is signed with their first name)
         var done = await action!.Run(_db, p, _services);
         Decide(p, ProposalStatus.Approved, who, done);
         Audit.Add(_db, who, "proposal.approved", $"proposal {p.Id}", done);
@@ -153,7 +159,8 @@ public class Approvals
 
     /// #94: a reason or note about a customer may name them ("Ann Peeters asked to cancel"). The audit log is append-only,
     /// so it keeps only a pointer; the text stays on the proposal, which Erase clears.
-    private static string AuditText(string type, string text) => type.StartsWith("customer.") ? "(text on the proposal)" : text;
+    private static string AuditText(string type, string text) =>
+        type.StartsWith("customer.") || type.StartsWith("ticket.") ? "(text on the proposal)" : text;   // #98: tickets too
 
     public async Task<Outcome> RejectAsync(int id, ClaimsPrincipal user, string? note)
     {
@@ -169,6 +176,17 @@ public class Approvals
         Decide(p, ProposalStatus.Rejected, who, note);
         Audit.Add(_db, who, "proposal.rejected", $"proposal {p.Id}", AuditText(p.Type, note));
         return await SaveOnceAsync(new(null, "Rejected.", p));
+    }
+
+    /// #98: a person did it another way (answered the ticket by hand): the waiting proposal leaves the inbox with a note.
+    /// Tracked only, so it is saved together with the caller's change.
+    public static async Task SettleAsync(AppDbContext db, string type, string target, ProposalStatus status, string who, string note)
+    {
+        foreach (var p in await db.Proposals.Where(p => p.Type == type && p.Target == target && p.Status == ProposalStatus.Pending).ToListAsync())
+        {
+            Decide(p, status, who, note);
+            Audit.Add(db, who, $"proposal.{status.ToString().ToLowerInvariant()}", $"proposal {p.Id}", note);
+        }
     }
 
     private static void Decide(Proposal p, ProposalStatus status, string who, string note) =>
@@ -227,6 +245,40 @@ public class Approvals
         var course = (await CourseWithLessonsAsync(db, p.Target))!;
         CourseCatalogue.AddDrafts(course, CourseCatalogue.ParseDrafts(p.Payload)!);
         return $"\"{course.Title}\" has {course.Videos.Count} lessons ({course.DurationMinutes} min), marked \"being generated\" until the videos are recorded.";
+    }
+
+    // ---- ticket.reply (#98): target = the ticket id, payload = Tickets.Draft (reply + next status) ----
+    private static async Task<string> TicketNameAsync(AppDbContext db, string target) =>
+        int.TryParse(target, out var id) && await db.Tickets.FindAsync(id) is { } t ? $"{t.Reference} \"{t.Subject}\"" : $"ticket {target} (gone)";
+
+    private static async Task<string?> CheckReplyAsync(AppDbContext db, Proposal p)
+    {
+        var t = int.TryParse(p.Target, out var id) ? await db.Tickets.FindAsync(id) : null;
+        if (t is null) return "This ticket doesn't exist.";
+        if (t.Status != TicketStatus.New) return $"{t.Reference} is {Tickets.Label(t.Status).ToLowerInvariant()} now: someone answered or closed it.";
+        // CreatedAt is only set once proposed: on approval, a newer customer message makes this draft out of date
+        if (p.CreatedAt != default && t.WaitingSince > p.CreatedAt) return "The customer wrote again after this draft: answer on the ticket page.";
+        return Tickets.CheckDraft(Tickets.ParseDraft(p.Payload));
+    }
+
+    private static async Task<string> RunReplyAsync(AppDbContext db, Proposal p, IServiceProvider _)
+    {
+        var id = int.Parse(p.Target);
+        var t = await db.Tickets.Include(t => t.Messages).FirstAsync(t => t.Id == id);
+        var draft = Tickets.ParseDraft(p.Payload)!;
+        Tickets.AddReply(t, await Tickets.FirstNameAsync(db, p.DecidedBy), draft.Reply, draft.Next);
+        return $"Reply stored on {t.Reference}; the ticket is {Tickets.Label(draft.Next)}.";
+    }
+
+    /// The e-mail goes once the reply is saved, like a typed reply (n8n down = the customer reads it on /My).
+    private static async Task AfterReplyAsync(IServiceProvider services, Proposal p)
+    {
+        var db = services.GetRequiredService<AppDbContext>();
+        var id = int.Parse(p.Target);
+        var t = await db.Tickets.Include(t => t.Messages).FirstAsync(t => t.Id == id);
+        var reply = t.Messages.Where(m => m.FromStaff).MaxBy(m => m.Id)!;
+        reply.Emailed = await services.GetRequiredService<N8nNotifier>().TicketRepliedAsync(t, reply.Body);
+        await db.SaveChangesAsync();
     }
 
     // ---- customer.disable (#94): target = the customer's login id ----

@@ -33,15 +33,28 @@
                 }
             </section>
 
+            @if (t.Status != TicketStatus.Closed && Model.Assessment.Refund)
+            {
+                <p class="flash flash-info"><span>Asks for a refund: Finance decides. Don't promise one in the reply.</span></p>
+            }
+            @if (Model.Draft is not null)
+            {
+                <p class="flash flash-info"><span>The Customer service agent drafted the reply below. @Model.DraftReason It also waits in
+                    Approvals: change it here and send it, or approve it there as it is.</span></p>
+            }
+            else if (t.Status == TicketStatus.New && Model.Assessment.NeedsPerson is { } why)
+            {
+                <p class="flash flash-info"><span>The Customer service agent left this one to you: @why.</span></p>
+            }
             <form method="post" asp-page-handler="Reply" asp-route-id="@t.Id" class="form form-wide card">
                 <div class="field">
                     <label for="reply">Your reply <span class="field-hint">the e-mail starts with "Hi @(t.Name.Split(' ')[0])," for you; it also shows on their My courses page</span></label>
-                    <textarea id="reply" name="message" rows="6" required maxlength="@Tickets.MessageMax"></textarea>
+                    <textarea id="reply" name="message" rows="@(Model.Draft is null ? 6 : 10)" required maxlength="@Tickets.MessageMax">@Model.Draft?.Reply</textarea>
                 </div>
                 <fieldset>
                     <legend>Then the ticket is</legend>
-                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Answered" required /> Answered: we think it's solved</label>
-                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Waiting" /> Waiting for customer: we asked them something</label>
+                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Answered" required checked="@(Model.Draft?.Next == TicketStatus.Answered)" /> Answered: we think it's solved</label>
+                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Waiting" checked="@(Model.Draft?.Next == TicketStatus.Waiting)" /> Waiting for customer: we asked them something</label>
                     <label class="check"><input type="radio" name="next" value="@TicketStatus.Closed" /> Closed</label>
                 </fieldset>
                 <div><button type="submit" class="btn-ink" data-busy-text="Sending…">Send reply</button></div>

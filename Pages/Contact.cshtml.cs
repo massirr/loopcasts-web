@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -50,7 +51,7 @@ public class ContactModel : PageModel
             (Input.Subject, Input.Message) = ("Question from the chat", Tickets.Mask(q.Length > Tickets.MessageMax ? q[..Tickets.MessageMax] : q));
     }
 
-    public async Task<IActionResult> OnPostAsync()
+    public async Task<IActionResult> OnPostAsync([FromServices] AgentRunner? agents = null)
     {
         // logged in: the ticket is theirs, whatever the form says (it shows on their /My). Logged out: unverified,
         // like any contact form; the reply only goes to that address.
@@ -64,6 +65,7 @@ public class ContactModel : PageModel
         if (!ModelState.IsValid) return Page();
         var ticket = await _tickets.OpenAsync(Input.Name, Input.Email, Input.Subject, Input.Message, From ?? Ticket.Form);
         Reference = ticket.Reference;
+        _ = agents?.Raise(CustomerServiceAgent.Event);   // #98: Lotte's agent drafts a reply in the background (null: unit test)
         return RedirectToPage();
     }
 }

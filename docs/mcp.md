@@ -10,11 +10,11 @@ in Admin › Approvals (ADR 0006).
 Each client has its own key and sees only its own tools. Another tool answers "Forbidden" and lands in the audit log
 (`mcp.refused`); every call is in the audit log too (`mcp.call`: client, tool, arguments, ok/error). The answer
 itself is never logged (`list_members` returns e-mails); the arguments are, so never put a secret in one. Tools whose
-arguments may name a customer (`list_members`, `propose_disable_customer`) log only the argument names (#94).
+arguments may name a customer (`list_members`, `propose_disable_customer`, `propose_ticket_reply`) log only the argument names (#94).
 
 | Client | Tools |
 |---|---|
-| `customer-service` | `list_courses`, `list_members`, `propose_disable_customer` |
+| `customer-service` | `list_courses`, `list_members`, `propose_disable_customer`, `propose_ticket_reply` |
 | `finance` | `list_courses`, `income_summary` |
 | `content` | `list_courses`, `courses_without_lessons`, `propose_publish_course`, `add_course`, `add_video` |
 | `marketing` | `list_courses` |
@@ -29,6 +29,7 @@ arguments may name a customer (`list_members`, `propose_disable_customer`) log o
 | `courses_without_lessons` | live and draft courses with no lesson yet (same list as the dashboard tile) |
 | `propose_publish_course` | asks Content to publish a draft; nothing changes until someone of Content approves |
 | `propose_disable_customer` | asks Support to disable a customer (by e-mail); nothing changes until someone of Support approves. Erasing is never an MCP action (#94) |
+| `propose_ticket_reply` | asks Support to send a reply to ticket T-n (`asksCustomer` = it waits for them); nothing is sent until someone of Support approves or edits it on the ticket (#98) |
 | `propose_offboard_staff` | asks an Admin to offboard an employee who left (by work e-mail); nothing changes until an Admin approves (#95) |
 | `add_course` | new course with a level, **always a draft** |
 | `add_video` | a lesson: duration `05:30`, optional chapters (`00:00 Intro` per line), position (default: at the end), "being generated" |

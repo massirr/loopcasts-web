@@ -46,7 +46,8 @@ public class Office
     public static string HomeOf(AgentDef agent) => agent.Key == "coder" ? "coder" : RoomOf(agent.Department);
 
     /// Where an agent walks while it works: the room of its data. The course catalogue is what customers see.
-    private static readonly Dictionary<string, string> DataRooms = new() { ["content"] = "reception" };
+    /// The customer service agent reads the customer's plans and invoices (the orders desk) for its drafts.
+    private static readonly Dictionary<string, string> DataRooms = new() { ["content"] = "reception", ["customer-service"] = "reception" };
 
     private static string Count(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
 
