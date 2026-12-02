@@ -48,11 +48,7 @@ public class MyModel : PageModel
         Licences = await _seats.LicencesAsync(Email);
 
         // Same rule as the lesson page itself (Subscription.Opens), so a link here never leads to "no access"
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var withLessons = await _db.Courses.AsNoTracking()
-            .Where(c => c.Status != "draft" && c.Videos.Any())
-            .OrderBy(c => c.Title).ToListAsync();
-        Watchable = withLessons.Where(c => Subscriptions.Any(s => s.Opens(c.Id, today))).ToList();
+        Watchable = await CustomerData.WatchableAsync(_db, Subscriptions, DateOnly.FromDateTime(DateTime.UtcNow));
     }
 
     // The buyer's e-mail always comes from the login; TeamSeats checks it bought this order

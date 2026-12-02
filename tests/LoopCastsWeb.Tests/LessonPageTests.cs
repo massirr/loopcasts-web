@@ -127,6 +127,70 @@ public class LessonPageTests
         Assert.IsType<PageResult>(await (await Page("staff@loopcasts.be", admin: true)).OnGetAsync(draft.Id));
     }
 
+    // #89: what a plan card on /My offers, built from the same Opens rule as this page
+    private async Task<CustomerData.LessonLink> Card(string email)
+    {
+        var subs = await CustomerData.SubscriptionsAsync(Db, email);
+        return subs.Single().LessonsOn(await CustomerData.WatchableAsync(Db, subs, Today), Today);
+    }
+
+    [Fact]   // #89 criteria 1 + 6
+    public async Task Card_SingleCourseWithLessons_LinksToIt_AndThePageOpens()
+    {
+        var (a, _) = await Courses();
+        await Account("ann@example.com", "single", courseId: a.Id);
+
+        Assert.Equal(CustomerData.LessonLink.OneCourse, await Card("ann@example.com"));
+        var page = await Page("ann@example.com");
+        Assert.IsType<PageResult>(await page.OnGetAsync(a.Id));
+        Assert.False(page.NoAccess);
+    }
+
+    [Fact]   // #89 criterion 2 (also: a draft course's lessons are not for members yet)
+    public async Task Card_SingleCourseWithoutLessons_ComingSoon()
+    {
+        var (_, b) = await Courses();
+        var draft = new Course { Title = "Draft", Status = "draft" };
+        Db.Courses.Add(draft);
+        await Db.SaveChangesAsync();
+        Db.Videos.Add(new Video { CourseId = draft.Id, Title = "Intro", Position = 1, DurationSeconds = 60 });
+        await Db.SaveChangesAsync();
+        await Account("ann@example.com", "single", courseId: b.Id);
+        await Account("cas@example.com", "single", courseId: draft.Id);
+
+        Assert.Equal(CustomerData.LessonLink.ComingSoon, await Card("ann@example.com"));
+        Assert.Equal(CustomerData.LessonLink.ComingSoon, await Card("cas@example.com"));
+    }
+
+    [Fact]   // #89 criterion 3: an all-courses plan points to the Lessons list, which holds every course with lessons
+    public async Task Card_AllCoursesPlan_ListsEveryCourseWithLessons()
+    {
+        var (a, _) = await Courses();
+        await Account("bob@example.com", "team", endsOn: Today.AddMonths(11));
+        var subs = await CustomerData.SubscriptionsAsync(Db, "bob@example.com");
+
+        Assert.Equal(CustomerData.LessonLink.AllCourses, await Card("bob@example.com"));
+        Assert.Equal([a.Id], (await CustomerData.WatchableAsync(Db, subs, Today)).Select(c => c.Id));
+    }
+
+    [Fact]   // nothing has lessons yet: say so instead of a link to an empty list
+    public async Task Card_AllCoursesPlan_NoLessonsAnywhere_ComingSoon()
+    {
+        await Account("bob@example.com", "yearly", endsOn: Today.AddMonths(11));
+        Assert.Equal(CustomerData.LessonLink.ComingSoon, await Card("bob@example.com"));
+    }
+
+    [Fact]   // #89 criterion 4
+    public async Task Card_EndedPlan_NoLink()
+    {
+        var (a, _) = await Courses();
+        await Account("old@example.com", "single", courseId: a.Id, endsOn: Today.AddDays(-1));
+        await Account("off@example.com", "monthly", endsOn: Today.AddMonths(1), active: false);
+
+        Assert.Equal(CustomerData.LessonLink.None, await Card("old@example.com"));
+        Assert.Equal(CustomerData.LessonLink.None, await Card("off@example.com"));
+    }
+
     // Criterion 2: not logged in → ASP.NET sends you to login before OnGetAsync runs
     [Fact]
     public void Page_NeedsLogin() =>
