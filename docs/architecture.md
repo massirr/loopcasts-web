@@ -22,6 +22,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Services/VatNumber.cs`, `Services/ViesClient.cs` | VAT number format + BE checksum; EU VIES check (`Vies:BaseUrl`, test service in Development). VIES down → 21% + "not verified" (ADR 0002, #33) |
 | `Services/StaffService.cs`, `Pages/Admin/People` | Staff logins (#90): roles Admin, Finance, Support, Content, Marketing, IT; **the one page → department map** (`PageDepartments`, applied to every /Admin page in `Program.cs`; not listed = Admin only); handbook team seeded once without passwords (`AdminSeeder`); People = invite (setup link), departments, access off (lockout + security stamp, 1-min check) |
 | `Services/Audit.cs`, `Services/Approvals.cs`, `Pages/Admin/Audit`, `Pages/Admin/Approvals` | #91, ADR 0006: append-only `AuditEntry` (`AppDbContext` refuses changes/deletes); `Proposal` + **the action catalogue** (type → department, check, run, describe). Agents/MCP only propose; the department approves; the site re-checks and runs it once (`Status` = concurrency token); 7-day expiry |
+| `Services/Agents/`, `Pages/Admin/Agents` | #104, ADR 0006: in-app agents as code (`AgentDef`: department, owner, instructions, trigger, allowed actions). `AgentRunner` (background, checks every minute; events via `Raise`; runs stored in `AgentRun`, never overlapping). `AgentContext` = read the db, `ProposeAsync` (own actions only), `TextAsync` (template + optional polish, `TextPolish`, key `Anthropic:ApiKey`, model `Anthropic:Model`), `ReadMcpAsync` (`McpReader`, `Agents:Mcp:<server>:Url/Tools/Key/KeyHeader`). First agent: `ContentAgent`. Status JSON: `/Admin/Agents?handler=Status` |
 | `Services/MemberService.cs` | Customer logins: Identity user, role **Member**, no password → password-setup code. Account name (#88) = Identity user claim `name` (no own table); first paid order sets it once, Account settings changes it |
 | `Services/CustomerData.cs` | "Which rows belong to this e-mail?" in one place (used by /My and /Invoice) |
 | `Services/TeamSeats.cs` | Team licence: buyer adds/removes colleagues on /My (`Plan.Seats`), seat = Account on the team order |
@@ -42,7 +43,7 @@ Read this when you need to find code or understand a rule. Not loaded by default
 | `Pages/Shared/` | `_Layout`, `_Logo`, `_CourseCard`, `_WorkflowThumb`, `_PersonChip`, `_SupportLine`, `_Progress` (Order → Pay → Done), `_LoginPartial` (whole right side of the nav: links, account menu, phone sheet; keep the name, the Identity UI looks for it) |
 | `Areas/Identity/Pages/Account/` | Our views for Login, Register, Forgot/Reset password, Access denied, Lockout, LoginWith2fa/RecoveryCode (Identity package PageModels); `_Flash` = status messages in our words; own `ConfirmEmailChange` PageModel (moves orders/seats to the new e-mail) |
 | `Areas/Identity/Pages/Account/Manage/` | Account settings (`_ManageLayout`): Name and e-mail (own `IndexModel`: account name, #88), Password, Two-factor login, Your data. No username/phone |
-| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import, People (#90), Approvals + Audit (#91). Who opens what: `StaffService.PageDepartments` |
+| `Pages/Admin/` | Orders (mark paid = fallback for bank transfers), Courses + Course (lessons, #63), Invoices & accounts, Import, People (#90), Approvals + Audit (#91), Agents (#104). Who opens what: `StaffService.PageDepartments` |
 
 ## Flow
 Pricing → `/Order?plan=…` (validation, VAT number check, company fields only for companies, team licence = company only)
@@ -77,4 +78,8 @@ Pricing → `/Order?plan=…` (validation, VAT number check, company fields only
 - **Privacy** (#18): "Download my data" = login data only; deleting an account keeps orders/invoices (law), no
   anonymising. Authenticator setup shows key + otpauth link, no QR code (would need a package).
 - **Imported members** (#20): `Account.OrderId` is null, `Account.PlanCode` holds the plan.
+- **Agents** (#104): Azure F1 sleeps without visitors, so a daily run happens at the first visit after its time (once
+  per day). One app instance assumed (in-memory "is running"). No `Anthropic:ApiKey` = template texts; no
+  `Agents:Mcp:*` = MCP reads off. App events are raised by the issue that adds a listening agent (none yet).
+  A paused agent misses its slot; resumed later the same day, it catches up at once. Run now waits for the run.
 - Not code: newsletter unsubscribe (later), password manager for `paswoorden.xlsx` (recommendation).
