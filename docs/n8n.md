@@ -56,7 +56,8 @@ Changed it in the n8n editor? Export it back into the repo:
 `Webhook POST /webhook/loopcasts` → **Secret OK?** (header `X-LoopCasts-Secret` = `LOOPCASTS_SECRET`, else ignored)
 → **Which event?** → `invoice.created`: *Invoice e-mail* → Mailpit; `customer.disabled` / `customer.erased` (#94,
 `to` + `name` only): *Disabled e-mail* / *Erased e-mail*; `staff.offboarded` / `staff.onboarded` (#95): the workflow
-**Staff changes** (§3b); any other event: *Other event: ignore*.
+**Staff changes** (§3b); `ticket.replied` (#96): *Ticket reply e-mail* (plain text: our reply, and "answer on My
+courses or the contact page": replies to the mail don't reach us); any other event: *Other event: ignore*.
 
 The site sends (`Services/N8nNotifier.cs`):
 ```jsonc
@@ -65,6 +66,9 @@ The site sends (`Services/N8nNotifier.cs`):
   "description": "Yearly subscription", "total": 180.29,
   "invoiceUrl": "https://…/Invoice?number=2026-0007",
   "setPasswordUrl": "https://…/Identity/Account/ResetPassword?code=…" }   // null if the customer has a password
+// #96: Support answered a ticket in Admin › Tickets
+{ "event": "ticket.replied", "to": "ann@example.com", "name": "Ann Peeters", "reference": "T-12", "subject": "Team seats",
+  "message": "Open My courses › Your team.", "myUrl": "https://…/My#tickets", "contactUrl": "https://…/Contact" }
 ```
 (Until #27 there was also an `email` event for the login e-mails. They now go out from the site:
 `Services/LoginEmailSender.cs`. Test it with n8n stopped: `docker compose stop n8n`, "Forgot password?", look in Mailpit.)
@@ -120,6 +124,9 @@ credential "Groq"), **Chat memory (per session)**
 - a card or bank number in the visitor's question (#76) → the answer always starts with "Never share card or bank
   details in a chat…" plus the Pricing link (unless the model already warned), and any such number in the answer
   becomes `[hidden]`. The model refused the card but skipped the warning in 2 of 3 eval runs; a prompt can't promise it.
+- the assistant can't help (it points to support@, or the model failed) → **Ask a person** (#96): a link to
+  `/Contact?from=chat&q=<the question>` (card/bank numbers hidden). The visitor types their e-mail in the site's form,
+  never in the chat; sending it makes a ticket marked *chat* in Admin › Tickets. No extra API or secret.
 
 The Chat Trigger answers with the output of the **last node** (Respond: *When Last Node Finishes*), so the visitor
 gets the checked text, not the agent's raw answer. Every URL the site's API gives is already full (`App:BaseUrl`):

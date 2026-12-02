@@ -105,6 +105,17 @@ public class Dashboard
             }
         }
 
+        if (May("/Admin/Tickets"))   // #96
+        {
+            var open = await _db.Tickets.AsNoTracking().Where(t => t.Status != TicketStatus.Closed).ToListAsync();
+            var late = open.Where(t => t.Status == TicketStatus.New && nowUtc - t.WaitingSince > Tickets.Unanswered)
+                .OrderBy(t => t.WaitingSince).ToList();
+            tiles.Add(new("/Admin/Tickets", "Open tickets", $"{open.Count}",
+                $"{open.Count(t => t.Status == TicketStatus.New)} waiting for us, {late.Count} longer than 24 h"));
+            foreach (var t in late)
+                attention.Add(new($"Unanswered for {(int)(nowUtc - t.WaitingSince).TotalHours} h: \"{t.Subject}\" ({t.Reference})", "/Admin/Tickets", $"ticket-{t.Id}"));
+        }
+
         if (May("/Admin/Courses"))
         {
             var bare = await CourseCatalogue.WithoutLessons(_db.Courses.AsNoTracking()).Select(c => c.Status).ToListAsync();

@@ -1,0 +1,117 @@
+@page
+@model LoopCastsWeb.Pages.Admin.TicketModel
+@using LoopCastsWeb.Models
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = $"{t.Reference} {t.Subject}";
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string When(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, brussels).ToString("dd/MM/yyyy HH:mm");
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <p class="small"><a asp-page="/Admin/Tickets">Tickets</a></p>
+        <h1 class="wrap-any">@t.Subject</h1>
+        <p><span class="num">@t.Reference</span>, @Tickets.Label(t.Status)@(t.Source == Ticket.Chat ? ", from the chat" : ", from the contact form")</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    <div class="ticket-layout">
+        <div class="stack">
+            <section aria-labelledby="thread-title" class="stack">
+                <h2 id="thread-title">Conversation</h2>
+                @foreach (var m in t.Messages)
+                {
+                    <article class="card card-tight message @(m.FromStaff ? "from-staff" : "")">
+                        <p class="small muted"><strong>@m.Author</strong>@(m.FromStaff ? " (LoopCasts)" : "") @When(m.At)</p>
+                        <p class="message-body wrap-any">@m.Body</p>
+                        @if (m.Emailed == false) { <p class="small status status-warn">Not e-mailed (n8n didn't answer): only on their My courses page</p> }
+                    </article>
+                }
+            </section>
+
+            <form method="post" asp-page-handler="Reply" asp-route-id="@t.Id" class="form form-wide card">
+                <div class="field">
+                    <label for="reply">Your reply <span class="field-hint">the e-mail starts with "Hi @(t.Name.Split(' ')[0])," for you; it also shows on their My courses page</span></label>
+                    <textarea id="reply" name="message" rows="6" required maxlength="@Tickets.MessageMax"></textarea>
+                </div>
+                <fieldset>
+                    <legend>Then the ticket is</legend>
+                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Answered" required /> Answered: we think it's solved</label>
+                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Waiting" /> Waiting for customer: we asked them something</label>
+                    <label class="check"><input type="radio" name="next" value="@TicketStatus.Closed" /> Closed</label>
+                </fieldset>
+                <div><button type="submit" class="btn-ink" data-busy-text="Sending…">Send reply</button></div>
+            </form>
+
+            <div class="row">
+                @if (t.Status != TicketStatus.Closed)
+                {
+                    <form method="post" asp-page-handler="Status" asp-route-id="@t.Id" asp-route-status="@TicketStatus.Closed">
+                        <button class="btn-quiet btn-small">Close without a reply</button>
+                    </form>
+                }
+                @if (t.Status is TicketStatus.Closed or TicketStatus.Answered)
+                {
+                    <form method="post" asp-page-handler="Status" asp-route-id="@t.Id" asp-route-status="@TicketStatus.New">
+                        <button class="btn-quiet btn-small">Open again</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <aside class="stack" aria-label="The customer">
+            <section class="card card-tight" aria-labelledby="who-title">
+                <h2 id="who-title">Customer</h2>
+                <dl class="facts">
+                    <dt>Name</dt><dd class="wrap-any">@t.Name</dd>
+                    <dt>E-mail</dt><dd class="wrap-any">@t.Email</dd>
+                </dl>
+                @if (Model.CustomerId is not null && StaffService.MayOpen(User, "/Admin/Customer"))
+                {
+                    <p class="small"><a asp-page="/Admin/Customer" asp-route-id="@Model.CustomerId">Open in Customers</a></p>
+                }
+                else if (!Model.HasLogin) { <p class="small muted">No login with this e-mail.</p> }
+            </section>
+
+            <section class="card card-tight" aria-labelledby="plans-title">
+                <h2 id="plans-title">Plans</h2>
+                @if (Model.Plans.Count == 0) { <p class="small muted">No plans.</p> }
+                <ul class="plain-list">
+                    @foreach (var s in Model.Plans)
+                    {
+                        <li><strong>@s.PlanName</strong>
+                            <span class="small @(s.IsActiveOn(today) ? "status status-ok" : "muted")">@(s.IsActiveOn(today) ? "active" : "ended")@(s.Account.EndsOn is { } end ? $", until {end:dd/MM/yyyy}" : ", lifetime")</span></li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card card-tight" aria-labelledby="orders-title">
+                <h2 id="orders-title">Orders</h2>
+                @if (Model.Orders.Count == 0) { <p class="small muted">No orders.</p> }
+                else
+                {
+                    <div class="table-scroll">
+                        <table class="table table-dense">
+                            <thead><tr><th>Date</th><th>Product</th><th class="end">Price</th><th>Status</th></tr></thead>
+                            <tbody>
+                                @foreach (var o in Model.Orders)
+                                {
+                                    <tr>
+                                        <td class="num">@o.CreatedAt.ToString("dd/MM/yyyy")</td>
+                                        <td>@(Plans.Find(o.PlanCode)?.Name ?? o.PlanCode)</td>
+                                        <td class="end num">@($"€{o.Price:0.00}")</td>
+                                        <td>@(o.IsPaid ? "Paid" : "Waiting")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </aside>
+    </div>
+</div>

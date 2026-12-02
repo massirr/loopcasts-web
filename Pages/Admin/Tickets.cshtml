@@ -1,0 +1,47 @@
+@page
+@model LoopCastsWeb.Pages.Admin.TicketsModel
+@using LoopCastsWeb.Models
+@{
+    ViewData["Title"] = "Tickets";
+    var now = DateTime.UtcNow;
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Tickets</h1>
+        <p>Questions from the contact form and the chat. Oldest unanswered first: answer it, or ask the customer something.</p>
+    </header>
+
+    <div class="filters">
+        <partial name="_ListSearch" model='("Search tickets", "Reference, e-mail, name or subject")' />
+        <partial name="_FilterLinks" model='new FilterLinks("Show tickets from", "source", (null, "Everywhere"), (Ticket.Form, "Contact form"), (Ticket.Chat, "Chat"))' />
+    </div>
+
+    <div class="ticket-board">
+        @foreach (var status in Tickets.Columns)
+        {
+            var cards = Model.Column(status);
+            var count = Model.All.Count(t => t.Status == status);
+            <section class="ticket-column" aria-labelledby="col-@status">
+                <h2 id="col-@status">@Tickets.Label(status) <span class="muted num">@count</span></h2>
+                @if (cards.Count == 0) { <p class="muted small">None.</p> }
+                <ul class="ticket-cards">
+                    @foreach (var t in cards)
+                    {
+                        var late = status == TicketStatus.New && now - t.WaitingSince > Tickets.Unanswered;
+                        <li id="ticket-@t.Id" class="card ticket-card">
+                            <a asp-page="/Admin/Ticket" asp-route-id="@t.Id" class="wrap-any"><strong>@t.Subject</strong></a>
+                            <span class="small wrap-any">@t.Name</span>
+                            <span class="small muted"><span class="num">@t.Reference</span>@(t.Source == Ticket.Chat ? " from the chat" : "")</span>
+                            @if (status == TicketStatus.New)
+                            {
+                                <span class="small @(late ? "status status-warn" : "muted")">Waiting @TicketsModel.Age(t.WaitingSince, now)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (status == TicketStatus.Closed && count > cards.Count) { <p class="small muted">The @cards.Count most recent of @count.</p> }
+            </section>
+        }
+    </div>
+</div>

@@ -485,6 +485,80 @@ namespace LoopCastsWeb.Migrations
                     b.ToTable("StaffChangeStep");
                 });
 
+            modelBuilder.Entity("LoopCastsWeb.Models.Ticket", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("WaitingSince")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("Status", "WaitingSince");
+
+                    b.ToTable("Tickets");
+                });
+
+            modelBuilder.Entity("LoopCastsWeb.Models.TicketMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("Emailed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("FromStaff")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("TicketMessage");
+                });
+
             modelBuilder.Entity("LoopCastsWeb.Models.Video", b =>
                 {
                     b.Property<int>("Id")
@@ -734,6 +808,15 @@ namespace LoopCastsWeb.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LoopCastsWeb.Models.TicketMessage", b =>
+                {
+                    b.HasOne("LoopCastsWeb.Models.Ticket", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LoopCastsWeb.Models.Video", b =>
                 {
                     b.HasOne("LoopCastsWeb.Models.Course", "Course")
@@ -804,6 +887,11 @@ namespace LoopCastsWeb.Migrations
             modelBuilder.Entity("LoopCastsWeb.Models.StaffChange", b =>
                 {
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("LoopCastsWeb.Models.Ticket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

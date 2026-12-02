@@ -3,6 +3,15 @@
 @{
     ViewData["Title"] = "My courses";
     var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, brussels).ToString("dd/MM/yyyy HH:mm");
+    string MyTicketStatus(LoopCastsWeb.Models.TicketStatus s) => s switch
+    {
+        LoopCastsWeb.Models.TicketStatus.New => "we're on it",
+        LoopCastsWeb.Models.TicketStatus.Waiting => "we asked you something",
+        LoopCastsWeb.Models.TicketStatus.Answered => "answered",
+        _ => "closed",
+    };
 }
 
 <div class="page">
@@ -113,6 +122,38 @@
             <p class="muted small">Team licence, order @l.Order.Id</p>
         </section>
     }
+
+    @* #96: their questions and our replies; they answer here (replies to our e-mails don't reach us) *@
+    <section class="section" id="tickets" aria-labelledby="tickets-title">
+        <h2 id="tickets-title">Your questions</h2>
+        @if (Model.MyTickets.Count == 0)
+        {
+            <p class="muted">No questions yet. <a asp-page="/Contact">Ask us anything</a>: a person answers within one working day.</p>
+        }
+        @foreach (var t in Model.MyTickets)
+        {
+            var open = t.Status != LoopCastsWeb.Models.TicketStatus.Closed;
+            <details class="card ticket" open="@open">
+                <summary><strong class="wrap-any">@t.Subject</strong> <span class="muted small"><span class="num">@t.Reference</span>, @MyTicketStatus(t.Status)</span></summary>
+                @foreach (var m in t.Messages)
+                {
+                    <div class="stack ticket-message">
+                        <p class="small muted"><strong>@(m.FromStaff ? $"{m.Author} from LoopCasts" : "You")</strong> @Local(m.At)</p>
+                        <p class="ticket-body wrap-any">@m.Body</p>
+                    </div>
+                }
+                @if (open)
+                {
+                    <form method="post" asp-page-handler="Answer" asp-route-id="@t.Id" class="stack">
+                        <label for="answer-@t.Id">Your answer</label>
+                        <textarea id="answer-@t.Id" name="message" rows="3" required maxlength="@Tickets.MessageMax"></textarea>
+                        <div><button type="submit" class="btn-ink btn-small">Send answer</button></div>
+                    </form>
+                }
+                else { <p class="small muted">Closed. Something else? <a asp-page="/Contact">Ask a new question</a>.</p> }
+            </details>
+        }
+    </section>
 
     <section class="section" aria-labelledby="inv-title">
         <h2 id="inv-title">Invoices</h2>

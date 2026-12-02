@@ -9,5 +9,3 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .offboard > summary { cursor: pointer; color: var(--error); font-weight: 600; width: fit-content; }
 .offboard > summary:focus-visible { outline: 2px solid var(--enamel); outline-offset: 2px; }
 .offboard p { margin: 0; }
-.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.plain-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; overflow-wrap: anywhere; }

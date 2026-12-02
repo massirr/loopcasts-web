@@ -1,0 +1,52 @@
+@page
+@model ContactModel
+@{
+    ViewData["Title"] = "Ask us";
+    var chat = Model.From == LoopCastsWeb.Models.Ticket.Chat;
+}
+
+<div class="page contact">
+    <header class="page-head">
+        <h1>Ask us</h1>
+        <p>@(chat ? "The assistant couldn't help, so a person takes over. Check your question and add your e-mail." : "A question about a course, your plan or an invoice? A person answers within one working day.")</p>
+    </header>
+
+    @if (Model.Reference is not null)
+    {
+        <div class="flash flash-ok" role="status">
+            <span>Thanks! Your question has reference <strong>@Model.Reference</strong>. We answer by e-mail within one working day@(User.Identity?.IsAuthenticated == true ? ", and you find it on My courses" : "").</span>
+        </div>
+    }
+    else
+    {
+        <form method="post" class="form card" novalidate>
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            <div class="field">
+                <label asp-for="Input.Name">Name</label>
+                <input asp-for="Input.Name" autocomplete="name" />
+                <span asp-validation-for="Input.Name"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Email">E-mail <span class="field-hint">where we send the answer</span></label>
+                <input asp-for="Input.Email" autocomplete="email" readonly="@(User.Identity?.IsAuthenticated == true)" />
+                <span asp-validation-for="Input.Email"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Subject">Subject</label>
+                <input asp-for="Input.Subject" />
+                <span asp-validation-for="Input.Subject"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Message">Your question</label>
+                <textarea asp-for="Input.Message" rows="7"></textarea>
+                <span asp-validation-for="Input.Message"></span>
+            </div>
+            <p class="muted small">Never send card or bank details: we hide them anyway. You pay only on the payment page after ordering.</p>
+            <div><button type="submit" class="btn-sign" data-busy-text="Sending…">Send question</button></div>
+        </form>
+    }
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

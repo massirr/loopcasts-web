@@ -136,6 +136,7 @@ public static class CustomerData
         var e = oldEmail.ToLower();
         await db.Orders.Where(o => o.Email.ToLower() == e).ExecuteUpdateAsync(s => s.SetProperty(o => o.Email, newEmail));
         await db.Accounts.Where(a => a.Email.ToLower() == e).ExecuteUpdateAsync(s => s.SetProperty(a => a.Email, newEmail));
+        await db.Tickets.Where(t => t.Email.ToLower() == e).ExecuteUpdateAsync(s => s.SetProperty(t => t.Email, newEmail));   // #96
     }
 
     /// One invoice, only if it belongs to this e-mail (or the caller is staff).

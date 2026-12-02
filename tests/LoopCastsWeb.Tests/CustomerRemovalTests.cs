@@ -100,6 +100,7 @@ public class CustomerRemovalTests
         var unpaid = new Order { Name = "Ann Peeters", Email = "Ann@Example.com", Country = "BE", PlanCode = "yearly", Price = 149m, AccessKey = "k2" };
         Db.Orders.Add(unpaid);
         await Db.SaveChangesAsync();
+        await _sp.GetRequiredService<Tickets>().OpenAsync("Ann", "ANN@example.com", "Delete me", "Please erase my data", Ticket.Form);   // #96
 
         Assert.NotNull((await Customers.EraseAsync(ann.Id, "bob@example.com", Lotte)).Error);   // wrong confirmation
         Assert.NotNull(await Users.FindByIdAsync(ann.Id));
@@ -113,6 +114,7 @@ public class CustomerRemovalTests
         Assert.Equal(("Erased customer", "Erased", null, null), (order.Name, order.Company, order.VatNumber, order.Address));
         Assert.EndsWith("@erased.invalid", order.Email);
         Assert.EndsWith("@erased.invalid", Db.Accounts.Single(a => a.Id == own.Id).Email);
+        Assert.Empty(Db.Tickets);   // #96: their questions go too
         Assert.Equal("bob@example.com", Db.Accounts.Single(a => a.Id == bob.Id).Email);   // Bob's data is Bob's
         Assert.Equal(("Ann Peeters", "Acme NV"), Db.Invoices.Select(i => new { i.BillingName, i.BillingCompany }).AsEnumerable()
             .Select(i => (i.BillingName, i.BillingCompany)).Single());   // kept 7 years (Belgian law)

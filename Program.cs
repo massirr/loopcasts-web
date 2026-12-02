@@ -35,6 +35,15 @@ builder.Services.AddScoped<Approvals>();   // #91: agents propose, the right dep
 builder.Services.AddScoped<Dashboard>();   // #92: the numbers on Admin › Dashboard
 builder.Services.AddScoped<CustomerRemoval>();   // #94: disable / enable / erase a customer
 builder.Services.AddScoped<StaffChanges>();     // #95: offboard / onboard an employee, with a report
+builder.Services.AddScoped<Tickets>();          // #96: support tickets (contact form, Admin › Tickets, /My)
+// #96: the public contact form may send 5 messages per 10 minutes per IP address; reading the page is never limited
+builder.Services.AddRateLimiter(o =>
+{
+    o.AddPolicy(Tickets.RateLimit, Tickets.ContactLimit);
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = (context, token) => new ValueTask(context.HttpContext.Response.WriteAsync(
+        "Too many messages from your network. Please try again in 10 minutes.", token));
+});
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));
 
@@ -102,6 +111,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseRouting();
+app.UseRateLimiter();      // after routing: the policy sits on the Contact page (#96)
 
 app.UseAuthentication();   // who are you? (reads the login cookie)
 app.UseAuthorization();    // are you allowed? (checks the AdminOnly policy)

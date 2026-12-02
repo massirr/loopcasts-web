@@ -67,8 +67,8 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 5,
-        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3})[$json.body.event] ?? 4 }}",
+        "numberOutputs": 6,
+        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3, 'ticket.replied': 4})[$json.body.event] ?? 5 }}",
         "options": {}
       }
     },
@@ -104,8 +104,8 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        680,
-        220
+        700,
+        480
       ],
       "parameters": {}
     },
@@ -191,6 +191,32 @@
           "waitForSubWorkflow": false
         }
       }
+    },
+    {
+      "id": "e10",
+      "name": "Ticket reply e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        700,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "LoopCasts <support@loopcasts.example>",
+        "toEmail": "={{ $json.body.to }}",
+        "subject": "=Re: {{ $json.body.subject }} ({{ $json.body.reference }})",
+        "emailFormat": "text",
+        "options": {
+          "appendAttribution": false
+        },
+        "text": "=Hi {{ ($json.body.name || '').split(' ')[0] || 'there' }},\n\n{{ $json.body.message }}\n\nWant to answer? Replies to this e-mail don't reach us: answer on your My courses page ({{ $json.body.myUrl }}) or ask a new question at {{ $json.body.contactUrl }}.\n\nThe LoopCasts team\n(question {{ $json.body.reference }})"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lcMailpitSmtp001",
+          "name": "Mailpit (local)"
+        }
+      }
     }
   ],
   "connections": {
@@ -249,6 +275,13 @@
         [
           {
             "node": "Staff changes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ticket reply e-mail",
             "type": "main",
             "index": 0
           }

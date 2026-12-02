@@ -1,5 +1,5 @@
 @inject IConfiguration Config
 @* Support line everywhere (loopcasts-ui §6): the shared support inbox as plain, selectable text, no staff names *@
 <p class="support">
-    <span>Questions? Mail <span class="wrap-any">@Config["Seller:SupportEmail"]</span></span>
+    <span>Questions? <a asp-area="" asp-page="/Contact">Ask us</a> or mail <span class="wrap-any">@Config["Seller:SupportEmail"]</span></span>
 </p>
