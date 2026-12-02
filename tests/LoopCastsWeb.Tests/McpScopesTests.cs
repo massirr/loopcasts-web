@@ -31,7 +31,7 @@ public class McpScopesTests : IAsyncLifetime
         {
             ["Mcp:Clients:finance:Key"] = "finance-key-not-real",
             ["Mcp:Clients:content:Key"] = "content-key-not-real",
-            ["Mcp:Clients:customer-service:Key"] = "support-key-not-real",
+            ["Mcp:Clients:customer_service:Key"] = "support-key-not-real",   // no "-" in an Azure setting name
         });
         builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
         builder.Services.AddScoped<Approvals>();
@@ -146,6 +146,8 @@ public class McpScopesTests : IAsyncLifetime
         Assert.Contains("ann@example.com", ending);
         Assert.DoesNotContain("bob@example.com", ending);
         Assert.Contains("access off", Text(await support.CallToolAsync("list_members", new Dictionary<string, object?> { ["search"] = "BOB" })));
+        // #94: arguments that may name a customer are not kept in the append-only log, only their names
+        Assert.Contains(Use(db => db.AuditEntries.ToList()), a => a is { Target: "list_members", Result: "{search} → ok" });
 
         await using var content = await Client("content-key-not-real");
         var bare = Text(await content.CallToolAsync("courses_without_lessons", new Dictionary<string, object?>()));

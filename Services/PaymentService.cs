@@ -29,11 +29,16 @@ public class PaymentService
         _logger = logger;
     }
 
-    /// Returns false when the order doesn't exist.
+    /// Returns false when the order doesn't exist, or its customer was erased (#94).
     public async Task<bool> MarkPaidAsync(int orderId)
     {
         var order = await _db.Orders.Include(o => o.Course).FirstOrDefaultAsync(o => o.Id == orderId);
         if (order is null) return false;
+        if (CustomerRemoval.IsErased(order.Email))   // #94: paid after an erase: no login, account or mail for a dead address
+        {
+            _logger.LogWarning("Order {OrderId} was paid after its customer was erased: refund it in Stripe", order.Id);
+            return false;
+        }
 
         // paid twice (double click, webhook sent twice)? no 2nd invoice, no 2nd e-mail
         var invoice = order.IsPaid ? null : await RecordPaymentAsync(order);

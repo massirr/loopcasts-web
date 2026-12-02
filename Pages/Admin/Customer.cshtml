@@ -1,0 +1,136 @@
+@page
+@model LoopCastsWeb.Pages.Admin.CustomerModel
+@{
+    var c = Model.Customer;
+    var id = c.User.Id;
+    ViewData["Title"] = c.User.Email;
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <p class="small"><a asp-page="/Admin/Customers">All customers</a></p>
+        <h1 class="wrap-any">@c.User.Email</h1>
+        <p>@(c.Name.Length > 0 ? c.Name : "No name yet")</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    <dl class="facts">
+        <dt>Status</dt>
+        <dd>@if (c.Disabled) { <span class="status status-off">Disabled</span> } else { <span class="status status-ok">Active</span> }</dd>
+        <dt>Orders</dt><dd>@c.Orders.Count, @c.Orders.Count(o => o.IsPaid) paid</dd>
+        <dt>Accounts</dt><dd>@c.Accounts.Count(a => a.IsActive) active of @c.Accounts.Count</dd>
+    </dl>
+
+    <section class="section" aria-labelledby="orders-title">
+        <h2 id="orders-title">Orders</h2>
+        @if (c.Orders.Count == 0) { <p>No orders.</p> }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>#</th><th>Date</th><th>Product</th><th class="end">Price</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in c.Orders)
+                        {
+                            <tr>
+                                <td>@o.Id</td>
+                                <td>@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td>@(Plans.Find(o.PlanCode)?.Name ?? o.PlanCode)</td>
+                                <td class="end">@($"€{o.Price:0.00}")</td>
+                                <td>@if (o.IsPaid) { <span class="status status-ok">Paid</span> } else { <span class="status status-warn">Waiting</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="section" aria-labelledby="accounts-title">
+        <h2 id="accounts-title">Access</h2>
+        @if (c.Accounts.Count == 0) { <p>No accounts.</p> }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>Order</th><th>Start</th><th>Ends</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in c.Accounts)
+                        {
+                            <tr>
+                                <td>@(a.OrderId is int oid ? $"#{oid}" : "old site")</td>
+                                <td>@a.StartsOn.ToString("dd/MM/yyyy")</td>
+                                <td>@(a.EndsOn?.ToString("dd/MM/yyyy") ?? "lifetime")</td>
+                                <td><span class="status @(a.IsActive ? "status-ok" : "status-off")">@CustomerModel.State(a, today)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (c.Teammates.Count > 0)
+        {
+            @* decision in #94: seats are flagged, not released: teammates keep what was paid *@
+            <h3 id="seats-title">Team seats they bought</h3>
+            <p class="flash flash-info"><span>
+                @(c.Disabled ? "The buyer is disabled; these teammates keep their access until it ends." : "Disabling this customer doesn't stop these seats.")
+            </span></p>
+            <div class="table-scroll">
+                <table class="table table-dense" aria-labelledby="seats-title">
+                    <thead><tr><th>Teammate</th><th>Order</th><th>Ends</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in c.Teammates)
+                        {
+                            <tr>
+                                <td class="wrap-any">@a.Email</td>
+                                <td>#@a.OrderId</td>
+                                <td>@(a.EndsOn?.ToString("dd/MM/yyyy") ?? "lifetime")</td>
+                                <td><span class="status @(a.IsActive ? "status-ok" : "status-off")">@CustomerModel.State(a, today)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="section" aria-labelledby="remove-title">
+        <h2 id="remove-title">Remove this customer</h2>
+        <div class="grid">
+            <div class="card">
+                @if (c.Disabled)
+                {
+                    <h3>Enable again</h3>
+                    <p>The login works again and the accounts that haven't ended are switched on.</p>
+                    <form method="post" asp-page-handler="Enable" asp-route-id="@id">
+                        <button type="submit" class="btn-ink btn-small">Enable again</button>
+                    </form>
+                }
+                else
+                {
+                    <h3>Disable</h3>
+                    <p>Stops the login and all access at once (open sessions within a minute) and the renewal reminders.
+                        The customer gets a short e-mail. You can enable them again later.</p>
+                    <form method="post" asp-page-handler="Disable" asp-route-id="@id">
+                        <button type="submit" class="btn-outline btn-small">Disable</button>
+                    </form>
+                }
+            </div>
+            <div class="card">
+                <h3>Erase on request (GDPR)</h3>
+                <p>Deletes the login and replaces name, e-mail, company and address on orders and accounts. Invoices stay as
+                    the law asks (7 years). This can't be undone.</p>
+                <form method="post" asp-page-handler="Erase" asp-route-id="@id" class="stack">
+                    <div class="field">
+                        <label for="confirm-email">Type the customer's e-mail to confirm</label>
+                        <input id="confirm-email" name="confirmEmail" type="email" autocomplete="off" required />
+                    </div>
+                    <div><button type="submit" class="btn-danger btn-small">Erase personal data</button></div>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>

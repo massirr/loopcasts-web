@@ -53,7 +53,8 @@ Changed it in the n8n editor? Export it back into the repo:
 
 ## 3. Workflow "LoopCasts e-mails" (`lcEmailsFlow0001`)
 `Webhook POST /webhook/loopcasts` → **Secret OK?** (header `X-LoopCasts-Secret` = `LOOPCASTS_SECRET`, else ignored)
-→ **Which event?** → `invoice.created`: *Invoice e-mail* → Mailpit; any other event: *Other event: ignore*.
+→ **Which event?** → `invoice.created`: *Invoice e-mail* → Mailpit; `customer.disabled` / `customer.erased` (#94,
+`to` + `name` only): *Disabled e-mail* / *Erased e-mail*; any other event: *Other event: ignore*.
 
 The site sends (`Services/N8nNotifier.cs`):
 ```jsonc

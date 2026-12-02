@@ -1,0 +1,42 @@
+@page
+@model LoopCastsWeb.Pages.Admin.CustomersModel
+@{
+    ViewData["Title"] = "Customers";
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Customers</h1>
+        <p>Open a customer to disable their access (it can be switched on again) or to erase their data on request.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+
+    <div class="filters">
+        <partial name="_ListSearch" model='("Search customers", "E-mail, name or company")' />
+    </div>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <p>No customers match.@if (Model.Q is not null) { <text> <a asp-page="/Admin/Customers">Show all customers</a></text> }</p>
+    }
+    else
+    {
+        <p class="num muted small">@(Model.Total > Model.Rows.Count ? $"The first {Model.Rows.Count} of {Model.Total}; search to narrow it down." : $"{Model.Total} customers.")</p>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>E-mail</th><th>Name</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="wrap-any"><a asp-page="/Admin/Customer" asp-route-id="@r.Id"><strong>@r.Email</strong></a></td>
+                            <td class="wrap-any">@r.Name</td>
+                            <td>@if (r.Disabled) { <span class="status status-off">Disabled</span> } else { <span class="status status-ok">Active</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

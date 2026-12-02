@@ -2,6 +2,7 @@ using System.ComponentModel;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 
@@ -82,9 +83,24 @@ public static class McpTools
         // the proposer comes from the key (McpScopes), never from the client's input
         var outcome = await approvals.ProposeAsync("course.publish", courseId.ToString(), "", reason,
             McpScopes.Actor(McpScopes.Of(http.HttpContext?.User)));
-        return outcome.Error is { } error ? $"Not proposed: {error}"
-            : $"{outcome.Done} Proposal {outcome.Proposal!.Id}: someone of {outcome.Proposal.Department} decides in Admin › Approvals.";
+        return Proposed(outcome);
     }
+
+    [McpServerTool(Name = "propose_disable_customer")]
+    [Description("Asks Support to disable a customer's access (login and accounts; it can be switched on again). Nothing changes until someone of Support approves it in Admin › Approvals. Erasing personal data is never possible through MCP.")]
+    public static async Task<string> ProposeDisableCustomer(Approvals approvals, UserManager<IdentityUser> users, IHttpContextAccessor http,
+        [Description("The customer's e-mail address, e.g. from list_members")] string email,
+        [Description("Why, shown to the approver, max 1000 characters")] string reason)
+    {
+        // the proposal names the login id, never the e-mail (the audit log is append-only, #94)
+        var user = Input.IsEmail(email) ? await users.FindByEmailAsync(email.Trim()) : null;
+        if (user is null) return "Not proposed: there is no customer login with this e-mail.";
+        return Proposed(await approvals.ProposeAsync("customer.disable", user.Id, "", reason,
+            McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));
+    }
+
+    private static string Proposed(Approvals.Outcome outcome) => outcome.Error is { } error ? $"Not proposed: {error}"
+        : $"{outcome.Done} Proposal {outcome.Proposal!.Id}: someone of {outcome.Proposal.Department} decides in Admin › Approvals.";
 
     [McpServerTool(Name = "income_summary", ReadOnly = true)]
     [Description("Income excl. VAT per month from the invoices, the last 6 months (Brussels months). Same numbers as the dashboard.")]
