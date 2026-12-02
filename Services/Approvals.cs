@@ -40,6 +40,10 @@ public class Approvals
         // #98: the Customer service agent's (or an MCP client's) answer to a ticket; Lotte sends it, or edits it on the ticket
         ["ticket.reply"] = new("Send a reply to a ticket", StaffService.Support, CheckReplyAsync, RunReplyAsync, TicketNameAsync,
             AfterReplyAsync, Preview: p => Tickets.ParseDraft(p.Payload)?.Reply, EditPage: p => $"/Admin/Ticket?id={p.Target}"),
+        // #99: the Finance agent's fix for a Stripe payment whose order stayed unpaid (Stripe's confirmation got lost).
+        // Marieke approves; then the site's normal rules run once (PaymentService: invoice, access, e-mail). Never a refund.
+        ["order.markpaid"] = new("Mark an order paid (Stripe has the payment)", StaffService.Finance, CheckMarkPaidAsync,
+            RunMarkPaidAsync, OrderNameAsync, AfterMarkPaidAsync),
         // #95: a leaver's access everywhere; proposed by the security client (Tom), only an Admin decides
         ["staff.offboard"] = new("Offboard an employee", StaffService.Admin, StaffChanges.CheckOffboardAsync, RunOffboardAsync,
             StaffNameAsync, AfterOffboardAsync),
@@ -279,6 +283,39 @@ public class Approvals
         var reply = t.Messages.Where(m => m.FromStaff).MaxBy(m => m.Id)!;
         reply.Emailed = await services.GetRequiredService<N8nNotifier>().TicketRepliedAsync(t, reply.Body);
         await db.SaveChangesAsync();
+    }
+
+    // ---- order.markpaid (#99): target = the order id ----
+    private static async Task<string> OrderNameAsync(AppDbContext db, string target) =>
+        int.TryParse(target, out var id) && await db.Orders.AsNoTracking().Include(o => o.Course).FirstOrDefaultAsync(o => o.Id == id) is { } o
+            ? $"Order #{o.Id}, {o.ProductName}, {Finance.Money(StripeService.Total(o))}" : $"order {target} (gone)";
+
+    private static async Task<string?> CheckMarkPaidAsync(AppDbContext db, Proposal p)
+    {
+        var order = int.TryParse(p.Target, out var id) ? await db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id) : null;
+        if (order is null) return "This order doesn't exist.";
+        if (order.IsPaid) return $"Order #{order.Id} is already paid.";
+        if (CustomerRemoval.IsErased(order.Email)) return "The customer was erased: refund the payment in Stripe instead.";
+        return await Finance.StripeProblemAsync(db, order);   // a payment, not refunded since, of this order's amount
+    }
+
+    /// Nothing changes here: PaymentService saves the payment, invoice and account itself (one transaction), so it runs
+    /// in After, once this approval is saved (only one approver gets there).
+    private static Task<string> RunMarkPaidAsync(AppDbContext db, Proposal p, IServiceProvider _) =>
+        Task.FromResult($"Order #{p.Target} goes to paid with the normal rules: invoice, access and e-mail.");
+
+    /// A failure here (the order went away, a database error) is written to the audit log; the mismatch stays, so the
+    /// Finance agent proposes it again.
+    private static async Task AfterMarkPaidAsync(IServiceProvider services, Proposal p)
+    {
+        var ok = false;
+        try { ok = await services.GetRequiredService<PaymentService>().MarkPaidAsync(int.Parse(p.Target)); }
+        catch (Exception ex) { services.GetRequiredService<ILogger<Approvals>>().LogError(ex, "Proposal {Id}: marking the order paid failed", p.Id); }
+        if (ok) return;
+        var db = services.GetRequiredService<AppDbContext>();
+        db.ChangeTracker.Clear();   // whatever the failed save left behind
+        await Audit.WriteAsync(db, "system", "proposal.failed", $"proposal {p.Id}",
+            "Approved, but the order wasn't marked paid. Check it in Admin › Orders; the Finance agent proposes it again.");
     }
 
     // ---- customer.disable (#94): target = the customer's login id ----

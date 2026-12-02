@@ -67,8 +67,8 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 6,
-        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3, 'ticket.replied': 4})[$json.body.event] ?? 5 }}",
+        "numberOutputs": 7,
+        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3, 'ticket.replied': 4, 'agent.report': 5})[$json.body.event] ?? 6 }}",
         "options": {}
       }
     },
@@ -105,7 +105,7 @@
       "typeVersion": 1,
       "position": [
         700,
-        480
+        760
       ],
       "parameters": {}
     },
@@ -217,6 +217,32 @@
           "name": "Mailpit (local)"
         }
       }
+    },
+    {
+      "id": "e11",
+      "name": "Agent report e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        700,
+        620
+      ],
+      "parameters": {
+        "fromEmail": "LoopCasts site <site@loopcasts.example>",
+        "toEmail": "={{ $json.body.to }}",
+        "subject": "={{ $json.body.subject }}",
+        "emailFormat": "text",
+        "options": {
+          "appendAttribution": false
+        },
+        "text": "={{ $json.body.text }}\n\n(Sent by an agent of the LoopCasts site: a report, nothing to approve.)"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lcMailpitSmtp001",
+          "name": "Mailpit (local)"
+        }
+      }
     }
   ],
   "connections": {
@@ -282,6 +308,13 @@
         [
           {
             "node": "Ticket reply e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent report e-mail",
             "type": "main",
             "index": 0
           }

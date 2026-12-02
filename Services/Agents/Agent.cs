@@ -1,5 +1,6 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Services.Agents;
 
@@ -49,22 +50,24 @@ public static class Schedule
 }
 
 /// <summary>
-/// What an agent's code gets for one run: the database to READ, and three doors. ProposeAsync only for the agent's
+/// What an agent's code gets for one run: the database to READ, and four doors. ProposeAsync only for the agent's
 /// own actions, and only as a proposal (#91). TextAsync = template + optional AI polish. ReadMcpAsync = allowlisted
-/// read tools. Everything it does ends up in the run's log or the audit log.
+/// read tools. ReportAsync (#99) = a report by e-mail to the people who manage the agent: it changes nothing.
+/// Everything it does ends up in the run's log or the audit log.
 /// </summary>
 public class AgentContext
 {
     private readonly Approvals _approvals;
     private readonly TextPolish _polish;
     private readonly McpReader _mcp;
+    private readonly N8nNotifier _n8n;
     private readonly List<string> _log = [];
 
     public AgentContext(AgentDef agent, string instructions, AppDbContext db, Approvals approvals, TextPolish polish,
-        McpReader mcp, DateTime nowUtc)
+        McpReader mcp, N8nNotifier n8n, DateTime nowUtc)
     {
         (Agent, Instructions, Db, NowUtc) = (agent, instructions, db, nowUtc);
-        (_approvals, _polish, _mcp) = (approvals, polish, mcp);
+        (_approvals, _polish, _mcp, _n8n) = (approvals, polish, mcp, n8n);
     }
 
     public AgentDef Agent { get; }
@@ -114,6 +117,50 @@ public class AgentContext
         if (outcome.Created) Proposals++;
         Log($"{type} {target}: {outcome.Error ?? outcome.Done}");
         return outcome;
+    }
+
+    /// Targets of this action that wait for a decision, or were declined (or expired) this week: not asked again, a "no"
+    /// isn't asked daily.
+    public async Task<List<string>> AskedAsync(string type)
+    {
+        var weekAgo = NowUtc.AddDays(-Approvals.DaysValid);
+        return await Db.Proposals
+            .Where(p => p.Type == type && (p.Status == ProposalStatus.Pending
+                || ((p.Status == ProposalStatus.Rejected || p.Status == ProposalStatus.Expired) && p.DecidedAt >= weekAgo)))
+            .Select(p => p.Target).ToListAsync();
+    }
+
+    public const string ReportAction = "agent.report";
+
+    /// True = a report with this subject was mailed before (each one goes out once).
+    public Task<bool> ReportedAsync(string subject) =>
+        Db.AuditEntries.AnyAsync(a => a.Action == ReportAction && a.Target == Agent.Key && a.Result == subject);
+
+    /// #99: mails a report (no change, nothing to approve) via n8n to the staff who may manage this agent: its department
+    /// and Admin, access on. Audit-logged once mailed; false (n8n not set up, dry run) = the next run tries again.
+    public async Task<bool> ReportAsync(string subject, string text)
+    {
+        var roles = new[] { StaffService.Admin, Agent.Department };
+        var staff = await (from ur in Db.UserRoles
+                           join r in Db.Roles on ur.RoleId equals r.Id
+                           join u in Db.Users on ur.UserId equals u.Id
+                           where roles.Contains(r.Name!) && u.Email != null
+                           select new { u.Email, u.LockoutEnd }).ToListAsync();
+        // SQLite can't compare DateTimeOffset: the lockout (access off, #95) is checked here
+        var to = staff.Where(s => s.LockoutEnd is null || s.LockoutEnd < DateTimeOffset.UtcNow).Select(s => s.Email!).Distinct().ToList();
+        if (DryRun || to.Count == 0)
+        {
+            Log(DryRun ? $"Dry run, would mail \"{subject}\" to {to.Count} person(s)." : $"Nobody to mail \"{subject}\" to.");
+            return false;
+        }
+        if (!await _n8n.AgentReportAsync(to, subject, text))
+        {
+            Log($"\"{subject}\" not mailed: n8n isn't set up or didn't answer. The next run tries again.");
+            return false;
+        }
+        await Audit.WriteAsync(Db, ProposedBy, ReportAction, Agent.Key, subject);
+        Log($"Mailed \"{subject}\" to {to.Count} person(s).");
+        return true;
     }
 
     /// The template text, rewritten in this agent's style when the AI polish is on. Never fails.

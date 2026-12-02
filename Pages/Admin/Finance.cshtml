@@ -56,6 +56,28 @@
         }
     </section>
 
+    <section class="section" aria-labelledby="week-title">
+        <h2 id="week-title">Last week, @Finance.WeekName(v.LastWeek.Monday)</h2>
+        <p class="small muted">The Finance agent mails this summary on Monday morning (when n8n is set up).</p>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th scope="col">Figure</th><th scope="col" class="end">Last week</th><th scope="col" class="end">Week before</th><th scope="col" class="end">A year earlier</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Finance.WeekRows)
+                    {
+                        <tr><td>@r.Title</td><td class="end num">@Finance.Amount(r.Value(v.LastWeek.Now), r.Money)</td><td class="end num">@Finance.Amount(r.Value(v.LastWeek.Before), r.Money)</td><td class="end num">@Finance.Amount(r.Value(v.LastWeek.YearAgo), r.Money)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (v.LastWeek.Highlights.Count > 0)
+        {
+            <ul class="plain-list">
+                @foreach (var h in v.LastWeek.Highlights) { <li><span class="status status-warn">Worth a look</span> <span>@h</span></li> }
+            </ul>
+        }
+    </section>
+
     <section class="section" aria-labelledby="vs-title">
         <h2 id="vs-title">This month vs last month</h2>
         <div class="grid">

@@ -16,11 +16,10 @@ Last update: **02/12/2026**.
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
-- Done: **#89** plan cards → lessons, **#88** account name (claim `name`), **#90** staff roles + Admin › People,
-  **#91** audit log + approvals inbox (ADR 0006: agents only propose); new agent action = a catalogue entry in
-  `Services/Approvals.cs` + a test. **#104** agents (`Services/Agents/`, Admin › Agents); add one: ADR 0006 point 1.
-- Done: **#92** `/Admin` dashboard (`Services/Dashboard.cs`), side nav by department (`StaffService.Navigation`),
-  list filters as GET parameters. A new admin page = PageDepartments + one Navigation line (a test checks).
+- Done: **#89**, **#88**, **#90** staff roles + Admin › People, **#91** audit + approvals (ADR 0006: agents only
+  propose; new action = catalogue entry in `Services/Approvals.cs` + test), **#104** agents (`Services/Agents/`).
+- Done: **#92** `/Admin` dashboard (`Services/Dashboard.cs`), side nav (`StaffService.Navigation`): a new admin page =
+  PageDepartments + one Navigation line (a test checks).
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
   `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
 - Done: **#94** Admin › Customers (Admin + Support): Disable / Enable / Erase (`Services/CustomerRemoval.cs`); Disable
@@ -33,8 +32,9 @@ Last update: **02/12/2026**.
   **#100** Content agent: lesson outlines for empty courses (`course.lessons`, 5/day), **Dry run** for every agent.
   **#105** Admin › Office (`Services/Office.cs`, `wwwroot/js/office.js`, three.js 0.187 in `wwwroot/lib/three/`);
   ~40 queries per 4 s poll, pauses after 15 min idle. **#98** Customer service agent (Lotte): ticket reply drafts
-  (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. Next: Office look with the CC-BY "Isometric office"
-  model (Koze downloads it, Sketchfab login; credit the author), then #99; #87 skips disabled customers.
+  (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. **#99** Finance agent (Marieke): mismatch causes,
+  `order.markpaid` proposals, last week on Admin › Finance + mailed once a week (n8n `agent.report`, `ReportAsync`).
+  Next: #101; Office look (CC-BY "Isometric office") waits for Koze's download; #87 skips disabled customers.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
@@ -48,8 +48,8 @@ Last update: **02/12/2026**.
 ## Known leftovers
 - `Course.Price` imported but unused; Koze to confirm #68 (price by level) and #62 (`docs/specs/done/62-…` Notes).
 - `Pages/Admin/Import.cshtml.css` styles `<form>` tags; CSS isolation never reaches them (button row not flex).
-- Agents: F1 sleeps, so the daily run happens at the first visit after 08:00; no agent raises/listens to app events
-  yet; Run now waits for the run (cap AI calls per run if #100 makes it long).
+- Agents: F1 sleeps (daily runs at the first visit after their time). A new n8n event needs the workflow re-imported
+  (n8n.md §1), else n8n says OK and drops it (the Finance summary then counts as mailed).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
 - #94/#95 Left (spec Reviews): seats of a disabled buyer stay on; a disabled customer who pays again stays locked;

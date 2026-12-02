@@ -61,8 +61,9 @@ public class OfficeTests
         Assert.Equal([("Lotte Janssens", "support", 1), ("Marieke De Smet", "approvals", 2), ("Pieter Claes", "content", 1)],
             view.People.OrderBy(p => p.Name).Select(p => (p.Name, p.Room, p.Waiting)));
 
-        Assert.Equal(["content", "customer-service"], view.Agents.Select(a => a.Key));
+        Assert.Equal(["content", "customer-service", "finance"], view.Agents.Select(a => a.Key));
         Assert.Equal(("support", "reception"), (view.Agents[1].Room, view.Agents[1].DataRoom));   // #98: Lotte's agent
+        Assert.Equal(("finance", "finance"), (view.Agents[2].Room, view.Agents[2].DataRoom));     // #99: Stripe and invoices
         var agent = view.Agents[0];
         Assert.Equal(("content", "content", "reception", "idle", 1, "/Admin/Agents"),
             (agent.Key, agent.Room, agent.DataRoom, agent.State, agent.Pending, agent.Link));
