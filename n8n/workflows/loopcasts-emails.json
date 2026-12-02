@@ -67,8 +67,8 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 4,
-        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2})[$json.body.event] ?? 3 }}",
+        "numberOutputs": 5,
+        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3})[$json.body.event] ?? 4 }}",
         "options": {}
       }
     },
@@ -171,6 +171,26 @@
           "name": "Mailpit (local)"
         }
       }
+    },
+    {
+      "id": "e9",
+      "name": "Staff changes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        700,
+        340
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lcStaffFlow00001",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
     }
   ],
   "connections": {
@@ -222,6 +242,13 @@
         [
           {
             "node": "Erased e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Staff changes",
             "type": "main",
             "index": 0
           }

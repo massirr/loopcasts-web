@@ -3,3 +3,11 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap
 legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .check { font-weight: 400; }
 .people-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* #95: Offboard sits folded under the card (two deliberate clicks); joiners and leavers as a plain list */
+.offboard { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+.offboard > summary { cursor: pointer; color: var(--error); font-weight: 600; width: fit-content; }
+.offboard > summary:focus-visible { outline: 2px solid var(--enamel); outline-offset: 2px; }
+.offboard p { margin: 0; }
+.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plain-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; overflow-wrap: anywhere; }

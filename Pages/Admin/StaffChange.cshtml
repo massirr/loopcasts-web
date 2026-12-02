@@ -1,0 +1,57 @@
+@page
+@model LoopCastsWeb.Pages.Admin.StaffChangeModel
+@using LoopCastsWeb.Models
+@{
+    var c = Model.Change;
+    var leaving = c.Kind == StaffChange.Offboard;
+    ViewData["Title"] = (leaving ? "Offboarding " : "Onboarding ") + c.Name;
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string When(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, brussels).ToString("dd/MM/yyyy HH:mm");
+    var waiting = c.Steps.Any(s => s.System == StaffChangeStep.N8n && s.Status == StepStatus.Manual && s.Detail.StartsWith("Sent to n8n"));
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <p class="small"><a href="@Url.Page("/Admin/People")">People</a></p>
+        <h1 class="wrap-any">@(leaving ? "Offboarding" : "Onboarding"): @c.Name</h1>
+        <p>@(leaving ? "Their access stops everywhere at once." : "Their access starts everywhere at once.") One report instead of a checklist.</p>
+    </header>
+
+    <dl class="facts">
+        <dt>E-mail</dt><dd>@c.Email</dd>
+        <dt>When</dt><dd>@When(c.At)</dd>
+        <dt>By</dt><dd>@c.By</dd>
+    </dl>
+
+    <section class="section" aria-labelledby="steps-title">
+        <h2 id="steps-title">What happened</h2>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>System</th><th>Result</th><th>Details</th><th>Time</th></tr></thead>
+                <tbody>
+                    @foreach (var s in c.Steps)
+                    {
+                        var look = LoopCastsWeb.Pages.Admin.StaffChangeModel.Look(s.Status);
+                        <tr>
+                            <th scope="row">@s.System</th>
+                            <td class="@look.Css"><span aria-hidden="true">@look.Icon</span> @look.Text</td>
+                            <td class="wrap-any">@s.Detail</td>
+                            <td>@When(s.At)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (waiting) { <p class="small muted">n8n usually reports within seconds: <a href="@Url.Page("/Admin/StaffChange", new { id = c.Id })">reload</a>.</p> }
+    </section>
+
+    <section class="section" aria-labelledby="todo-title">
+        <h2 id="todo-title">Still to do by hand</h2>
+        <ul>
+            @foreach (var item in LoopCastsWeb.Services.StaffChanges.Leftovers[c.Kind])
+            {
+                <li><span aria-hidden="true">⚠️</span> @item</li>
+            }
+        </ul>
+    </section>
+</div>

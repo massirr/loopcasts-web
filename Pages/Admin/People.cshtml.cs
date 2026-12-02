@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using LoopCastsWeb.Data;
+using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -6,22 +9,42 @@ namespace LoopCastsWeb.Pages.Admin;
 
 // Admin › People (#90): staff logins and their departments. Admin only (not in StaffService.PageDepartments).
 // The rules (can't lock yourself out, at least one Admin, only known roles) live in StaffService, not here.
+// #95: Offboard and "Add an employee" (onboard) go through StaffChanges and end in a report (Admin › StaffChange).
 public class PeopleModel : PageModel
 {
     private readonly StaffService _staff;
+    private readonly StaffChanges _changes;
+    private readonly AppDbContext _db;
 
-    public PeopleModel(StaffService staff) => _staff = staff;
+    public PeopleModel(StaffService staff, StaffChanges changes, AppDbContext db) => (_staff, _changes, _db) = (staff, changes, db);
 
     public List<StaffService.Person> People { get; set; } = [];
+    public List<StaffChange> Recent { get; set; } = [];
+    public string? MyId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     [TempData] public string? Message { get; set; }
     [TempData] public string? Error { get; set; }
     [TempData] public string? SetupUrl { get; set; }   // shown once, right after an invite or "New setup link"
+    [TempData] public int? ReportId { get; set; }      // #95: after "Add an employee", a link to the onboarding report
 
-    public async Task OnGetAsync() => People = await _staff.ListAsync();
+    public async Task OnGetAsync()
+    {
+        People = await _staff.ListAsync();
+        Recent = await StaffChanges.RecentAsync(_db);
+    }
 
-    public async Task<IActionResult> OnPostInviteAsync(string? name, string? email, string[]? roles) =>
-        Done(await _staff.InviteAsync(name, email, roles, User.Identity?.Name ?? ""), $"{name?.Trim()} is added.");
+    public async Task<IActionResult> OnPostInviteAsync(string? name, string? email, string[]? roles)
+    {
+        var result = await _changes.OnboardAsync(name, email, roles, User);
+        ReportId = result.ChangeId;
+        return Done(new(result.Error, result.SetupCode), $"{name?.Trim()} is added.");
+    }
+
+    public async Task<IActionResult> OnPostOffboardAsync(string id)
+    {
+        var result = await _changes.OffboardAsync(id, User);
+        return result.Error is not null ? Done(new(result.Error), "") : RedirectToPage("/Admin/StaffChange", new { id = result.ChangeId });
+    }
 
     public async Task<IActionResult> OnPostRolesAsync(string id, string[]? roles) =>
         Done(await _staff.SetRolesAsync(id, roles, User), "Departments saved. An open session picks them up within a minute.");

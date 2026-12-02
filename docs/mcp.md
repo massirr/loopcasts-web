@@ -9,7 +9,8 @@ in Admin › Approvals (ADR 0006).
 ## Clients and their tools
 Each client has its own key and sees only its own tools. Another tool answers "Forbidden" and lands in the audit log
 (`mcp.refused`); every call is in the audit log too (`mcp.call`: client, tool, arguments, ok/error). The answer
-itself is never logged (`list_members` returns e-mails); the arguments are, so never put a secret in one.
+itself is never logged (`list_members` returns e-mails); the arguments are, so never put a secret in one. Tools whose
+arguments may name a customer (`list_members`, `propose_disable_customer`) log only the argument names (#94).
 
 | Client | Tools |
 |---|---|
@@ -17,7 +18,7 @@ itself is never logged (`list_members` returns e-mails); the arguments are, so n
 | `finance` | `list_courses`, `income_summary` |
 | `content` | `list_courses`, `courses_without_lessons`, `propose_publish_course`, `add_course`, `add_video` |
 | `marketing` | `list_courses` |
-| `security` | `list_courses` |
+| `security` | `list_courses`, `propose_offboard_staff` |
 | `coder` | `list_courses` |
 
 | Tool | Does |
@@ -28,11 +29,12 @@ itself is never logged (`list_members` returns e-mails); the arguments are, so n
 | `courses_without_lessons` | live and draft courses with no lesson yet (same list as the dashboard tile) |
 | `propose_publish_course` | asks Content to publish a draft; nothing changes until someone of Content approves |
 | `propose_disable_customer` | asks Support to disable a customer (by e-mail); nothing changes until someone of Support approves. Erasing is never an MCP action (#94) |
+| `propose_offboard_staff` | asks an Admin to offboard an employee who left (by work e-mail); nothing changes until an Admin approves (#95) |
 | `add_course` | new course with a level, **always a draft** |
 | `add_video` | a lesson: duration `05:30`, optional chapters (`00:00 Intro` per line), position (default: at the end), "being generated" |
 
-More tools come with the issue that adds their data: tickets (#96/#98), reconciliation (#97/#99), offboarding and
-security findings (#95/#101), lessons for empty courses (#100), newsletter (#87/#102).
+More tools come with the issue that adds their data: tickets (#96/#98), reconciliation (#97/#99), security findings
+(#101), lessons for empty courses (#100), newsletter (#87/#102).
 
 ## Keys (one per client)
 Header `X-LoopCasts-Mcp-Key`. The key decides the client on the server; no key or a wrong key = 401. A client whose
@@ -43,6 +45,11 @@ dotnet user-secrets set "Mcp:Clients:finance:Key" "$(openssl rand -hex 24)"   # 
 dotnet user-secrets list | grep -c "Mcp:Clients"                              # how many are set (never print the values)
 ```
 Rotate = set a new value (user-secrets or App Service setting) and give it to the client. No code change.
+
+**Someone leaves (#95):** Offboard in Admin › People refuses the keys their departments' clients use (`McpScopes.Department`:
+customer-service = Support, finance = Finance, content = Content, marketing = Marketing, security + coder = IT; an
+Admin knew all). The site can't change settings, so it stores the key's SHA-256 fingerprint (never the key) in
+`RevokedMcpKeys` and answers 401 to it. Rotate the key (new value) to switch the client on again.
 
 ## Connect Claude Code (local)
 ```bash

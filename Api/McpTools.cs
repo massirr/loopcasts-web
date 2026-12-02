@@ -99,6 +99,18 @@ public static class McpTools
             McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));
     }
 
+    [McpServerTool(Name = "propose_offboard_staff")]
+    [Description("Asks an Admin to offboard an employee who left: their login off, departments removed, the MCP keys they knew refused, n8n user removed, with a report. Nothing changes until an Admin approves it in Admin › Approvals.")]
+    public static async Task<string> ProposeOffboardStaff(Approvals approvals, UserManager<IdentityUser> users, IHttpContextAccessor http,
+        [Description("The employee's work e-mail, e.g. tom@loopcasts.example")] string email,
+        [Description("Why, shown to the Admin, max 1000 characters")] string reason)
+    {
+        var user = Input.IsEmail(email) ? await users.FindByEmailAsync(email.Trim()) : null;
+        if (user is null) return "Not proposed: there is no login with this e-mail.";
+        return Proposed(await approvals.ProposeAsync("staff.offboard", user.Id, "", reason,
+            McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));   // the check refuses a login that isn't staff
+    }
+
     private static string Proposed(Approvals.Outcome outcome) => outcome.Error is { } error ? $"Not proposed: {error}"
         : $"{outcome.Done} Proposal {outcome.Proposal!.Id}: someone of {outcome.Proposal.Department} decides in Admin › Approvals.";
 
