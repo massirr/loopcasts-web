@@ -33,7 +33,8 @@ Last update: **02/12/2026**.
 - Done: **#96** tickets: `/Contact` + chat "Ask a person" → Admin › Tickets (Support) → reply mailed via n8n,
   customer answers on /My (`Services/Tickets.cs`). **#97** Admin › Finance (`Services/Finance.cs`): daily Stripe sync
   (only this site's sessions: `success_url` = `App:BaseUrl`), mismatches + dashboard item, charts, month CSV.
-  Next: the first unchecked item in #103. #87 newsletter must skip disabled customers (claim `customer_disabled`).
+  **#100** Content agent: lesson outlines for empty courses (`course.lessons`, 5/day), **Dry run** for every agent.
+  Next: first unchecked item in #103. #87 newsletter must skip disabled customers (claim `customer_disabled`).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
@@ -51,9 +52,8 @@ Last update: **02/12/2026**.
   yet; Run now waits for the run (cap AI calls per run if #100 makes it long).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
-- Audit: append-only only through EF (raw SQL could bypass); People entries best effort; Courses edits not audited.
 - #94/#95 Left (spec Reviews): seats of a disabled buyer stay on; a disabled customer who pays again stays locked;
-  a revoked MCP key switches that department's client off until a new key is set.
+  a revoked MCP key switches that department's client off until a new key is set. Audit: append-only via EF only.
 
 ## Team (handbook)
 Marieke De Smet (founder, Admin, finance), Lotte Janssens (orders, accounts, support), Pieter Claes (content),

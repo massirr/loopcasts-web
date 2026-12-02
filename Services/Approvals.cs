@@ -21,12 +21,17 @@ public class Approvals
     /// After (optional, #94) runs only once the save succeeded, for what can't be undone or saved: an e-mail via n8n.
     public record ActionType(string Title, string Department,
         Func<AppDbContext, Proposal, Task<string?>> Check, Func<AppDbContext, Proposal, IServiceProvider, Task<string>> Run,
-        Func<AppDbContext, string, Task<string>> Describe, Func<IServiceProvider, Proposal, Task>? After = null);
+        Func<AppDbContext, string, Task<string>> Describe, Func<IServiceProvider, Proposal, Task>? After = null,
+        Func<Proposal, IReadOnlyList<string>>? Details = null);   // #100: what the approver reads before deciding
 
     public static readonly Dictionary<string, ActionType> Catalogue = new()
     {
         // Draft courses come from Admin › Courses or an MCP client (always draft, #84); Pieter decides when they go live
         ["course.publish"] = new("Publish a draft course", StaffService.Content, CheckPublishAsync, RunPublishAsync, CourseNameAsync),
+        // #100: the Content agent's outline for a course without lessons; Pieter sees every lesson before he decides
+        ["course.lessons"] = new("Add draft lessons to an empty course", StaffService.Content, CheckLessonsAsync, RunLessonsAsync,
+            CourseNameAsync, Details: p => (CourseCatalogue.ParseDrafts(p.Payload) ?? [])
+                .Select(d => $"{d?.Title} ({d?.Duration})").ToList()),
         // #94: Lotte decides; only Disable (it can be undone). Erase is never an agent action.
         ["customer.disable"] = new("Disable a customer", StaffService.Support, CheckDisableAsync, RunDisableAsync, CustomerNameAsync,
             AfterDisableAsync),
@@ -47,11 +52,8 @@ public class Approvals
     /// check fails. The same pending proposal is not made twice (an agent that runs daily doesn't fill the inbox).
     public async Task<Outcome> ProposeAsync(string type, string target, string payload, string? reason, string proposedBy)
     {
-        var problem = !Catalogue.TryGetValue(type, out var action) ? $"Unknown action \"{type}\"."
-            : string.IsNullOrWhiteSpace(reason) ? "Give a reason: the approver reads it."
-            : target.Length > 100 || payload.Length > 4000 || reason.Length > 1000 || proposedBy.Length > 100
-                ? "Too long: target 100, payload 4000, reason 1000 characters."
-            : await action.Check(_db, new Proposal { Type = type, Target = target, Payload = payload });
+        var problem = await ProblemAsync(type, target, payload, reason, proposedBy);
+        var action = Catalogue.GetValueOrDefault(type);
         if (problem is not null)
         {
             await Audit.WriteAsync(_db, proposedBy, "proposal.refused", $"{type} {target}", problem);
@@ -71,6 +73,14 @@ public class Approvals
         await _db.SaveChangesAsync();
         return new(null, "Waiting for approval.", proposal, Created: true);
     }
+
+    /// Why a proposal would be refused (null = fine). Also the dry run's check (#100), so "would propose" is honest.
+    public async Task<string?> ProblemAsync(string type, string target, string payload, string? reason, string proposedBy) =>
+        !Catalogue.TryGetValue(type, out var action) ? $"Unknown action \"{type}\"."
+        : string.IsNullOrWhiteSpace(reason) ? "Give a reason: the approver reads it."
+        : target.Length > 100 || payload.Length > 4000 || reason.Length > 1000 || proposedBy.Length > 100
+            ? "Too long: target 100, payload 4000, reason 1000 characters."
+        : await action.Check(_db, new Proposal { Type = type, Target = target, Payload = payload });
 
     /// What each proposal is about, in words (Admin › Approvals shows this instead of the raw id).
     /// ponytail: one lookup per proposal (at most ~20 + pending); one query per action type if the inbox grows.
@@ -177,6 +187,11 @@ public class Approvals
             _db.ChangeTracker.Clear();
             return new("Someone else just decided this proposal. Nothing was run twice.");
         }
+        catch (DbUpdateException)   // #100: e.g. someone added a lesson at the same position at the same moment
+        {
+            _db.ChangeTracker.Clear();
+            return new("Something changed at the same moment, so nothing was run. Try again.");
+        }
     }
 
     // ---- course.publish ----
@@ -196,6 +211,22 @@ public class Approvals
         course.Status = "live";
         course.EditedInAdmin = true;   // #78: the start-up CSV import leaves it alone from now on
         return $"\"{course.Title}\" is live on Courses.";
+    }
+
+    // ---- course.lessons (#100): target = course id, payload = the lessons (JSON) ----
+    private static async Task<Course?> CourseWithLessonsAsync(AppDbContext db, string target) =>
+        int.TryParse(target, out var id) ? await db.Courses.Include(c => c.Videos).FirstOrDefaultAsync(c => c.Id == id) : null;
+
+    private static async Task<string?> CheckLessonsAsync(AppDbContext db, Proposal p) =>
+        await CourseWithLessonsAsync(db, p.Target) is { } course
+            ? CourseCatalogue.CheckDrafts(course, CourseCatalogue.ParseDrafts(p.Payload))
+            : "This course doesn't exist.";
+
+    private static async Task<string> RunLessonsAsync(AppDbContext db, Proposal p, IServiceProvider _)
+    {
+        var course = (await CourseWithLessonsAsync(db, p.Target))!;
+        CourseCatalogue.AddDrafts(course, CourseCatalogue.ParseDrafts(p.Payload)!);
+        return $"\"{course.Title}\" has {course.Videos.Count} lessons ({course.DurationMinutes} min), marked \"being generated\" until the videos are recorded.";
     }
 
     // ---- customer.disable (#94): target = the customer's login id ----

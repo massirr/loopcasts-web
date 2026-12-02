@@ -1,4 +1,5 @@
 using LoopCastsWeb.Data;
+using LoopCastsWeb.Models;
 
 namespace LoopCastsWeb.Services.Agents;
 
@@ -70,6 +71,8 @@ public class AgentContext
     public string Instructions { get; }
     public AppDbContext Db { get; }
     public DateTime NowUtc { get; }
+    /// #100: a demo run. The agent's code runs as usual, but a proposal is only written to the run's log.
+    public bool DryRun { get; init; }
     public int Handled { get; set; }
     public int Proposals { get; private set; }
     public string ProposedBy => $"agent: {Agent.Name}";
@@ -95,6 +98,17 @@ public class AgentContext
             await Audit.WriteAsync(Db, ProposedBy, "agent.refused", $"{type} {target}", problem);
             Log($"Refused {type} {target}: {problem}");
             return new(problem);
+        }
+        if (DryRun)   // the same check as a real proposal, then only the log
+        {
+            if (await _approvals.ProblemAsync(type, target, payload, reason, ProposedBy) is { } problem)
+            {
+                Log($"Dry run, would be refused {type} {target}: {problem}");
+                return new(problem);
+            }
+            var details = Approvals.Catalogue[type].Details?.Invoke(new Proposal { Type = type, Target = target, Payload = payload });
+            Log($"Dry run, would propose {type} {target}: {reason}" + (details is { Count: > 0 } ? $" [{string.Join("; ", details)}]" : ""));
+            return new(null, "Dry run: nothing proposed.");
         }
         var outcome = await _approvals.ProposeAsync(type, target, payload, reason, ProposedBy);
         if (outcome.Created) Proposals++;

@@ -67,12 +67,12 @@ public class AgentRunner : BackgroundService
             .Select(a => Task.Run(() => RunOnceAsync(a, $"event {appEvent}"))));
 
     /// One run, stored from start to end. Null = it didn't start: paused, or this agent is already running.
-    public async Task<AgentRun?> RunOnceAsync(AgentDef agent, string trigger)
+    public async Task<AgentRun?> RunOnceAsync(AgentDef agent, string trigger, bool dryRun = false)
     {
         if (!_running.TryAdd(agent.Key, 0)) return null;
         try
         {
-            return await RunStoredAsync(agent, trigger);
+            return await RunStoredAsync(agent, trigger, dryRun);
         }
         catch (Exception ex)   // the database itself failed (busy, full): log it; the other agents and the site go on
         {
@@ -85,7 +85,7 @@ public class AgentRunner : BackgroundService
         }
     }
 
-    private async Task<AgentRun?> RunStoredAsync(AgentDef agent, string trigger)
+    private async Task<AgentRun?> RunStoredAsync(AgentDef agent, string trigger, bool dryRun)
     {
         using var scope = _scopes.CreateScope();
         var services = scope.ServiceProvider;
@@ -99,7 +99,7 @@ public class AgentRunner : BackgroundService
 
         var context = new AgentContext(agent, setting?.Instructions ?? agent.Instructions, db,
             services.GetRequiredService<Approvals>(), services.GetRequiredService<TextPolish>(),
-            services.GetRequiredService<McpReader>(), run.StartedAt);
+            services.GetRequiredService<McpReader>(), run.StartedAt) { DryRun = dryRun };
         try
         {
             await agent.Run(context);
@@ -143,19 +143,22 @@ public class AgentRunner : BackgroundService
         return new(null, $"{agent.Name} uses the new instructions from its next run.");
     }
 
-    /// Run now waits for the run (seconds), so the person sees what it did.
-    public async Task<Result> RunNowAsync(AppDbContext db, string key, ClaimsPrincipal user)
+    /// Run now waits for the run (seconds), so the person sees what it did. Dry run (#100, demos): the same run, but
+    /// proposals only go to its log (Recent runs).
+    public async Task<Result> RunNowAsync(AppDbContext db, string key, ClaimsPrincipal user, bool dryRun = false)
     {
         if (Find(key) is not { } agent || !MayManage(user, agent)) return new("You can't run this agent.");
         if ((await db.AgentSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Agent == key))?.Paused == true)
             return new($"{agent.Name} is paused. Resume it first.");
         var who = Audit.Who(user);
-        var run = await RunOnceAsync(agent, $"run now: {who}");
+        var run = await RunOnceAsync(agent, $"{(dryRun ? DryRunTrigger : "run now")}: {who}", dryRun);
         if (run is null) return new($"{agent.Name} is already running.");
         var done = Describe(run);
-        await Audit.WriteAsync(db, who, "agent.run-now", key, done);
+        await Audit.WriteAsync(db, who, dryRun ? "agent.dry-run" : "agent.run-now", key, done);
         return run.Status == AgentRunStatus.Failed ? new(done) : new(null, done);
     }
+
+    public const string DryRunTrigger = "dry run";
 
     public static string Words(AgentRunStatus status) => status switch
     {
@@ -167,6 +170,7 @@ public class AgentRunner : BackgroundService
     {
         AgentRunStatus.Failed => "The run failed. " + run.Log.Split('\n')[^1],
         AgentRunStatus.NothingToDo => "Nothing to do.",
+        _ when run.Trigger.StartsWith(DryRunTrigger) => $"Dry run: {run.Handled} handled, nothing proposed. What it would propose is in its log under Recent runs.",
         _ => $"Done: {run.Handled} handled, {run.Proposals} new proposal{(run.Proposals == 1 ? "" : "s")}.",
     };
 

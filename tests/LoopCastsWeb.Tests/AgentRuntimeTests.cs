@@ -289,17 +289,17 @@ public class AgentRuntimeTests
         var first = await runner.RunOnceAsync(ContentAgent.Definition, "test");
         var second = await runner.RunOnceAsync(ContentAgent.Definition, "test");
 
-        var proposal = await db.Proposals.AsNoTracking().SingleAsync();
+        var proposal = await db.Proposals.AsNoTracking().SingleAsync(p => p.Type == "course.publish");
         Assert.Equal((ready.Id.ToString(), StaffService.Content, "agent: Content agent"), (proposal.Target, proposal.Department, proposal.ProposedBy));
         Assert.Contains("2 lessons (12 min)", proposal.Reason);   // template text: no AI key in tests
-        Assert.Equal((AgentRunStatus.Ok, 1), (first!.Status, first.Proposals));
+        Assert.Equal((AgentRunStatus.Ok, 2), (first!.Status, first.Proposals));   // + lessons for "Empty draft" (#100)
         Assert.Equal((AgentRunStatus.NothingToDo, 0), (second!.Status, second.Proposals));   // already waiting: not twice
         Assert.Equal("draft", (await db.Courses.AsNoTracking().SingleAsync(c => c.Id == ready.Id)).Status);   // never publishes itself
 
         // Pieter says no: the agent doesn't ask again the next morning
         Assert.Null((await RejectByPieter(db, proposal.Id)).Error);
         Assert.Equal(0, (await runner.RunOnceAsync(ContentAgent.Definition, "test"))!.Proposals);
-        Assert.Single(db.Proposals);
+        Assert.Equal(2, db.Proposals.Count());
     }
 
     private static Task<Approvals.Outcome> RejectByPieter(AppDbContext db, int id) =>
