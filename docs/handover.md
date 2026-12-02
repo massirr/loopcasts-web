@@ -18,11 +18,12 @@ Last update: **02/12/2026**.
 ## Roadmap (since 02/12/2026)
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
-- Done: **#89** My courses: each plan card links to its lessons or says "coming soon" (PR #107).
-- Done: **#88** account name = Identity user claim `name` (Account settings › Name and e-mail); orders no longer rename.
-- Done: **#90** staff logins: roles per department, Admin › People (setup links, access off). Who opens which admin
-  page: `StaffService.PageDepartments`. Handbook team seeded on `@loopcasts.example` without passwords.
-- Next: **#91** audit log + approvals (migration), then #104 agent runtime, #92 dashboard, #93 MCP.
+- Done: **#89** plan cards link to lessons · **#88** account name (claim `name`) · **#90** staff roles + Admin › People.
+- Done: **#91** audit log (Admin › Audit, Admin + IT) + approvals inbox (Admin › Approvals, per department).
+  ADR 0006: agents only propose; a person of the catalogue's department approves; the site re-checks and runs it once.
+  New agent actions = a catalogue entry in `Services/Approvals.cs` (title, department, check, run, describe) + a test.
+- Next: **#104** agent runtime (agents call `Approvals.ProposeAsync`), then #92 dashboard, #93 MCP scoped keys.
+- For #93: `ProposedBy` must come from the authenticated MCP client, never from the client's input.
 - #87 newsletter decisions are in the issue (footer form, no checkout box, plain text, keep history).
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
@@ -31,6 +32,9 @@ Last update: **02/12/2026**.
 ## Known leftovers
 - `Course.Price` (CSV `single_price`) imported but unused (#68 prices by level in code).
 - Koze to confirm: #68 (price by level), #62 decisions (`docs/specs/done/62-lesson-page.md` Notes).
+- `Pages/Admin/Import.cshtml.css` styles `<form>` tags; CSS isolation never reaches them (button row not flex).
+- Audit: append-only only through EF (raw SQL could bypass); People entries are best effort; hand edits in
+  Admin › Courses are not audited yet.
 
 ## Team (handbook)
 Marieke De Smet (founder, Admin, finance), Lotte Janssens (orders, accounts, support), Pieter Claes (content),

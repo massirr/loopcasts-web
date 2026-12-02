@@ -132,6 +132,8 @@ Rule from `frontend-design`: ONE motion that plays by itself; everything else an
   remove `lib/bootstrap` from `_Layout.cshtml` (keep jQuery validation for forms).
 - Global styles in `wwwroot/css/site.css` (tokens + components). Page-only tweaks in CSS isolation files
   (`Pages/X.cshtml.css`). Keep `asp-append-version="true"` on CSS/JS links so browsers reload changes.
+  Isolation never reaches tag-helper elements (`<form>`, `<a asp-…>`, `<input asp-for>`): put the page class on a
+  plain `<div>` inside them.
 - Repeated markup → partials (`_CourseCard`, `_WorkflowThumb`, `_PersonChip`, `_Logo`) instead of copy-paste.
 - Before finishing: check 360px, 720px and 1320px widths, keyboard focus visible on every control, colour contrast
   ≥ 4.5:1 for text (yellow `--sign` only with ink text).

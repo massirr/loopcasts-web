@@ -1,0 +1,80 @@
+@page
+@model LoopCastsWeb.Pages.Admin.ApprovalsModel
+@{
+    ViewData["Title"] = "Approvals";
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string When(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, brussels).ToString("dd/MM/yyyy HH:mm");
+    string Title(Proposal p) => Approvals.Catalogue.TryGetValue(p.Type, out var a) ? a.Title : p.Type;
+}
+
+<div class="page admin">
+    <partial name="_AdminNav" />
+
+    <header class="page-head">
+        <h1>Approvals</h1>
+        <p>Agents only propose. Nothing changes until you approve; then the site checks it again and does it.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    <section class="section" aria-labelledby="pending-title">
+        <h2 id="pending-title">Waiting for you</h2>
+        @if (Model.Pending.Count == 0)
+        {
+            <p class="muted">Nothing to approve. Proposals expire after @Approvals.DaysValid days.</p>
+        }
+        else
+        {
+            <div class="grid">
+                @foreach (var p in Model.Pending)
+                {
+                    <article class="card" aria-labelledby="prop-@p.Id">
+                        <div class="section-head">
+                            <h3 id="prop-@p.Id">@Title(p)</h3>
+                            <p class="status status-warn">@p.Department</p>
+                        </div>
+                        <dl class="facts">
+                            <dt>What</dt><dd>@Model.Names[p.Id]</dd>
+                            <dt>From</dt><dd>@p.ProposedBy</dd>
+                            <dt>Proposed</dt><dd>@When(p.CreatedAt)</dd>
+                        </dl>
+                        <p>@p.Reason</p>
+                        <form method="post" asp-page-handler="Approve" asp-route-id="@p.Id">
+                            <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @Title(p), @Model.Names[p.Id]">Approve</button>
+                        </form>
+                        <form method="post" asp-page-handler="Reject" asp-route-id="@p.Id" class="stack">
+                            <label for="note-@p.Id">Or reject, with a note</label>
+                            <input id="note-@p.Id" name="note" required maxlength="500" autocomplete="off" />
+                            <div><button class="btn-quiet btn-small btn-danger-quiet" aria-label="Reject: @Title(p), @Model.Names[p.Id]">Reject</button></div>
+                        </form>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    @if (Model.Decided.Count > 0)
+    {
+        <section class="section" aria-labelledby="decided-title">
+            <h2 id="decided-title">Recently decided</h2>
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>Proposal</th><th>Status</th><th>By</th><th>When</th><th>Note</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Model.Decided)
+                        {
+                            <tr>
+                                <td>@Title(p): @Model.Names[p.Id]</td>
+                                <td>@p.Status</td>
+                                <td class="wrap-any">@p.DecidedBy</td>
+                                <td>@(p.DecidedAt is { } d ? When(d) : "")</td>
+                                <td>@p.Note</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>

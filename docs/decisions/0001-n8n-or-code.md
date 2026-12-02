@@ -14,7 +14,7 @@ Ask the questions in this order. The first "yes" decides.
 | 5 | Does it talk to an **outside service** (mail, AI model, later Slack/CRM)? | n8n |
 | 6 | Does it run on a **schedule** and only notify? | n8n |
 | 7 | Is it a **notification** or a **text the business wants to change** without a developer? | n8n |
-| 8 | Is it **AI** (chat, summaries)? | n8n |
+| 8 | Is it **AI** (chat, summaries)? | n8n (for **agents**: replaced by [ADR 0006](0006-agents-propose-humans-approve.md)) |
 
 Code is tested in CI (xUnit), versioned with the site and runs on every request. n8n is easy to change and to show,
 but it is one more server that can be stopped, and a workflow change goes live without a test. So n8n only

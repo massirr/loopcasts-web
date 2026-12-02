@@ -34,6 +34,7 @@ public static class TestDb
         services.AddScoped<PaymentService>();
         services.AddScoped<TeamSeats>();
         services.AddScoped<StaffService>();
+        services.AddScoped<Approvals>();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(config ?? []).Build());
         var n8nClient = services.AddHttpClient<N8nNotifier>();
         if (n8n is not null) n8nClient.ConfigurePrimaryHttpMessageHandler(() => n8n);
