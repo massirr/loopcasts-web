@@ -1,0 +1,96 @@
+@page
+@model LoopCastsWeb.Pages.Admin.PeopleModel
+@{
+    ViewData["Title"] = "People";
+    var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    string LastLogin(StaffService.Person p) => p.LastLogin is { } at
+        ? TimeZoneInfo.ConvertTimeFromUtc(at, brussels).ToString("dd/MM/yyyy HH:mm")
+        : p.HasPassword ? "Not yet" : "No password yet";
+}
+
+<div class="page admin">
+    <partial name="_AdminNav" />
+
+    <header class="page-head">
+        <h1>People</h1>
+        <p>Staff logins and their departments. Each department sees only its own admin pages; Admin sees everything.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+    @if (Model.SetupUrl is not null)
+    {
+        <div class="flash flash-info stack">
+            <label for="setup-url">Send this link to the new colleague so they can choose a password. It works for 24 hours and you see it only once.</label>
+            @* site.js shows the button and hides the field; without JS (or clipboard access) the field stays *@
+            <div><button type="button" class="btn-ink btn-small" data-copy="setup-url" aria-live="polite" hidden>Copy link</button></div>
+            <input id="setup-url" readonly value="@Model.SetupUrl" onfocus="this.select()" />
+        </div>
+    }
+
+    <section class="section" aria-labelledby="team-title">
+        <h2 id="team-title">Team</h2>
+        <div class="grid">
+            @foreach (var p in Model.People)
+            {
+                var id = p.User.Id;
+                <article class="card" aria-labelledby="name-@id">
+                    <div class="section-head">
+                        <h3 id="name-@id" class="wrap-any">@p.Name</h3>
+                        <p class="status @(p.AccessOff ? "status-off" : "status-ok")">@(p.AccessOff ? "Access off" : "Active")</p>
+                    </div>
+                    <dl class="facts">
+                        <dt>E-mail</dt><dd>@p.User.Email</dd>
+                        <dt>Last login</dt><dd>@LastLogin(p)</dd>
+                    </dl>
+                    <form method="post" asp-page-handler="Roles" asp-route-id="@id" class="stack">
+                        <fieldset>
+                            <legend>Departments</legend>
+                            @foreach (var role in StaffService.Roles)
+                            {
+                                <label class="check"><input type="checkbox" name="roles" value="@role" checked="@p.Roles.Contains(role)" /> @role</label>
+                            }
+                        </fieldset>
+                        <div><button type="submit" class="btn-ink btn-small" aria-label="Save departments for @p.Name">Save departments</button></div>
+                    </form>
+                    <div class="people-actions">
+                        @if (!p.HasPassword)
+                        {
+                            <form method="post" asp-page-handler="SetupLink" asp-route-id="@id">
+                                <button class="btn-quiet btn-small" aria-label="New setup link for @p.Name">New setup link</button>
+                            </form>
+                        }
+                        <form method="post" asp-page-handler="Access" asp-route-id="@id" asp-route-on="@(p.AccessOff ? "true" : "false")">
+                            <button class="btn-quiet btn-small @(p.AccessOff ? "" : "btn-danger-quiet")" aria-label="@(p.AccessOff ? "Switch access on" : "Switch access off") for @p.Name">
+                                @(p.AccessOff ? "Switch access on" : "Switch access off")
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="invite-title">
+        <h2 id="invite-title">Add an employee</h2>
+        <form method="post" asp-page-handler="Invite" class="form">
+            <div class="field">
+                <label for="invite-name">Name</label>
+                <input id="invite-name" name="name" required maxlength="100" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="invite-email">Work e-mail</label>
+                <input id="invite-email" name="email" type="email" required autocomplete="off" />
+            </div>
+            <fieldset>
+                <legend>Departments</legend>
+                @foreach (var role in StaffService.Roles)
+                {
+                    <label class="check"><input type="checkbox" name="roles" value="@role" /> @role</label>
+                }
+            </fieldset>
+            <p class="muted small">They get no password: you get a link to send them, and they choose one themselves.</p>
+            <div><button type="submit" class="btn-ink" data-busy-text="Adding…">Add employee</button></div>
+        </form>
+    </section>
+</div>

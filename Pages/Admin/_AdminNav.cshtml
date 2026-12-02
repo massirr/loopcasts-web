@@ -1,11 +1,14 @@
-@* Staff sub-navigation, shared by all /Admin pages *@
+@* Staff sub-navigation, shared by all /Admin pages. #90: only the pages your department may open (the server checks
+   each page again, StaffService.PageDepartments; hiding a link is only convenience). *@
 @{
     var current = ViewContext.RouteData.Values["page"] as string;
     string? Here(string page) => current == page ? "page" : null;
+    bool May(string page) => StaffService.MayOpen(User, page);
 }
 <nav class="subnav" aria-label="Admin">
-    <a asp-page="/Admin/Orders" aria-current="@Here("/Admin/Orders")">Orders</a>
-    <a asp-page="/Admin/Courses" aria-current="@(current is "/Admin/Courses" or "/Admin/Course" ? "page" : null)">Courses</a>
-    <a asp-page="/Admin/Invoices" aria-current="@Here("/Admin/Invoices")">Invoices &amp; accounts</a>
-    <a asp-page="/Admin/Import" aria-current="@Here("/Admin/Import")">Import</a>
+    @if (May("/Admin/Orders")) { <a asp-page="/Admin/Orders" aria-current="@Here("/Admin/Orders")">Orders</a> }
+    @if (May("/Admin/Courses")) { <a asp-page="/Admin/Courses" aria-current="@(current is "/Admin/Courses" or "/Admin/Course" ? "page" : null)">Courses</a> }
+    @if (May("/Admin/Invoices")) { <a asp-page="/Admin/Invoices" aria-current="@Here("/Admin/Invoices")">Invoices &amp; accounts</a> }
+    @if (May("/Admin/People")) { <a asp-page="/Admin/People" aria-current="@Here("/Admin/People")">People</a> }
+    @if (May("/Admin/Import")) { <a asp-page="/Admin/Import" aria-current="@Here("/Admin/Import")">Import</a> }
 </nav>

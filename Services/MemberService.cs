@@ -55,15 +55,25 @@ public class MemberService
     /// Same checks as the order form's name (required, trimmed, max 100). Returns the problem, or null when saved.
     public async Task<string?> SetNameAsync(IdentityUser user, string? name)
     {
-        name = name?.Trim() ?? "";
-        if (name.Length == 0) return "Enter your name.";
-        if (name.Length > 100) return "Keep your name under 100 characters.";
-
-        var old = (await _users.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == NameClaim);
-        var result = old is null
-            ? await _users.AddClaimAsync(user, new Claim(NameClaim, name))
-            : await _users.ReplaceClaimAsync(user, old, new Claim(NameClaim, name));
+        if (NameProblem(name) is { } problem) return problem;
+        var result = await SetClaimAsync(_users, user, NameClaim, name!.Trim());
         return result.Succeeded ? null : "Your name could not be saved. Try again.";
+    }
+
+    public static string? NameProblem(string? name) => name?.Trim().Length switch
+    {
+        null or 0 => "Enter your name.",
+        > 100 => "Keep your name under 100 characters.",
+        _ => null,
+    };
+
+    /// One value per claim type on a login: add it, or replace the old one (also used for "last login", #90).
+    public static async Task<IdentityResult> SetClaimAsync(UserManager<IdentityUser> users, IdentityUser user, string type, string value)
+    {
+        var old = (await users.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == type);
+        return old is null
+            ? await users.AddClaimAsync(user, new Claim(type, value))
+            : await users.ReplaceClaimAsync(user, old, new Claim(type, value));
     }
 
     /// A login without a name gets this one, once (PaymentService picks it). Later orders with another billing name

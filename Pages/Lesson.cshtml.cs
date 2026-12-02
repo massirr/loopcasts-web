@@ -33,7 +33,7 @@ public class LessonModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int courseId, int n = 1)
     {
-        var isAdmin = User.IsInRole(AdminSeeder.AdminRole);
+        var isAdmin = StaffService.MayOpen(User, "/Admin/Course");   // #90: Content (and Admin) may preview drafts
         // Drafts are not for members yet; retired courses stay open for the people who bought them
         var course = await _db.Courses.AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == courseId && (isAdmin || c.Status != "draft"));

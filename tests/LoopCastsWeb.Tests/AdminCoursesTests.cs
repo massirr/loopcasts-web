@@ -70,14 +70,17 @@ public class AdminCoursesTests
         Assert.Equal((null, null), (saved.VideoCount, saved.DurationMinutes));
     }
 
-    // Criterion 6: the admin pages live in Pages/Admin, and that whole folder (all handlers) needs the AdminOnly policy
+    // Criterion 6: the admin pages live in Pages/Admin; every page there gets its roles from StaffService (#90):
+    // the course pages are for Admin + Content only
     [Fact]
     public void AdminCoursePages_AreInTheLockedAdminFolder()
     {
         Assert.Equal("LoopCastsWeb.Pages.Admin", typeof(CoursesModel).Namespace);
         Assert.Equal("LoopCastsWeb.Pages.Admin", typeof(CourseModel).Namespace);
         var program = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Program.cs"));
-        Assert.Contains("options.Conventions.AuthorizeFolder(\"/Admin\", \"AdminOnly\");", program);
+        Assert.Contains("AddFolderApplicationModelConvention(\"/Admin\"", program);
+        Assert.Contains(".RequireRole(StaffService.RolesFor(page.ViewEnginePath))", program);
+        Assert.Equal([StaffService.Admin, StaffService.Content], StaffService.RolesFor("/Admin/Course"));
     }
 
     private CourseModel Page(CourseModel.NewLesson input)
