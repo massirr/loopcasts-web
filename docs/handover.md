@@ -1,7 +1,6 @@
 # Handover: current state
 
-Replaced at the end of each session; max ~60 lines. History: `docs/log/`. Plans: `docs/architecture.md`.
-Last update: **02/12/2026**.
+Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **03/12/2026**.
 
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
@@ -34,7 +33,8 @@ Last update: **02/12/2026**.
   (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. **#99** Finance agent (Marieke): mismatch causes,
   `order.markpaid` proposals, last week on Admin › Finance + mailed once a week (n8n `agent.report`, `ReportAsync`).
   **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
-  Next: Office look (CC-BY "Isometric office", slimmed to 3 MB), then #106 (needs `GitHub:Token`), #87, #102.
+  **#123** Office floor = CC-BY model (`wwwroot/models/`, 3 MB; not pre-compressed: the csproj line awaits Koze's OK),
+  voxel figures, rooms placed in office.js `AREA` (a test). Next: #106 (needs `GitHub:Token`), #87, #102.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"

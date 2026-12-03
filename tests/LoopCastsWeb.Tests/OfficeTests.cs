@@ -109,4 +109,41 @@ public class OfficeTests
         Assert.DoesNotContain(view.People, p => p.Name == "Pieter Claes");
         Assert.Equal("/Admin/Courses", view.Rooms.Single(r => r.Key == "content").Link);   // Content opens Courses
     }
+
+    private static string Web(params string[] path) => Path.Combine([PublicApiTests.RepoRoot(), "wwwroot", .. path]);
+
+    [Fact]   // #123 criterion 2: every room the server sends has a place in the office model (office.js AREA)
+    public void EveryRoom_HasAPlaceInTheModel()
+    {
+        var js = File.ReadAllText(Web("js", "office.js"));
+        var start = js.IndexOf("const AREA = {", StringComparison.Ordinal);
+        var area = js[start..js.IndexOf("\n};", start, StringComparison.Ordinal)];
+        Assert.All(Office.Rooms, r =>
+        {
+            var line = area.Split('\n').SingleOrDefault(l => l.StartsWith($"    {r.Key}: {{ sign:", StringComparison.Ordinal));
+            Assert.NotNull(line);
+            Assert.All(new[] { "people: [[", "bot: [", "door: [[" }, part => Assert.Contains(part, line));   // what figures and walks use
+        });
+    }
+
+    [Fact]   // #123 criteria 1, 5, 7: the model is credited (page + repo), small enough for F1; three.js add-ons vendored and mapped
+    public void Model_CreditedAndSmall_AddOnsVendored()
+    {
+        Assert.InRange(new FileInfo(Web("models", "isometric-office.glb")).Length, 1, 3_500_000);   // 165 MB a day: ~50 first visits
+        var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml"));
+        var readme = File.ReadAllText(Web("models", "README.md"));
+        foreach (var credit in new[] { "Companion_Cube", "CC BY 4.0", "sketchfab.com/3d-models/isometric-office-d31464eed8044190911b221648aca432" })
+        {
+            Assert.Contains(credit, page);
+            Assert.Contains(credit, readme);
+        }
+
+        var addons = Web("lib", "three", "addons");
+        var threeReadme = File.ReadAllText(Web("lib", "three", "README.md"));
+        var files = Directory.GetFiles(addons, "*.js", SearchOption.AllDirectories);
+        Assert.Equal(4, files.Length);   // GLTFLoader + what it imports + the meshopt decoder
+        Assert.All(files, f => Assert.Contains(Path.GetRelativePath(addons, f).Replace('\\', '/'), threeReadme));
+        // <!script>: a plain <script type="importmap"> is .NET's import-map tag helper, which drops the type (the add-ons then fail)
+        Assert.Contains("""<!script type="importmap">{ "imports": { "three": "/lib/three/three.module.js" } }</!script>""", page);
+    }
 }

@@ -7,6 +7,9 @@
     <div class="admin-main">@RenderBody()</div>
 </div>
 
+@section Head {
+    @await RenderSectionAsync("Head", required: false)
+}
 @section Scripts {
     @await RenderSectionAsync("Scripts", required: false)
 }
