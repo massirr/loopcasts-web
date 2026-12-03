@@ -15,9 +15,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
-- Done: **#89**, **#88**, **#90** staff roles + Admin › People, **#91** audit + approvals (ADR 0006: agents only
-  propose; new action = catalogue entry in `Services/Approvals.cs` + test), **#104** agents (`Services/Agents/`),
-  **#92** `/Admin` dashboard; a new admin page = PageDepartments + one `StaffService.Navigation` line (a test checks).
+- Done: **#89**, **#88**, **#90** staff roles, **#91** audit + approvals (ADR 0006; new action = catalogue entry in
+  `Services/Approvals.cs` + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
   `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
 - Done: **#94** Customers Disable/Enable/Erase (`CustomerRemoval.cs`). **#95** Offboard/Onboard (`StaffChanges.cs`):
@@ -33,8 +32,9 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
   **#123** Office floor = CC-BY model (`wwwroot/models/`, 3 MB; not pre-compressed: the csproj line awaits Koze's OK),
   voxel figures, rooms in office.js `AREA`. **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
-  issue proposals, board tidy (Done, duplicates, stale; never #103 items); no token = log only. **#87** newsletter:
-  footer form, Confirm button, one-click unsubscribe, Admin › Newsletter (Yasmine), history for #102. Next: **#102**.
+  issue proposals, board tidy; no token = log only. **#87** newsletter (double opt-in, Admin › Newsletter). **#102**
+  Marketing agent (`MarketingAgent.cs`): monthly draft `newsletter.send`, edit via `/Admin/Newsletter?draft=<id>`,
+  report a week later; MCP `propose_newsletter`, `newsletter_stats`. **Roadmap #103 is complete**: Koze picks next.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
@@ -52,8 +52,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   (n8n.md §1), else n8n says OK and drops it; "LoopCasts e-mails" was re-imported locally on 03/12 (`newsletter.mail`).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
-- #94/#95 Left (spec Reviews): seats of a disabled buyer stay on; a disabled customer who pays again stays locked;
-  a revoked MCP key switches that department's client off until a new key is set. Audit: append-only via EF only.
+- #94/#95 Left: seats of a disabled buyer stay on; a disabled customer who pays again stays locked; a revoked MCP key
+  switches that client off until a new key is set. #102: the approval card says "Approved" even if n8n then refuses.
 
 ## Team (handbook)
 Marieke De Smet (founder, Admin, finance), Lotte Janssens (orders, accounts, support), Pieter Claes (content),

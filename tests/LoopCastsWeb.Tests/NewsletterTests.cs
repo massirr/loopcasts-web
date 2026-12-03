@@ -21,8 +21,7 @@ public class NewsletterTests
     private readonly FakeApi _n8n = new(HttpStatusCode.OK, "{}");
     private readonly ServiceProvider _sp;
     private static readonly DateTime Now = new(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc);
-    private static readonly ClaimsPrincipal Yasmine = new(new ClaimsIdentity(
-        [new Claim(ClaimTypes.Name, "yasmine@loopcasts.example"), new Claim(ClaimTypes.Role, StaffService.Marketing)], "test"));
+    private const string Who = "yasmine@loopcasts.example";
 
     public NewsletterTests() => _sp = TestDb.Services(n8n: _n8n, config: new()
         { ["N8n:WebhookUrl"] = "https://n8n.test/webhook/x", ["App:BaseUrl"] = "https://loopcasts.test" });
@@ -171,7 +170,7 @@ public class NewsletterTests
         Db.UserClaims.Add(new IdentityUserClaim<string> { UserId = eve.Id, ClaimType = CustomerRemoval.DisabledClaim, ClaimValue = "" });
         await Db.SaveChangesAsync();
 
-        var result = await Newsletter.SendAsync(" New: n8n error handling ", "Hi!\r\nA new course is live.", Yasmine, Now);
+        var result = await Newsletter.SendAsync(" New: n8n error handling ", "Hi!\r\nA new course is live.", Who, Now);
 
         Assert.Equal((null, "Sent to 1 subscriber."), (result.Error, result.Done));
         var mail = Assert.Single(Mails());
@@ -185,9 +184,9 @@ public class NewsletterTests
         Assert.Contains(Db.AuditEntries.AsNoTracking(), a => a.Action == "newsletter.send" && a.Result == "Sent to 1 subscriber.");
         Assert.Equal(new Newsletter.Counts(2, 1, 1), await Newsletter.CountsAsync());   // Eve counts, but gets nothing
 
-        Assert.NotNull((await Newsletter.SendAsync("New: n8n error handling", "again", Yasmine, Now.AddMinutes(1))).Error);   // a double click
-        Assert.NotNull((await Newsletter.SendAsync("", "text", Yasmine, Now)).Error);
-        Assert.NotNull((await Newsletter.SendAsync("Subject", new string('x', Newsletter.TextMax + 1), Yasmine, Now)).Error);
+        Assert.NotNull((await Newsletter.SendAsync("New: n8n error handling", "again", Who, Now.AddMinutes(1))).Error);   // a double click
+        Assert.NotNull((await Newsletter.SendAsync("", "text", Who, Now)).Error);
+        Assert.NotNull((await Newsletter.SendAsync("Subject", new string('x', Newsletter.TextMax + 1), Who, Now)).Error);
         Assert.Single(Mails());
     }
 
@@ -199,7 +198,7 @@ public class NewsletterTests
         db.NewsletterSubscribers.Add(new() { Email = "ann@example.com", Token = new string('a', 32), SubscribedAt = Now, ConfirmedAt = Now });
         await db.SaveChangesAsync();
 
-        var result = await sp.GetRequiredService<Newsletter>().SendAsync("Hello", "Text", Yasmine, Now);
+        var result = await sp.GetRequiredService<Newsletter>().SendAsync("Hello", "Text", Who, Now);
 
         Assert.Equal("n8n isn't set up or didn't answer: nothing was sent.", result.Error);
         Assert.Empty(db.SentNewsletters);

@@ -17,7 +17,7 @@ arguments may name a customer (`list_members`, `propose_disable_customer`, `prop
 | `customer-service` | `list_courses`, `list_members`, `propose_disable_customer`, `propose_ticket_reply` |
 | `finance` | `list_courses`, `income_summary` |
 | `content` | `list_courses`, `courses_without_lessons`, `propose_publish_course`, `add_course`, `add_video` |
-| `marketing` | `list_courses` |
+| `marketing` | `list_courses`, `propose_newsletter`, `newsletter_stats` |
 | `security` | `list_courses`, `propose_offboard_staff` |
 | `coder` | `list_courses` |
 
@@ -31,6 +31,8 @@ arguments may name a customer (`list_members`, `propose_disable_customer`, `prop
 | `propose_disable_customer` | asks Support to disable a customer (by e-mail); nothing changes until someone of Support approves. Erasing is never an MCP action (#94) |
 | `propose_ticket_reply` | asks Support to send a reply to ticket T-n (`asksCustomer` = it waits for them); nothing is sent until someone of Support approves or edits it on the ticket (#98) |
 | `propose_offboard_staff` | asks an Admin to offboard an employee who left (by work e-mail); nothing changes until an Admin approves (#95) |
+| `propose_newsletter` | drafts this month's newsletter like the Marketing agent (new courses, a lesson, real prices); nothing is sent until someone of Marketing approves or edits it (#102). One a month, any day (the agent's draft of that month is then this one) |
+| `newsletter_stats` | the last 12 newsletters: date, subject, sent, unsubscribes in the week after; no addresses (#102) |
 | `add_course` | new course with a level, **always a draft** |
 | `add_video` | a lesson: duration `05:30`, optional chapters (`00:00 Intro` per line), position (default: at the end), "being generated" |
 

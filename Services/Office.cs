@@ -33,7 +33,7 @@ public class Office
         ("reception", "Reception", null, "/Admin/Orders"),
         ("support", "Support", StaffService.Support, "/Admin/Tickets"),
         ("content", "Content", StaffService.Content, "/Admin/Courses"),
-        ("marketing", "Marketing", StaffService.Marketing, null),
+        ("marketing", "Marketing", StaffService.Marketing, "/Admin/Newsletter"),   // #87
         ("finance", "Finance", StaffService.Finance, "/Admin/Finance"),
         ("approvals", "Approvals", null, "/Admin/Approvals"),
         ("it", "IT and security", StaffService.IT, "/Admin/Audit"),

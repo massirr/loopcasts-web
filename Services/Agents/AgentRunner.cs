@@ -16,7 +16,7 @@ public class AgentRunner : BackgroundService
 {
     /// Every agent of the site. Add a new one here (and its own file + tests).
     public static readonly AgentDef[] All = [ContentAgent.Definition, CustomerServiceAgent.Definition, FinanceAgent.Definition,
-        SecurityAgent.Definition, CoderAgent.Definition];
+        SecurityAgent.Definition, CoderAgent.Definition, MarketingAgent.Definition];
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<AgentRunner> _logger;

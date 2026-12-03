@@ -53,7 +53,7 @@
                         }
                         @if (action?.EditPage?.Invoke(p) is { } edit)
                         {
-                            <p class="small"><a href="@edit">Change it first: edit and send it on the ticket page</a></p>
+                            <p class="small"><a href="@edit">Change it first: edit it and send it yourself</a></p>
                         }
                         <form method="post" asp-page-handler="Approve" asp-route-id="@p.Id">
                             <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @Title(p), @Model.Names[p.Id]">Approve</button>

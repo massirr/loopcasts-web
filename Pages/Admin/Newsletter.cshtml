@@ -19,7 +19,13 @@
         <span class="muted">@c.Waiting waiting for their confirmation click, @c.Unsubscribed unsubscribed. A disabled customer gets nothing.</span>
     </p>
 
+    @if (Model.DraftMonth is not null)
+    {
+        <p class="flash flash-info"><span>The Marketing agent's draft for @Model.DraftMonth. Change what you like, then send it: the draft then leaves Approvals.</span></p>
+    }
+
     <form method="post" class="form form-wide card" data-confirm="Send this newsletter to @c.Subscribed subscriber@(c.Subscribed == 1 ? "" : "s") now? It can't be undone.">
+        @if (Model.DraftId is { } draftId) { <input type="hidden" name="DraftId" value="@draftId" /> }
         <div class="field">
             <label for="nl-subject">Subject</label>
             <input id="nl-subject" name="Subject" value="@Model.Subject" maxlength="@Newsletter.SubjectMax" required />
