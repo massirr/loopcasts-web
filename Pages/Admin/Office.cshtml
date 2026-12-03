@@ -7,7 +7,7 @@
 <div class="page admin">
     <header class="page-head">
         <h1>Office</h1>
-        <p>Every department, its people and its agents, live. Click a room or an agent to see what it is doing.</p>
+        <p>Every department, its agents and what waits for a person, live. Click a card, a row or an agent to see more.</p>
     </header>
 
     <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")">
@@ -22,15 +22,16 @@
         <aside class="office-side">
             <section class="card card-tight office-panel" id="office-panel" aria-live="polite" aria-labelledby="panel-title">
                 <h2 id="panel-title" class="small muted">Details</h2>
-                <p class="muted">Click a room or an agent (or a name in the list below).</p>
-            </section>
-            <section aria-labelledby="list-title">
-                <h2 id="list-title">Who is doing what</h2>
-                <ul class="office-list" id="office-list" role="list"><li class="muted">Loading…</li></ul>
-                <noscript><p>This page needs JavaScript. The same information is on Dashboard, Agents and Approvals.</p></noscript>
-                <p class="small muted" id="office-updated"></p>
+                <p class="muted">Click a card, a row or an agent (here or in the board below).</p>
             </section>
         </aside>
+        @* #129: the board as a table, rows = departments, columns = stages: the accessible version of the 3D board *@
+        <section class="office-board" aria-labelledby="list-title">
+            <h2 id="list-title">The board</h2>
+            <div id="office-list"><p class="muted">Loading…</p></div>
+            <noscript><p>This page needs JavaScript. The same information is on Dashboard, Agents and Approvals.</p></noscript>
+            <p class="small muted" id="office-updated"></p>
+        </section>
     </div>
 </div>
 

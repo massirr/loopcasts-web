@@ -247,4 +247,19 @@ public class OfficeTests
         var json = JsonSerializer.Serialize(view.Lanes);
         Assert.All(new[] { "@", "Bo Peeters", "Ann", "unacceptable", "149", "some-login-id", "Pieter", pieter.Id }, s => Assert.DoesNotContain(s, json));
     }
+
+    [Fact]   // #129 criterion 4: the board is a table of the same rows and columns, filled from the JSON as text; phones and
+             // reduced motion get only that table (no 3D stage)
+    public void Page_ListIsTheBoard_StageHiddenOnPhones()
+    {
+        var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml"));
+        var css = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml.css"));
+        var js = File.ReadAllText(Web("js", "office.js"));
+        Assert.Contains("<section class=\"office-board\" aria-labelledby=\"list-title\">", page);
+        Assert.Contains("<div id=\"office-list\">", page);
+        Assert.Contains("@media (max-width: 720px), (prefers-reduced-motion: reduce) { .office-stage", css);
+        Assert.Contains("state.lanes.map(lane =>", js);
+        Assert.Contains("...state.columns.map(col =>", js);
+        Assert.DoesNotContain("innerHTML", js);   // data only as text
+    }
 }

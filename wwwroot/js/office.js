@@ -72,12 +72,17 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { la
 start();
 
 // ---------- the list (the accessible version) and the side panel ----------
+// #129: the board as a table: a row per department (its agents' lights in the row header), a column per stage.
 const linkButton = (text, kind, key) => {
     const b = el('button', { type: 'button', className: 'linkish', textContent: text, onclick: () => select(kind, key) });
     Object.assign(b.dataset, { kind, key });   // dataset itself is read-only: fill it, don't replace it
     return b;
 };
 const stateText = a => el('span', { className: `state-${a.state}`, textContent: WORDS[a.state] ?? a.state });
+const light = a => el('span', { className: `status state-${a.state}`, textContent: WORDS[a.state] ?? a.state });
+const cardId = (lane, card) => `${lane.key}/${card.key}`;   // a key is unique within its row
+const pageName = link => link.split('?')[0].split('/').pop();   // "/Admin/Ticket?id=3" → "Ticket"
+const columnName = key => state.columns.find(c => c.key === key)?.name ?? key;
 
 // rebuild a box; a button focused inside it gets the focus back (keyboard users don't lose their place)
 function keepFocus(box, kids) {
@@ -87,54 +92,82 @@ function keepFocus(box, kids) {
 }
 
 function renderList() {
-    const sig = JSON.stringify([state.rooms, state.people, state.agents.map(a => [a.key, a.state, a.room])]);
+    const sig = JSON.stringify([state.columns, state.lanes]);
     if (sig === listSig) return;   // unchanged: keep the DOM (and the keyboard focus) as it is
     listSig = sig;
-    keepFocus(list, state.rooms.map(room => {
-        const people = state.people.filter(p => p.room === room.key);
-        const agents = state.agents.filter(a => a.room === room.key);
+    const head = el('tr', {}, el('th', { scope: 'col', textContent: 'Department' }),
+        ...state.columns.map(c => el('th', { scope: 'col', textContent: c.name })));
+    const rows = state.lanes.map(lane => {
         const key = el('span', { className: 'key' });
-        key.style.background = COLOR[room.key];
-        return el('li', {}, key, linkButton(room.name, 'room', room.key), ` ${room.work}`,
-            people.length + agents.length > 0 && el('ul', {},
-                ...people.map(p => el('li', { textContent: p.waiting ? `${p.name}: ${plural(p.waiting, 'approval', 'approvals')} waiting` : p.name })),
-                ...agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ': ', stateText(a)))));
-    }));
+        key.style.background = COLOR[lane.key];
+        return el('tr', {},
+            el('th', { scope: 'row' }, key, linkButton(lane.name, 'lane', lane.key),
+                lane.agents.length > 0 && el('ul', { className: 'board-lights' },
+                    ...lane.agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ' ', light(a))))),
+            ...state.columns.map(col => {
+                const cards = lane.cards.filter(c => c.column === col.key), more = lane.more[col.key] ?? 0;
+                const cell = el('td', {});
+                cell.dataset.col = col.name;   // the column's name above the cell on phones (CSS)
+                if (cards.length) cell.append(el('ul', {}, ...cards.map(c => el('li', { className: 'board-card' },
+                    el('span', {}, c.failed && el('strong', { className: 'state-failing', textContent: 'Failed: ' }),
+                        linkButton(c.label, 'card', cardId(lane, c))),
+                    el('span', { className: 'small', textContent: c.detail })))));
+                if (more) cell.append(el('p', { className: 'small muted board-more', textContent: `${more} more` }));
+                return cell;
+            }));
+    });
+    keepFocus(list, [el('div', { className: 'table-scroll' },
+        el('table', { className: 'table table-dense board' }, el('thead', {}, head), el('tbody', {}, ...rows)))]);
 }
 
 function select(kind, key) {
-    selected = { kind, key };
+    selected = { kind: kind === 'room' ? 'lane' : kind, key };   // the 3D office still says "room" (#129 step 3 replaces it)
     panelSig = '';
     renderPanel();
 }
 
+function find() {
+    if (selected.kind === 'agent') return state.agents.find(a => a.key === selected.key);
+    if (selected.kind === 'lane') return state.lanes.find(l => l.key === selected.key);
+    const [laneKey, ...rest] = selected.key.split('/'), lane = state.lanes.find(l => l.key === laneKey);
+    const card = lane?.cards.find(c => c.key === rest.join('/'));
+    return card && { lane, card };
+}
+
 function renderPanel() {
     if (!selected || !state) return;
-    const thing = (selected.kind === 'room' ? state.rooms : state.agents).find(x => x.key === selected.key);
-    const here = x => x.room === selected.key;
-    const inRoom = selected.kind === 'room' && [state.people.filter(here), state.agents.filter(here).map(a => [a.name, a.state])];
-    const sig = JSON.stringify([selected, thing, inRoom]);   // only what this panel shows
+    const thing = find();
+    const sig = JSON.stringify([selected, thing]);   // only what this panel shows
     if (sig === panelSig) return;   // aria-live: only announce real changes
     panelSig = sig;
-    const kids = !thing ? [el('p', { textContent: 'This is no longer in the office.' })]
-        : selected.kind === 'room' ? roomPanel(thing) : agentPanel(thing);
+    const kids = !thing ? [el('p', { textContent: 'This is no longer on the board.' })]
+        : selected.kind === 'lane' ? lanePanel(thing) : selected.kind === 'agent' ? agentPanel(thing) : cardPanel(thing);
     keepFocus(panel, [el('h2', { id: 'panel-title', className: 'small muted', textContent: 'Details' }), ...kids.filter(Boolean)]);
 }
 
-function roomPanel(room) {
-    const people = state.people.filter(p => p.room === room.key);
-    const agents = state.agents.filter(a => a.room === room.key);
+function lanePanel(lane) {
+    const counts = state.columns.map(c => [c, lane.cards.filter(x => x.column === c.key).length + (lane.more[c.key] ?? 0)])
+        .filter(([, n]) => n > 0).map(([c, n]) => `${c.name}: ${n}`);
     return [
-        el('h3', { textContent: room.name }),
-        el('p', { textContent: room.work }),
-        people.length > 0 && el('p', { textContent: `People: ${people.map(p => p.name).join(', ')}` }),
-        agents.length > 0 && el('ul', {}, ...agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ': ', stateText(a)))),
-        room.link && el('p', {}, el('a', { href: room.link, textContent: `Open ${room.link.split('/').pop()}` })),   // the page's name
+        el('h3', { textContent: lane.name }),
+        el('p', { textContent: counts.length ? counts.join(', ') : 'Nothing open, nothing done today.' }),
+        lane.agents.length > 0 && el('ul', {}, ...lane.agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ': ', stateText(a)))),
+        lane.link && el('p', {}, el('a', { href: lane.link, textContent: `Open ${pageName(lane.link)}` })),
+    ];
+}
+
+function cardPanel({ lane, card }) {
+    return [
+        el('h3', { textContent: card.label }),
+        el('p', {}, card.failed && el('strong', { className: 'state-failing', textContent: 'Failed. ' }),
+            `${columnName(card.column)} in ${lane.name}.`),
+        el('p', { textContent: card.detail }),
+        el('p', {}, card.link ? el('a', { href: card.link, textContent: `Open ${pageName(card.link)}` }) : linkButton(lane.name, 'lane', lane.key)),
     ];
 }
 
 function agentPanel(a) {
-    const approvals = state.rooms.find(r => r.key === 'approvals')?.link;
+    const approvals = state.lanes.find(l => l.key === 'approvals')?.link;
     return [
         el('h3', { textContent: a.name }),
         el('p', {}, stateText(a), `. Works for ${a.owner}.`),

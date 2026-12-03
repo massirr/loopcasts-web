@@ -17,9 +17,26 @@
 .office-panel { min-height: 120px; }
 .office ::deep .office-panel h3 { margin: 0; overflow-wrap: anywhere; }
 .office ::deep .office-panel p, .office ::deep .office-panel ul { margin: 0; }
-.office-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.office ::deep .office-list ul { display: grid; gap: 2px; margin: 4px 0 0; padding-left: 16px; font-size: .9rem; }
-.office ::deep .office-list > li { min-width: 0; overflow-wrap: anywhere; }
+/* #129: the board (list version). Rows = departments, columns = stages; on phones each row stacks, empty cells hide. */
+.office-board { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; }
+.office-board h2 { margin: 0; }
+.office ::deep .board th, .office ::deep .board td { white-space: normal; min-width: 150px; }
+.office ::deep .board tbody th { min-width: 190px; color: var(--ink); font-size: 1rem; }
+.office ::deep .board ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.office ::deep .board-lights { margin-top: 6px !important; font-size: .875rem; font-weight: 400; }
+.office ::deep .board-card { display: grid; gap: 0; min-width: 0; overflow-wrap: anywhere; }
+.office ::deep .board-card .small { color: var(--ink-2); }
+.office ::deep .board-more { margin: 6px 0 0; }
+@media (max-width: 720px) {
+    .office ::deep .board, .office ::deep .board tbody, .office ::deep .board tr,
+    .office ::deep .board th, .office ::deep .board td { display: block; min-width: 0; }
+    .office ::deep .board thead { display: none; }
+    .office ::deep .board tr { border-bottom: 1px solid var(--line); }
+    .office ::deep .board th, .office ::deep .board td { border: 0; padding: 8px 14px; }
+    .office ::deep .board td:empty { display: none; }
+    .office ::deep .board td::before { content: attr(data-col); display: block; margin-bottom: 4px; color: var(--ink-2);
+        font-size: .875rem; font-weight: 600; }
+}
 .office ::deep .linkish { padding: 0; border: 0; background: none; color: var(--enamel); font: inherit; font-weight: 600;
     text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .office ::deep .linkish:focus-visible { outline: 2px solid var(--enamel); outline-offset: 2px; }
