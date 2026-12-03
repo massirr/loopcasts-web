@@ -20,6 +20,9 @@ public class McpReader
     public McpReader(IConfiguration config, AppDbContext db, ILoggerFactory loggers) =>
         (_config, _db, _loggers) = (config, db, loggers);
 
+    /// A server is set up (Url): the caller may try it before its own fallback, without an audit line for "not configured".
+    public bool Configured(string server) => !string.IsNullOrEmpty(_config[$"Agents:Mcp:{server}:Url"]);
+
     public async Task<string?> ReadAsync(string actor, string server, string tool, IReadOnlyDictionary<string, object?>? args = null)
     {
         var section = _config.GetSection($"Agents:Mcp:{server}");

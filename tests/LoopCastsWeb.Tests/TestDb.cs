@@ -16,8 +16,9 @@ public static class TestDb
     /// The app's services (Identity, PaymentService, ...) on an in-memory database, like Program.cs registers them.
     /// stripe / n8n / claude: fake HTTP endpoints (null = not configured, like a dev machine without user-secrets).
     /// config: extra settings, e.g. { ["N8n:WebhookUrl"] = "https://n8n.test/webhook/x" }.
+    /// github (#106): fake GitHub API; GitHub stays off without config["GitHub:Repo"].
     public static ServiceProvider Services(HttpMessageHandler? stripe = null, HttpMessageHandler? n8n = null,
-        Dictionary<string, string?>? config = null, HttpMessageHandler? claude = null)
+        Dictionary<string, string?>? config = null, HttpMessageHandler? claude = null, HttpMessageHandler? github = null)
     {
         var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();   // the in-memory db exists as long as this connection is open
@@ -48,6 +49,8 @@ public static class TestDb
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(config ?? []).Build());
         var n8nClient = services.AddHttpClient<N8nNotifier>();
         if (n8n is not null) n8nClient.ConfigurePrimaryHttpMessageHandler(() => n8n);
+        var githubClient = services.AddHttpClient<GitHub>(c => c.BaseAddress = new Uri("https://api.github.com/"));
+        if (github is not null) githubClient.ConfigurePrimaryHttpMessageHandler(() => github);
         var client = services.AddHttpClient<StripeService>(c =>
         {
             c.BaseAddress = new Uri("https://api.stripe.com/v1/");

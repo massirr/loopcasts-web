@@ -24,7 +24,7 @@ public static class CustomerServiceAgent
         Instructions: "Read every new ticket and draft a short, friendly and factual answer for Lotte from our public "
             + "information and the customer's own plans and invoices. Never promise a refund: Finance decides. "
             + "When the question is unclear or the customer is angry, leave it to a person.",
-        Trigger: new(DailyAt: new TimeOnly(8, 30), OnEvent: Event),   // the daily run catches what an event missed
+        Trigger: new(DailyAt: new TimeOnly(8, 30), OnEvents: [Event]),   // the daily run catches what an event missed
         Actions: ["ticket.reply"],
         Run: RunAsync);
 

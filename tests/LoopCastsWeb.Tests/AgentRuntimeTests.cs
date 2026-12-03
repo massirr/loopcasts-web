@@ -71,8 +71,8 @@ public class AgentRuntimeTests
     public async Task Event_RunsOnlyTheAgentsThatListen()
     {
         var (_, db, runner) = Setup();
-        var listener = TestAgent(_ => Task.CompletedTask) with { Key = "listener", Trigger = new(OnEvent: "TicketCreated") };
-        var other = TestAgent(_ => Task.CompletedTask) with { Key = "other", Trigger = new(OnEvent: "PaymentReceived") };
+        var listener = TestAgent(_ => Task.CompletedTask) with { Key = "listener", Trigger = new(OnEvents: ["TicketCreated"]) };
+        var other = TestAgent(_ => Task.CompletedTask) with { Key = "other", Trigger = new(OnEvents: ["PaymentReceived"]) };
 
         await runner.Raise("TicketCreated", [listener, other]);
 

@@ -166,6 +166,7 @@ public static class SecurityAgent
             lines.Add(line);
         }
         if (lines.Count == 0) ctx.Log(AllClear);
+        if (findings.Any(f => f.Severity == Severity.High)) ctx.Signal(CoderAgent.SecurityHigh);   // #106: an issue for Tom
 
         var day = Dashboard.Today(ctx.NowUtc).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var subject = $"LoopCasts security check, {day}";
