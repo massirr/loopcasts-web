@@ -13,8 +13,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **Pinned issue #103 is complete.** Now **#129**: Admin › Office becomes a live swimlane board, 4 PRs (spec in
-  `docs/specs/`). Step 1 (data: `Office.Board` + `CardsAsync`, JSON `columns` + `lanes`) is in its PR; **Koze OKs the
-  data shape** first, then step 2 (list by row/column), 3 (static 3D board, drop the glb), 4 (robot arm).
+  `docs/specs/`). Done: 1 data (`Office.Board` + `CardsAsync`, JSON `columns` + `lanes`), 2 the board table
+  (office.js `renderList`). Next: 3 static 3D board (drop the glb), 4 robot arm. Koze said: build all, no approvals.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
