@@ -13,11 +13,9 @@
     <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")">
         <div class="office-view">
             <div class="office-stage" id="office-stage" aria-hidden="true">
-                <p class="small muted office-loading" id="office-loading">Loading the office…</p>
+                <p class="small muted office-loading" id="office-loading">Loading the board…</p>
                 <div class="office-labels" id="office-labels"></div>
             </div>
-            <p class="small muted office-credit">Office model: <a href="https://sketchfab.com/3d-models/isometric-office-d31464eed8044190911b221648aca432">Isometric office</a>
-                by Companion_Cube, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. People and robots are ours.</p>
         </div>
         <aside class="office-side">
             <section class="card card-tight office-panel" id="office-panel" aria-live="polite" aria-labelledby="panel-title">
@@ -34,12 +32,6 @@
         </section>
     </div>
 </div>
-
-@section Head {
-    @* #123: the three.js add-ons (GLTFLoader) import the bare name 'three'; this tells the browser which file that is.
-       In <head>: before any module script (the chat), or older browsers ignore it. <!script>: not .NET's import-map tag helper. *@
-    <!script type="importmap">{ "imports": { "three": "/lib/three/three.module.js" } }</!script>
-}
 
 @section Scripts {
     <script type="module" src="~/js/office.js" asp-append-version="true"></script>

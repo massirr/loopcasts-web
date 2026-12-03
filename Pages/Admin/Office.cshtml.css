@@ -1,18 +1,25 @@
-/* #105: the 3D office. Elements made by office.js carry no CSS-isolation attribute: reach them with ::deep. */
+/* #105/#129: the office board. Elements made by office.js carry no CSS-isolation attribute: reach them with ::deep. */
 .office { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 .office-view { display: grid; gap: 4px; min-width: 0; }
 .office-stage { position: relative; aspect-ratio: 3 / 2; min-width: 0; overflow: hidden;
     border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .office ::deep canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
 .office-labels { position: absolute; inset: 0; pointer-events: none; }
-.office-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }   /* #123: the 3 MB model */
-.office ::deep .office-label { position: absolute; transform: translate(-50%, -100%); padding: 2px 6px; border-radius: 4px;
-    border: 1px solid var(--line); background: rgb(255 255 255 / .92); font-size: 12px; line-height: 1.3; white-space: nowrap;
+.office-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
+/* #129: labels over the 3D board (HTML, so they stay sharp; office.js moves them every frame, text only) */
+.office ::deep .lbl { position: absolute; margin: 0; font-size: 11px; line-height: 1.2; white-space: nowrap;
     font-variant-numeric: tabular-nums; }
-.office ::deep .office-label strong { font-family: Archivo, sans-serif; font-weight: 800; }
-.office ::deep .office-badge { border-color: var(--ink); background: var(--sign); font-weight: 600; }
-.office ::deep .office-name { transform: translate(-50%, 2px); padding: 0 4px; border: 0; background: rgb(255 255 255 / .85);
-    font-size: 11px; }   /* under the feet, not over the figure; light pill: readable on the wooden floor */
+.office ::deep .lbl-col { transform: translate(-50%, -50%); font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
+.office ::deep .lbl-lane { transform: translate(0, -50%); font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
+.office ::deep .lbl-agent { transform: translate(0, -50%); max-width: var(--head-w, 150px); overflow: hidden; text-overflow: ellipsis; }
+.office ::deep .lbl-card { transform: translate(-50%, -55%); max-width: var(--card-w, 70px); overflow: hidden;
+    text-overflow: ellipsis; font-weight: 600; }
+.office ::deep .lbl-failed { color: #fff; }
+.office ::deep .lbl-more { transform: translate(-100%, -50%); color: var(--ink-2); }
+.office ::deep .lbl-check { transform: translate(-50%, -120%); display: grid; place-items: center; width: 22px; height: 22px;
+    border-radius: 50%; background: var(--ok); color: #fff; font-size: 14px; font-weight: 800;
+    animation: board-check 1.3s ease-out forwards; }
+@keyframes board-check { 0% { opacity: 0; scale: .6; } 15% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 .office-side { display: grid; gap: 20px; min-width: 0; }
 .office-panel { min-height: 120px; }
 .office ::deep .office-panel h3 { margin: 0; overflow-wrap: anywhere; }
@@ -48,6 +55,4 @@
 
 @media (max-width: 1180px) { .office { grid-template-columns: minmax(0, 1fr); } }   /* the stage needs ~600px */
 /* phones and reduced motion: the list only (same information, no moving canvas) */
-@media (max-width: 720px), (prefers-reduced-motion: reduce) { .office-stage, .office-credit { display: none; } }
-.office-stage[hidden] + .office-credit { display: none; }   /* no model shown (failed to load, no WebGL): no credit */
-.office-credit { margin: 0; }
+@media (max-width: 720px), (prefers-reduced-motion: reduce) { .office-stage { display: none; } }

@@ -10,10 +10,10 @@ using Microsoft.EntityFrameworkCore;
 namespace LoopCastsWeb.Services;
 
 /// <summary>
-/// #105: what the live 3D office (Admin › Office) shows, as one JSON that the page polls every few seconds.
-/// Everyone on the staff sees the whole office: rooms with their open work COUNTS, the people at their desks, the
-/// agents and their state. Instructions, runs and links only where the viewer may open the page (StaffService.MayOpen).
-/// No names of customers, no e-mails: counts and staff names only.
+/// #105/#129: what Admin › Office shows, as one JSON that the page polls every few seconds: the swimlane board (a row
+/// per department with its agents' lights, a card per open item or proposal of today) and the agents for the side panel.
+/// Everyone on the staff sees the whole board. Instructions, runs and links only where the viewer may open the page
+/// (StaffService.MayOpen). No names of customers, no e-mails: references only.
 /// </summary>
 public class Office
 {
@@ -23,12 +23,10 @@ public class Office
 
     public Office(AppDbContext db, AgentRunner runner, StaffService staff) => (_db, _runner, _staff) = (db, runner, staff);
 
-    public record Room(string Key, string Name, int Open, string Work, string? Link);
-    public record Person(string Name, string Room, int Waiting);
     public record Run(DateTime At, string Result, int Proposals);
-    public record Agent(string Key, string Name, string Owner, string Room, string DataRoom, string State, DateTime? LastRunAt,
+    public record Agent(string Key, string Name, string Owner, string State, DateTime? LastRunAt,
         int Pending, string? Instructions, List<Run> Runs, string? Link);
-    public record View(List<Room> Rooms, List<Person> People, List<Agent> Agents, List<Column> Columns, List<Lane> Lanes);
+    public record View(List<Agent> Agents, List<Column> Columns, List<Lane> Lanes);
 
     // #129: the swimlane board. A card is one item (a ticket, a course, an order...): its key stays the same while it
     // moves from To do to Done, so the page can animate the move. Labels are references only, never customer data.
@@ -41,13 +39,13 @@ public class Office
         [new("todo", "To do"), new("working", "Agent working"), new("waiting", "Waiting for a human"), new("done", "Done today")];
     public const int Cap = 8;   // cards per cell; the rest is counted in More
 
-    /// The lanes (the rooms without reception and coder: the coder agent's light sits in IT) from loose cards. One card
+    /// The lanes from loose cards. One card
     /// per key: open work wins (waiting > working > todo > done), and a failure anywhere makes it red. The runner doesn't
     /// say which item an agent holds, so while one of the lane's agents runs, the lane's whole To do is "Agent working".
     public static List<Lane> Board(List<(string Lane, Card Card)> cards, List<(string Lane, Light Light)> lights, Func<string, string?> link)
     {
         string[] order = ["waiting", "working", "todo", "done"];
-        return Rooms.Where(r => r.Key is not ("reception" or "coder")).Select(r =>
+        return Rows.Select(r =>
         {
             var agents = lights.Where(l => l.Lane == r.Key).Select(l => l.Light).ToList();
             var busy = agents.Any(a => a.State == "running");
@@ -65,90 +63,48 @@ public class Office
         }).ToList();
     }
 
-    /// The rooms (office.js draws them in this order) and the page each one links to. Coder = the coder agent (#106).
-    public static readonly (string Key, string Name, string? Department, string? Page)[] Rooms =
+    /// The board's rows (office.js draws them in this order) and the page each one links to. The coder agent (#106)
+    /// works for IT, so its light sits in that row.
+    public static readonly (string Key, string Name, string? Department, string? Page)[] Rows =
     [
-        ("reception", "Reception", null, "/Admin/Orders"),
         ("support", "Support", StaffService.Support, "/Admin/Tickets"),
         ("content", "Content", StaffService.Content, "/Admin/Courses"),
         ("marketing", "Marketing", StaffService.Marketing, "/Admin/Newsletter"),   // #87
         ("finance", "Finance", StaffService.Finance, "/Admin/Finance"),
         ("approvals", "Approvals", null, "/Admin/Approvals"),
         ("it", "IT and security", StaffService.IT, "/Admin/Audit"),
-        ("coder", "Coder", null, null),
     ];
 
-    /// A department's room; an Admin without a department sits by Approvals (they decide for everyone).
-    public static string RoomOf(string? department) => Rooms.FirstOrDefault(r => r.Department == department && department != null).Key ?? "approvals";
-
-    public static string HomeOf(AgentDef agent) => agent.Key == "coder" ? "coder" : RoomOf(agent.Department);
-
-    /// Where an agent walks while it works: the room of its data. The course catalogue is what customers see.
-    /// The customer service agent reads the customer's plans and invoices (the orders desk) for its drafts.
-    private static readonly Dictionary<string, string> DataRooms = new() { ["content"] = "reception", ["customer-service"] = "reception" };
-
-    private static string Count(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
+    /// A department's row; Admin decisions (an offboarding, #95) go to Approvals.
+    public static string RowOf(string? department) => Rows.FirstOrDefault(r => r.Department == department && department != null).Key ?? "approvals";
 
     public async Task<View> LoadAsync(ClaimsPrincipal user, DateTime nowUtc)
     {
         var fresh = nowUtc.AddDays(-Approvals.DaysValid);   // older pending ones are expired (the inbox marks them)
-        var pending = await _db.Proposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Pending && p.CreatedAt >= fresh)
-            .Select(p => new { p.Department, p.ProposedBy }).ToListAsync();
-        int Waiting(string? department) => department is null ? pending.Count : pending.Count(p => p.Department == department);
-
-        // The work each room has open (the same rules as the dashboard and the pages they link to)
-        List<Finance.Mismatch> mismatches;
-        var own = new Dictionary<string, (int N, string Text)>
-        {
-            ["reception"] = (await _db.Orders.CountAsync(o => !o.IsPaid), "order(s) waiting for payment"),
-            ["support"] = (await _db.Tickets.CountAsync(t => t.Status == TicketStatus.New), "ticket(s) waiting for us"),
-            ["content"] = (await CourseCatalogue.WithoutLessons(_db.Courses).CountAsync(), "course(s) without lessons"),
-            ["finance"] = ((mismatches = await Finance.MismatchesAsync(_db)).Count, "Stripe mismatch(es)"),
-            ["approvals"] = (pending.Count, "proposal(s) waiting"),
-        };
-        var rooms = Rooms.Select(r =>
-        {
-            var parts = new List<(int N, string Text)>();
-            if (own.TryGetValue(r.Key, out var work)) parts.Add(work);
-            if (r.Department is not null) parts.Add((Waiting(r.Department), "approval(s) waiting"));
-            var open = parts.Where(p => p.N > 0).ToList();
-            return new Room(r.Key, r.Name, open.Sum(p => p.N),
-                open.Count == 0 ? "Nothing open" : string.Join(", ", open.Select(p => $"{p.N} {p.Text}")),
-                r.Page is { } page && StaffService.MayOpen(user, page) ? page : null);
-        }).ToList();
-
-        var staff = await _staff.ListAsync();
-        var people = staff.Where(p => !p.AccessOff).Select(p =>
-        {
-            var department = p.Roles.FirstOrDefault(r => r != StaffService.Admin);
-            return new Person(p.Name, RoomOf(department), Waiting(department));
-        }).ToList();
+        var pendingBy = await _db.Proposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Pending && p.CreatedAt >= fresh)
+            .Select(p => p.ProposedBy).ToListAsync();
 
         var seeAgents = StaffService.MayOpen(user, "/Admin/Agents");
         var agents = new List<Agent>();
         var statuses = await _runner.StatusAsync(_db, nowUtc);
         foreach (var s in statuses)
         {
-            var def = AgentRunner.Find(s.Key)!;
             var runs = !seeAgents ? [] : (await _db.AgentRuns.AsNoTracking().Where(r => r.Agent == s.Key)
                     .OrderByDescending(r => r.Id).Take(3).ToListAsync())
                 .Select(r => new Run(DateTime.SpecifyKind(r.StartedAt, DateTimeKind.Utc), AgentRunner.Describe(r), r.Proposals)).ToList();
-            var home = HomeOf(def);
-            agents.Add(new(s.Key, s.Name, s.Owner, home, DataRooms.GetValueOrDefault(s.Key, home), s.State, s.LastRunAt,
-                pending.Count(p => p.ProposedBy == $"agent: {s.Name}"), seeAgents ? s.Instructions : null, runs,
-                seeAgents ? "/Admin/Agents" : null));
+            agents.Add(new(s.Key, s.Name, s.Owner, s.State, s.LastRunAt, pendingBy.Count(by => by == $"agent: {s.Name}"),
+                seeAgents ? s.Instructions : null, runs, seeAgents ? "/Admin/Agents" : null));
         }
 
-        var lights = statuses.Select(s => (RoomOf(s.Department), new Light(s.Key, s.Name, s.State))).ToList();
-        return new(rooms, people, agents, Columns, Board(await CardsAsync(user, nowUtc, mismatches, staff), lights, page => LinkFor(user, page)));
+        var lights = statuses.Select(s => (RowOf(s.Department), new Light(s.Key, s.Name, s.State))).ToList();
+        return new(agents, Columns, Board(await CardsAsync(user, nowUtc), lights, page => LinkFor(user, page)));
     }
 
     /// A page (with its query) only for someone who may open it.
     private static string? LinkFor(ClaimsPrincipal user, string? page) => page is not null && StaffService.MayOpen(user, page.Split('?')[0]) ? page : null;
 
     /// #129: every open item and every proposal of today as a loose card (Board merges them). "Today" = the Brussels day.
-    private async Task<List<(string Lane, Card Card)>> CardsAsync(ClaimsPrincipal user, DateTime nowUtc,
-        List<Finance.Mismatch> mismatches, List<StaffService.Person> staff)
+    private async Task<List<(string Lane, Card Card)>> CardsAsync(ClaimsPrincipal user, DateTime nowUtc)
     {
         var since = Schedule.StartUtc(Schedule.Today(nowUtc));
         var cards = new List<(string Lane, Card Card)>();
@@ -171,6 +127,7 @@ public class Office
 
         // Finance: a Stripe payment without invoice is its order (#99); the other mismatches have no order, their text
         // (amounts, invoice numbers) stays on Admin › Finance and only gives the card a stable key
+        var mismatches = await Finance.MismatchesAsync(_db);
         var paymentIds = mismatches.Select(m => m.StripeId).OfType<string>().ToList();
         var orderOf = await _db.Orders.AsNoTracking().Where(o => o.PaymentId != null && paymentIds.Contains(o.PaymentId))
             .ToDictionaryAsync(o => o.PaymentId!, o => o.Id);
@@ -200,6 +157,7 @@ public class Office
             .Where(a => a.Action == "proposal.failed" && a.Actor == "system" && a.At >= since).Select(a => a.Target).ToListAsync()).ToHashSet();
         var courseIds = proposals.Where(p => p.Type.StartsWith("course.")).Select(p => int.TryParse(p.Target, out var id) ? id : 0).ToList();
         var titles = await _db.Courses.AsNoTracking().Where(c => courseIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id.ToString(), c => c.Title);
+        List<StaffService.Person>? staff = null;   // only read when an Admin sees an offboarding
         foreach (var p in proposals)
         {
             var name = Approvals.Catalogue.TryGetValue(p.Type, out var action) ? action.Title : p.Type;
@@ -210,7 +168,7 @@ public class Office
                 "order.markpaid" => ($"order:{p.Target}", $"Order {p.Target}"),
                 MarketingAgent.SendAction => ($"newsletter:{p.Target}", $"Newsletter {p.Target}"),
                 "staff.offboard" => ($"proposal:{p.Id}", Approvals.MayDecide(user, p)   // a leaver's name only for who decides
-                    ? staff.FirstOrDefault(s => s.User.Id == p.Target)?.Name ?? "An employee" : "An employee"),
+                    ? (staff ??= await _staff.ListAsync()).FirstOrDefault(s => s.User.Id == p.Target)?.Name ?? "An employee" : "An employee"),
                 CoderAgent.DoneAction or CoderAgent.CloseAction => ($"issue:{p.Target}", $"Issue #{p.Target}"),
                 _ => ($"proposal:{p.Id}", name),   // a customer's account (no name on the board), a new GitHub issue
             };
@@ -222,7 +180,7 @@ public class Office
                 _ when followUpFailed.Contains($"proposal {p.Id}") => ("done", $"{name}: approved, but what had to follow failed (Audit log)", true),
                 _ => ("done", $"{name}: approved", false),
             };
-            cards.Add((RoomOf(p.Department), new(key, label, column, failed, detail,
+            cards.Add((RowOf(p.Department), new(key, label, column, failed, detail,
                 Approvals.MayDecide(user, p) ? LinkFor(user, "/Admin/Approvals") : null)));   // their inbox only lists their own
         }
         return cards;

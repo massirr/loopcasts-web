@@ -1,6 +1,6 @@
-// #105: the live 3D office (Admin › Office). Polls the page's State JSON every few seconds while the tab is visible,
-// draws rooms, people and agents with three.js (vendored in wwwroot/lib/three) and keeps the list beside it in sync.
-// The list is the accessible version (keyboard, screen readers); phones and reduced motion only get the list (CSS
+// #105/#129: Admin › Office, a live swimlane board. Polls the page's State JSON every few seconds while the tab is
+// visible, draws the board in 3D with three.js (vendored in wwwroot/lib/three) and keeps the table under it in sync.
+// The table is the accessible version (keyboard, screen readers); phones and reduced motion only get the table (CSS
 // hides the stage, so three.js isn't even downloaded). All data goes into the page as text (textContent), never as HTML.
 const root = document.getElementById('office');
 const stage = document.getElementById('office-stage');
@@ -11,10 +11,9 @@ const updated = document.getElementById('office-updated');
 const POLL_MS = 4000;
 const IDLE_MS = 15 * 60 * 1000;   // a forgotten tab stops asking (Azure F1 CPU minutes, and the login doesn't stay alive)
 
-// loopcasts-ui colours, one per department (never the course-level colours); neutral tones for shared rooms
+// loopcasts-ui colours, one per department (never the course-level colours); a neutral tone for Approvals
 const COLOR = {
-    reception: '#d4d9d2', support: '#1f5f8b', content: '#f2c230', marketing: '#b7791f',
-    finance: '#2f8a5b', approvals: '#5a6573', it: '#17202a', coder: '#9aa59a',
+    support: '#1f5f8b', content: '#f2c230', marketing: '#b7791f', finance: '#2f8a5b', approvals: '#5a6573', it: '#17202a',
 };
 const WORDS = { running: 'working', failing: 'failed on its last run', paused: 'paused', idle: 'idle' };
 
@@ -52,7 +51,7 @@ async function poll() {
         // the stage shows (wide screen, motion allowed): load three.js now, not before, so the list never waits for it
         if (!starting3d && getComputedStyle(stage).display !== 'none')
             starting3d = start3d(state).then(s => { scene3d = s; s?.update(null, state); })
-                .catch(() => { stage.hidden = true; })   // no model, no three.js or a first draw that fails: the list stays
+                .catch(() => { stage.hidden = true; })   // no three.js, no WebGL or a first draw that fails: the table stays
                 .finally(() => document.getElementById('office-loading')?.remove());
         scene3d?.update(prev, state);
         updated.textContent = `Updated at ${new Date().toLocaleTimeString('en-GB')}. Refreshes every few seconds.`;
@@ -121,7 +120,7 @@ function renderList() {
 }
 
 function select(kind, key) {
-    selected = { kind: kind === 'room' ? 'lane' : kind, key };   // the 3D office still says "room" (#129 step 3 replaces it)
+    selected = { kind, key };
     panelSig = '';
     renderPanel();
 }
@@ -179,47 +178,43 @@ function agentPanel(a) {
     ];
 }
 
-// ---------- the 3D office ----------
-// #123: the floor is "Isometric office" by Companion_Cube (CC-BY-4.0, credit in wwwroot/models/README.md). Where each
-// room is in it, in model units on the floor [x, z], measured once from a top view: `sign` = its label ([x, z, height],
-// placed so no label covers a figure or a waiting badge; checked with all six agents at 1150-1700 px), `people` = chairs at its desks,
-// `bot` = where its agent stands, `work` = where an agent reads that room's data (default: `bot`), `door` = the way out
-// to the front aisle (z 6.3), so walking robots follow the aisles instead of crossing desks and glass.
-const MODEL = '/models/isometric-office.glb';
-const AREA = {
-    reception: { sign: [-1.8, 4.9], people: [[-0.7, 4.9]], bot: [-2.2, 5.6], door: [[-2.2, 6.3]] },
-    support: { sign: [-1.0, 1.4], people: [[-2.3, 1.4], [-0.8, 0.8], [-1.1, 2.4]], bot: [-2.9, 1.9], door: [[-2.9, 6.3]] },
-    content: { sign: [-8.2, 4.1], people: [[-6.4, 3.9], [-8.2, 3.5], [-7.4, 5.1]], bot: [-8.3, 4.8], door: [[-8.3, 5.9], [-6.6, 6.3]] },
-    marketing: { sign: [-4.0, 3.2], people: [[-5.3, 3.4], [-4.1, 5.4]], bot: [-3.6, 4.4], door: [[-3.3, 6.3]] },
-    finance: { sign: [-3.3, 7.4, 2.4], people: [[-3.9, 9.3]], bot: [-5.0, 7.8], work: [-5.0, 9.4], door: [[-4.5, 7.4], [-4.3, 6.3]] },
-    approvals: { sign: [-7.6, 8.6], people: [[-6.1, 8.3], [-6.4, 9.3]], bot: [-7.75, 7.35], door: [[-7.75, 6.3]] },
-    it: { sign: [-8.4, 0.8], people: [[-8.4, 0.4]], bot: [-9.3, 1.2], work: [-7.3, 1.45], door: [[-9.0, 1.45], [-8.0, 2.3], [-9.0, 2.3], [-9.0, 6.3]] },
-    coder: { sign: [-4.3, 0.8], people: [[-5.1, 0.5], [-3.6, 0.8]], bot: [-4.6, 1.4], work: [-3.4, 1.9], door: [[-4.3, 2.2], [-2.9, 2.2], [-2.9, 6.3]] },
-};
-const SKIN = ['#f1c9a5', '#d9a77e', '#a86f4c', '#6e4630'], HAIR = ['#2b2118', '#6b4a2b', '#c89b52', '#17202a', '#8a3324'];
-const FACE_CAMERA = Math.PI / 4;   // the camera looks from the open front-right corner
+// ---------- the 3D board (#129) ----------
+// A board on a table, seen from the front and above: a row per department (its name and a light per agent on the
+// left), a column per stage, each card a thin box with a short HTML label. Board units; y is up, the board's top is 0.
+const HW = 3.8, CW = 2.9, RH = 1.9, TITLE = 0.9;      // header width, column width, row depth, the column titles' strip
+const CARD = [1.3, 0.08, 0.34];                        // a card: width, thickness, depth
+const LIGHT = { running: '#2f8a5b', failing: '#c0392b', paused: '#d4d9d2', idle: '#9aa59a' };
+const short = name => name.replace(/ agent$/, '');
 
 async function start3d(first) {
-    // fails (offline, blocked, no model): the caller hides the stage and the list stays
-    const [THREE, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('/lib/three/three.module.js'),
-        import('/lib/three/addons/loaders/GLTFLoader.js'), import('/lib/three/addons/libs/meshopt_decoder.module.js')]);
-    const office = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL);
+    // fails (offline, blocked): the caller hides the stage and the table stays
+    const THREE = await import('/lib/three/three.module.js');
     let renderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
-    catch { stage.hidden = true; return null; }                     // no WebGL: the list stays
+    catch { stage.hidden = true; return null; }                     // no WebGL: the table stays
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;   // soft shadows (PCF + radius, r187): what shows that cards and the arm stand on the board
     stage.prepend(renderer.domElement);
 
+    const rows = first.lanes.map(l => l.key), cols = first.columns.map(c => c.key);
+    const W = HW + cols.length * CW, X0 = -W / 2, XC = X0 + HW, Z0 = -rows.length * RH / 2;
+    const rowZ = key => Z0 + rows.indexOf(key) * RH;   // a row's back edge
+    const colX = key => XC + cols.indexOf(key) * CW;   // a column's left edge
+
     const scene = new THREE.Scene();
-    scene.add(office.scene);
-    const center = new THREE.Box3().setFromObject(office.scene).getCenter(new THREE.Vector3());
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb8bfb5, 2.2));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+    sun.position.set(-4, 14, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
+    sun.shadow.radius = 3;
+    scene.add(sun, sun.target);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    camera.position.copy(center).add(new THREE.Vector3(20, 20, 20));   // isometric, from the open corner
-    camera.lookAt(center);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x999999, 2.5));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    sun.position.set(3, 10, 6);
-    scene.add(sun);
+    const look = new THREE.Vector3(0, 0, -0.6);
+    const UP = 50 * Math.PI / 180;   // seen from the front, 50° above (turned, the rows slope and read worse)
+    camera.position.copy(look).add(new THREE.Vector3(0, Math.sin(UP), Math.cos(UP)).multiplyScalar(30));
+    camera.lookAt(look);
 
     // one material per colour and one geometry per size, shared: redrawing never makes new GPU buffers
     const materials = {}, boxes = {};
@@ -229,188 +224,150 @@ async function start3d(first) {
         m.position.set(x, y, z);
         return m;
     };
-    const floor = ([x, z]) => new THREE.Vector3(x, 0, z);
-    const labels = [];
+    const labels = new Set();
     const label = (className, pos, follow) => {
-        const e = el('div', { className: `office-label ${className}` });
-        labelsBox.append(e);
-        const l = { e, pos, follow };
-        labels.push(l);
+        const l = { e: el('div', { className: `lbl ${className}` }), pos, follow };
+        labelsBox.append(l.e);
+        labels.add(l);
         return l;
     };
-    const signs = {};
-    for (const room of first.rooms)
-        if (AREA[room.key]) {
-            const [x, z, y = 2.1] = AREA[room.key].sign;
-            signs[room.key] = label('', new THREE.Vector3(x, y, z));
-        }
+    const drop = l => { l.e.remove(); labels.delete(l); };
+    const pickable = [];   // what a click can hit: cells (a row), cards, lights (an agent)
+    const tag = (o, kind, key) => { o.userData = { kind, key }; pickable.push(o); return o; };
 
-    // the pile of proposals on the meeting table (Approvals)
-    const pile = new THREE.Group();
-    scene.add(pile);
-    let pileSize = -1;
-    const showPile = n => {
-        if (n === pileSize) return;
-        pileSize = n;
-        pile.clear();
-        for (let i = 0; i < Math.min(n, 12); i++)
-            pile.add(box(0.3, 0.025, 0.22, i % 2 ? '#ffffff' : '#f6f7f4', -7.0 + (i % 3) * 0.02, 0.79 + i * 0.03, 8.6));
-    };
+    // the table top, a white cell per row and stage (Waiting for a human in the sign colour), the titles
+    const D = rows.length * RH + TITLE;
+    const floor = box(W + 0.4, 0.3, D + 0.4, '#d4d9d2', 0, -0.15, Z0 - TITLE + D / 2);
+    floor.receiveShadow = true;
+    scene.add(floor);
+    for (const lane of first.lanes) {
+        const z = rowZ(lane.key) + RH / 2;
+        const cells = [tag(box(HW - 0.08, 0.02, RH - 0.08, '#f6f7f4', X0 + HW / 2, 0.01, z), 'lane', lane.key),
+            box(0.14, 0.03, RH - 0.08, COLOR[lane.key], X0 + 0.11, 0.015, z),
+            ...cols.map(col => tag(box(CW - 0.08, 0.02, RH - 0.08, col === 'waiting' ? '#f7ecc4' : '#eef1ec', colX(col) + CW / 2, 0.01, z), 'lane', lane.key))];
+        cells.forEach(c => { c.receiveShadow = true; });
+        scene.add(...cells);
+        label('lbl-lane', new THREE.Vector3(X0 + 0.35, 0.02, rowZ(lane.key) + 0.3)).e.textContent = lane.name;
+    }
+    for (const col of first.columns) label('lbl-col', new THREE.Vector3(colX(col.key) + CW / 2, 0.02, Z0 - TITLE / 2)).e.textContent = col.name;
 
-    // people: a voxel figure at a chair of their room, shirt in the department's colour, looks from their name
-    const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-    const makePerson = (name, color) => {
-        const h = hash(name), skin = SKIN[h % SKIN.length], hair = HAIR[(h >>> 3) % HAIR.length];
-        const fig = new THREE.Group();
-        fig.add(box(0.14, 0.5, 0.16, '#3a4350', -0.08, 0.25, 0), box(0.14, 0.5, 0.16, '#3a4350', 0.08, 0.25, 0),   // legs
-            box(0.42, 0.5, 0.24, color, 0, 0.75, 0),                                                             // shirt
-            box(0.1, 0.46, 0.14, color, -0.26, 0.74, 0), box(0.1, 0.46, 0.14, color, 0.26, 0.74, 0),             // arms
-            box(0.3, 0.3, 0.28, skin, 0, 1.16, 0),                                                               // head
-            box(0.32, 0.1, 0.3, hair, 0, 1.33, 0), box(0.32, 0.22, 0.06, hair, 0, 1.22, -0.14),                   // hair
-            box(0.05, 0.05, 0.02, '#17202a', -0.07, 1.18, 0.145), box(0.05, 0.05, 0.02, '#17202a', 0.07, 1.18, 0.145));  // eyes
-        return fig;
-    };
-    const people = new THREE.Group();
-    scene.add(people);
-    let peopleLabels = [], peopleSig = '';
-    const showPeople = list => {
-        people.clear();
-        peopleLabels.forEach(l => { l.e.remove(); labels.splice(labels.indexOf(l), 1); });
-        peopleLabels = [];
-        const perRoom = {};
-        for (const p of list) {
-            const area = AREA[p.room];
-            if (!area) continue;
-            const n = perRoom[p.room] = (perRoom[p.room] ?? 0) + 1;
-            const pos = floor(area.people[(n - 1) % area.people.length]);
-            pos.x += Math.floor((n - 1) / area.people.length) * 0.45;   // more people than chairs: stand beside
-            const fig = makePerson(p.name, COLOR[p.room]);
-            fig.position.copy(pos);
-            fig.rotation.y = FACE_CAMERA;
-            fig.userData = { kind: 'room', key: p.room };
-            people.add(fig);
-            if (p.waiting > 0) {   // names are in the list and the panel; here only the number waiting for them
-                const badge = label('office-badge', pos.clone().setY(1.75));
-                badge.e.textContent = String(p.waiting);
-                peopleLabels.push(badge);
-            }
-        }
+    // a light per agent in its row's header, its name and state word beside it
+    const lights = {};
+    const makeLight = (lane, i, key) => {
+        const z = rowZ(lane) + 0.8 + i * 0.45;
+        const mesh = tag(box(0.26, 0.26, 0.26, LIGHT.idle, X0 + 0.5, 0.13, z), 'agent', key);
+        mesh.castShadow = true;
+        scene.add(mesh);
+        return { mesh, label: label('lbl-agent', new THREE.Vector3(X0 + 0.8, 0.02, z + 0.05)) };
     };
 
-    // agents: a voxel robot in its department's colour; it walks the aisles with a card when it worked
-    const agents = {};
-    const makeAgent = (a, slot) => {
-        const fig = new THREE.Group();
-        const body = box(0.44, 0.4, 0.3, COLOR[a.room], 0, 0.42, 0);
-        const tip = box(0.08, 0.08, 0.08, '#f2c230', 0, 1.09, 0);   // red when its last run failed
-        const card = box(0.3, 0.22, 0.03, '#ffffff', 0, 0.45, 0.2);
-        fig.add(box(0.12, 0.22, 0.14, '#5a6573', -0.1, 0.11, 0), box(0.12, 0.22, 0.14, '#5a6573', 0.1, 0.11, 0),   // legs
-            body, box(0.1, 0.32, 0.12, '#9aa59a', -0.28, 0.44, 0), box(0.1, 0.32, 0.12, '#9aa59a', 0.28, 0.44, 0),  // arms
-            box(0.36, 0.28, 0.3, '#ffffff', 0, 0.78, 0),                                                          // head
-            box(0.07, 0.07, 0.02, '#17202a', -0.08, 0.8, 0.16), box(0.07, 0.07, 0.02, '#17202a', 0.08, 0.8, 0.16),  // eyes
-            box(0.03, 0.14, 0.03, '#5a6573', 0, 0.99, 0), tip, card);
-        fig.userData = { kind: 'agent', key: a.key };
-        const home = floor(AREA[a.room].bot).add(new THREE.Vector3(slot * 0.6, 0, 0));
-        fig.position.copy(home);
-        fig.rotation.y = FACE_CAMERA;
-        scene.add(fig);
-        const name = label('office-name', null, fig);
-        name.e.textContent = a.name;
-        return { fig, body, card, tip, home, queue: [], wait: 0, name };
+    // cards: two per line, four lines a cell (the server sends at most 8; the rest is "N more")
+    const cards = new Map(), more = {};
+    const slot = (lane, col, i) => new THREE.Vector3(colX(col) + CW / 2 + (i % 2 ? 0.68 : -0.68), 0.02, rowZ(lane) + 0.28 + Math.floor(i / 2) * 0.4);
+    const makeCard = (lane, id, at) => {
+        const group = tag(new THREE.Group(), 'card', id);
+        const body = box(...CARD, '#ffffff', 0, CARD[1] / 2, 0);
+        body.castShadow = true;
+        group.add(body, box(0.1, CARD[1] + 0.004, CARD[2], COLOR[lane], -CARD[0] / 2 + 0.06, CARD[1] / 2, 0));
+        group.position.copy(at);
+        group.scale.setScalar(0.01);   // pops in
+        scene.add(group);
+        return { id, group, body, target: at.clone(), label: label('lbl-card', null, group), look: '' };
     };
-    // a walk from one room to a point in another: out through its door, along the aisle, in through the other door
-    const route = (from, to, end) => from === to ? [end]
-        : [...AREA[from].door, ...[...AREA[to].door].reverse()].map(floor).concat([end]);
-    const walk = (f, from, to, end, card, wait) =>
-        f.queue.push(...route(from, to, end).map((p, i, all) => ({ to: p, card, wait: i === all.length - 1 ? wait : 0 })));
 
     function update(prev, next) {
-        for (const room of next.rooms) {
-            const sign = signs[room.key];
-            if (!sign) continue;
-            sign.e.replaceChildren(el('strong', { textContent: room.name }), ` ${room.open}`);
-            sign.e.title = room.work;
-        }
-        showPile(next.rooms.find(r => r.key === 'approvals')?.open ?? 0);
-        const sig = JSON.stringify(next.people);
-        if (sig !== peopleSig) { peopleSig = sig; showPeople(next.people); }
-
-        const perRoom = {};
-        next.agents.forEach(a => {
-            if (!AREA[a.room] || !AREA[a.dataRoom]) return;
-            perRoom[a.room] = (perRoom[a.room] ?? -1) + 1;
-            const f = agents[a.key] ??= makeAgent(a, perRoom[a.room]);
-            f.body.material = mat(a.state === 'paused' ? '#d4d9d2' : COLOR[a.room]);
-            f.tip.material = mat(a.state === 'failing' ? '#c0392b' : '#f2c230');
-            const before = prev?.agents.find(x => x.key === a.key);
-            const ran = before && a.lastRunAt && a.lastRunAt !== before.lastRunAt;
-            if ((a.state === 'running' || ran) && f.queue.length === 0) {
-                walk(f, a.room, a.dataRoom, floor(AREA[a.dataRoom].work ?? AREA[a.dataRoom].bot), true, 1.2);
-                let at = a.dataRoom;
-                if (before && a.pending > before.pending) { walk(f, at, 'approvals', floor(AREA.approvals.bot), true, 0.6); at = 'approvals'; }
-                walk(f, at, a.room, f.home, false, 0);
+        for (const lane of next.lanes)
+            lane.agents.forEach((a, i) => {
+                const l = lights[a.key] ??= makeLight(lane.key, i, a.key);
+                l.state = a.state;
+                l.mesh.material = mat(LIGHT[a.state] ?? LIGHT.idle);
+                l.label.e.className = `lbl lbl-agent state-${a.state}`;
+                l.label.e.textContent = `${short(a.name)}: ${WORDS[a.state] ?? a.state}`;
+            });
+        const seen = new Set();
+        for (const lane of next.lanes)
+            for (const col of next.columns) {
+                lane.cards.filter(c => c.column === col.key).forEach((c, i) => {
+                    const id = cardId(lane, c), at = slot(lane.key, col.key, i);
+                    const e = cards.get(id) ?? cards.set(id, makeCard(lane.key, id, at)).get(id);
+                    e.data = c;
+                    e.target.copy(at);
+                    e.leaving = false;
+                    e.label.e.textContent = c.label;
+                    seen.add(id);
+                });
+                const n = lane.more[col.key] ?? 0, key = `${lane.key} ${col.key}`;
+                if (n && !more[key]) more[key] = label('lbl-more', new THREE.Vector3(colX(col.key) + CW - 0.12, 0.02, rowZ(lane.key) + RH - 0.12));
+                if (more[key]) more[key].e.textContent = n ? `${n} more` : '';
             }
-        });
+        for (const e of cards.values()) if (!seen.has(e.id)) e.leaving = true;   // shrinks, then goes
     }
 
-    // click: an agent or person opens their panel; anywhere else, the room with a chair, robot or sign nearest (< 2.5 units)
+    // click: a card opens its panel, a light its agent, anywhere else in a row that row
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
     renderer.domElement.addEventListener('click', e => {
         const r = renderer.domElement.getBoundingClientRect();
         pointer.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(pointer, camera);
-        const hit = ray.intersectObjects(scene.children, true)[0];
-        if (!hit) return;
-        let o = hit.object;
+        let o = ray.intersectObjects(pickable, true)[0]?.object;
         while (o && !o.userData.kind) o = o.parent;
-        if (o) return select(o.userData.kind, o.userData.key);
-        const near = Object.keys(signs).map(key => {
-            const a = AREA[key];
-            return [key, Math.min(...[a.sign, a.bot, ...a.people].map(([x, z]) => Math.hypot(hit.point.x - x, hit.point.z - z)))];
-        }).sort((a, b) => a[1] - b[1])[0];
-        if (near && near[1] < 2.5) select('room', near[0]);
+        if (o) select(o.userData.kind, o.userData.key);
     });
 
-    // size: the whole floor fits, whatever the stage's width
+    // size: the whole board (and what stands on it) fits, whatever the stage's width
+    const edges = [X0 - 0.2, -X0 + 0.2].flatMap(x => [Z0 - TITLE - 0.2, -Z0 + 0.2].map(z => new THREE.Vector3(x, 0, z)));
+    const v = new THREE.Vector3();
     const resize = () => {
         const w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         renderer.setSize(w, h, false);
-        const aspect = w / h, halfH = Math.max(5.2, 7.8 / aspect);   // the 10 x 10 floor seen from a corner
-        Object.assign(camera, { left: -halfH * aspect, right: halfH * aspect, top: halfH, bottom: -halfH });
+        camera.updateMatrixWorld();
+        let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const p of edges) {
+            v.copy(p).applyMatrix4(camera.matrixWorldInverse);
+            [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)];
+        }
+        let hw = (x1 - x0) / 2 + 0.3, hh = (y1 - y0) / 2 + 0.3;
+        if (hw / hh > w / h) hh = hw * h / w; else hw = hh * w / h;
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        Object.assign(camera, { left: cx - hw, right: cx + hw, top: cy + hh, bottom: cy - hh });
         camera.updateProjectionMatrix();
+        labelsBox.style.setProperty('--card-w', `${Math.floor((CARD[0] - 0.2) * w / (2 * hw))}px`);
+        labelsBox.style.setProperty('--head-w', `${Math.floor((HW - 0.9) * w / (2 * hw))}px`);
     };
     new ResizeObserver(resize).observe(stage);
     resize();
 
-    const v = new THREE.Vector3();
     let last = performance.now();
     renderer.setAnimationLoop(now => {
-        const dt = Math.min((now - last) / 1000, 0.1), t = now / 1000;
+        const dt = Math.min((now - last) / 1000, 0.1), t = now / 1000, ease = 1 - Math.exp(-dt * 8);
         last = now;
         if (!stage.clientWidth) return;   // stage hidden (window made narrow): nothing to draw
-        for (const f of Object.values(agents)) {
-            const step = f.queue[0];
-            f.card.visible = !!step?.card;
-            f.fig.position.y = 0;
-            if (!step) { f.fig.rotation.y = FACE_CAMERA; continue; }
-            const d = v.copy(step.to).sub(f.fig.position).setY(0);
-            if (d.length() > 0.03) {
-                f.fig.rotation.y = Math.atan2(d.x, d.z);
-                f.fig.position.add(d.setLength(Math.min(d.length(), 1.4 * dt)));
-                f.fig.position.y = Math.abs(Math.sin(t * 10)) * 0.04;   // a little walk
-            } else if ((f.wait += dt) >= step.wait) {
-                f.wait = 0;
-                f.queue.shift();
+        for (const e of cards.values()) {
+            if (e.leaving) {
+                e.group.scale.multiplyScalar(1 - ease);
+                if (e.group.scale.x < 0.05) { scene.remove(e.group); drop(e.label); cards.delete(e.id); pickable.splice(pickable.indexOf(e.group), 1); }
+                continue;
+            }
+            e.group.scale.lerp(v.set(1, 1, 1), ease);
+            const chosen = selected?.kind === 'card' && selected.key === e.id;
+            e.group.position.lerp(v.copy(e.target).setY(e.target.y + (chosen ? 0.08 : 0)), ease);
+            const look = e.data.failed ? 'failed' : chosen ? 'chosen' : 'plain';
+            if (look !== e.look) {   // only when it changes: no new materials per frame
+                e.look = look;
+                e.body.material = mat({ failed: '#c0392b', chosen: '#f2c230', plain: '#ffffff' }[look]);
+                e.label.e.classList.toggle('lbl-failed', look === 'failed');
             }
         }
+        for (const l of Object.values(lights))   // a working agent's light breathes
+            l.mesh.scale.y = l.state === 'running' ? 1 + 0.4 * (0.5 + 0.5 * Math.sin(t * 5)) : 1;
         const w = stage.clientWidth, h = stage.clientHeight;
         for (const l of labels) {
-            v.copy(l.follow ? l.follow.position : l.pos);
-            if (l.follow) v.y = -0.1;
+            if (l.follow) l.follow.getWorldPosition(v).setY(v.y + CARD[1]); else v.copy(l.pos);
             v.project(camera);
             l.e.style.left = `${(v.x + 1) / 2 * w}px`;
             l.e.style.top = `${(1 - v.y) / 2 * h}px`;
+            if (l.follow) l.e.style.opacity = l.follow.scale.x > 0.6 ? '' : '0';
         }
         renderer.render(scene, camera);
     });
