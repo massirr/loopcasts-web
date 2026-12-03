@@ -22,6 +22,8 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<RevokedMcpKey> RevokedMcpKeys => Set<RevokedMcpKey>();   // #95
     public DbSet<Ticket> Tickets => Set<Ticket>();                       // #96
     public DbSet<StripeTransaction> StripeTransactions => Set<StripeTransaction>();   // #97
+    public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();   // #87
+    public DbSet<SentNewsletter> SentNewsletters => Set<SentNewsletter>();                     // #87
 
     // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
     // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
@@ -81,5 +83,8 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<Ticket>().HasIndex(t => t.Email);
         modelBuilder.Entity<Ticket>().HasIndex(t => new { t.Status, t.WaitingSince });
         modelBuilder.Entity<StripeTransaction>().HasIndex(t => t.StripeId).IsUnique();   // a sync twice stores nothing twice
+        modelBuilder.Entity<NewsletterSubscriber>().HasIndex(s => s.Email).IsUnique();   // #87: one entry per address
+        modelBuilder.Entity<NewsletterSubscriber>().HasIndex(s => s.Token).IsUnique();
+        modelBuilder.Entity<SentNewsletter>().HasIndex(n => n.SentAt);
     }
 }

@@ -31,6 +31,12 @@
     <footer class="footer">
         <div class="footer-inner">
             <span class="row"><span>&copy; LoopCasts BV, Ghent</span><a asp-area="" asp-page="/Privacy">Privacy</a></span>
+            @* #87: double opt-in; the answer and the confirm/unsubscribe links live on /Newsletter *@
+            <form method="post" asp-area="" asp-page="/Newsletter" class="footer-news">
+                <label for="footer-news-email">Newsletter</label>
+                <input id="footer-news-email" name="Email" type="email" autocomplete="email" maxlength="254" required placeholder="you@company.com" />
+                <button type="submit" class="btn-outline btn-small" data-busy-text="Subscribing…">Subscribe</button>
+            </form>
             <partial name="_SupportLine" />
         </div>
     </footer>

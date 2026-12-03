@@ -33,7 +33,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
   **#123** Office floor = CC-BY model (`wwwroot/models/`, 3 MB; not pre-compressed: the csproj line awaits Koze's OK),
   voxel figures, rooms in office.js `AREA`. **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
-  issue proposals, board tidy (Done, duplicates, stale; never #103 items); no token = log only. Next: **#87**, **#102**.
+  issue proposals, board tidy (Done, duplicates, stale; never #103 items); no token = log only. **#87** newsletter:
+  footer form, Confirm button, one-click unsubscribe, Admin › Newsletter (Yasmine), history for #102. Next: **#102**.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
@@ -46,10 +47,9 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   confirm the real call works (only tested against a fake so far). Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
-- `Pages/Admin/Import.cshtml.css` styles `<form>` tags; CSS isolation never reaches them (button row not flex).
-- `Course.Price` imported but unused; Koze to confirm #68 (price by level) and #62 (`docs/specs/done/62-…` Notes).
+- `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
 - Agents: F1 sleeps (daily runs at the first visit after their time). A new n8n event needs the workflow re-imported
-  (n8n.md §1), else n8n says OK and drops it (the Finance summary then counts as mailed).
+  (n8n.md §1), else n8n says OK and drops it; "LoopCasts e-mails" was re-imported locally on 03/12 (`newsletter.mail`).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
 - #94/#95 Left (spec Reviews): seats of a disabled buyer stay on; a disabled customer who pays again stays locked;

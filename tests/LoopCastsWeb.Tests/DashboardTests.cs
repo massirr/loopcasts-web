@@ -116,8 +116,8 @@ public class DashboardTests
         Assert.Equal(["/Admin/Tickets", "/Admin/Orders", "/Admin/Customers"], lotte[2].Links.Select(l => l.Page));   // not Import (Admin only)
 
         var marieke = StaffService.NavigationFor(Marieke);
-        Assert.DoesNotContain("Marketing", marieke.Select(g => g.Group));   // no marketing page yet (#87)
-        Assert.Equal(13, marieke.Sum(g => g.Links.Length));   // + Office (#105)
+        Assert.Contains("Marketing", marieke.Select(g => g.Group));   // #87: the newsletter; Admin sees every page
+        Assert.Equal(14, marieke.Sum(g => g.Links.Length));   // + Office (#105), + Newsletter (#87)
         Assert.Empty(StaffService.NavigationFor(As(MemberService.MemberRole)));
     }
 

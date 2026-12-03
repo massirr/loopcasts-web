@@ -72,6 +72,9 @@ public class VatNumberTests
     [InlineData("B@ddsfsd", false)]   // one @ is not enough: [EmailAddress] accepts this
     [InlineData("ann@", false)]
     [InlineData("a b@example.com", false)]
+    [InlineData("victim@example.com,x", false)]          // #87: a list of addresses
+    [InlineData("evil<victim@example.com>", false)]
+    [InlineData("o'brien+news@example.co.uk", true)]
     [InlineData(null, false)]
     public void Input_IsEmail(string? email, bool expected) => Assert.Equal(expected, Input.IsEmail(email));
 }

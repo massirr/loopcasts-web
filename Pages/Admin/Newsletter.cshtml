@@ -1,0 +1,60 @@
+@page
+@model LoopCastsWeb.Pages.Admin.NewsletterModel
+@{
+    ViewData["Title"] = "Newsletter";
+    var c = Model.Counts;
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Newsletter</h1>
+        <p>Plain text, to every confirmed subscriber. Each mail ends with that subscriber's own one-click unsubscribe link.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    <p class="num">
+        <strong>@c.Subscribed confirmed subscriber@(c.Subscribed == 1 ? "" : "s")</strong>
+        <span class="muted">@c.Waiting waiting for their confirmation click, @c.Unsubscribed unsubscribed. A disabled customer gets nothing.</span>
+    </p>
+
+    <form method="post" class="form form-wide card" data-confirm="Send this newsletter to @c.Subscribed subscriber@(c.Subscribed == 1 ? "" : "s") now? It can't be undone.">
+        <div class="field">
+            <label for="nl-subject">Subject</label>
+            <input id="nl-subject" name="Subject" value="@Model.Subject" maxlength="@Newsletter.SubjectMax" required />
+        </div>
+        <div class="field">
+            <label for="nl-text">Text <span class="field-hint">plain text: no formatting, links as full addresses</span></label>
+            <textarea id="nl-text" name="Text" rows="14" maxlength="@Newsletter.TextMax" required>@Model.Text</textarea>
+        </div>
+        <div><button type="submit" class="btn-sign" disabled="@(c.Subscribed == 0)" data-busy-text="Sending…">Send to @c.Subscribed subscriber@(c.Subscribed == 1 ? "" : "s")</button></div>
+    </form>
+
+    <section class="section" aria-labelledby="history-title">
+        <h2 id="history-title">Sent</h2>
+        @if (Model.History.Count == 0)
+        {
+            <p class="muted">Nothing sent yet.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>Sent</th><th>Subject</th><th>By</th><th class="num">To</th></tr></thead>
+                    <tbody>
+                        @foreach (var n in Model.History)
+                        {
+                            <tr>
+                                <td class="num">@n.SentAt.ToString("dd/MM/yyyy HH:mm") UTC</td>
+                                <td class="wrap-any"><details><summary>@n.Subject</summary><p class="plain-text">@n.Text</p></details></td>
+                                <td class="wrap-any">@n.SentBy</td>
+                                <td class="num">@n.Recipients</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

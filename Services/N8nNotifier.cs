@@ -11,6 +11,7 @@ namespace LoopCastsWeb.Services;
 ///   customer.disabled / customer.erased (#94) → a short confirmation to the customer; the site already did it
 ///   staff.offboarded / staff.onboarded (#95) → the "Staff changes" workflow (n8n users), which reports back
 ///   ticket.replied (#96) → the reply to the customer; agent.report (#99) → an agent's report to staff
+///   newsletter.mail (#87) → a confirmation or newsletter mail, text written by the site
 /// Login e-mails ("Forgot password?") are NOT sent here but by the site itself: LoginEmailSender (#27).
 /// n8n down or not configured? Logged, never thrown: a payment must never fail because an e-mail could not be sent.
 /// </summary>
@@ -28,7 +29,7 @@ public class N8nNotifier
     }
 
     // Public address of the site, for links in e-mails (no HttpContext in a webhook or background job)
-    private string BaseUrl => (_config["App:BaseUrl"] is { Length: > 0 } url ? url : "http://localhost:5180").TrimEnd('/');
+    public string BaseUrl => (_config["App:BaseUrl"] is { Length: > 0 } url ? url : "http://localhost:5180").TrimEnd('/');
 
     public Task InvoiceCreatedAsync(Invoice invoice, string email, string? passwordSetupCode) => SendAsync(new JsonObject
     {
@@ -75,6 +76,13 @@ public class N8nNotifier
     public Task<bool> AgentReportAsync(IReadOnlyList<string> to, string subject, string text) => SendAsync(new JsonObject
     {
         ["event"] = "agent.report", ["to"] = string.Join(", ", to), ["subject"] = subject, ["text"] = text,
+    });
+
+    /// #87: one newsletter mail (the confirmation, or a newsletter with its unsubscribe link). Plain text, written by the
+    /// site (Newsletter.cs); n8n only sends it. False = n8n not reached.
+    public Task<bool> NewsletterMailAsync(string to, string subject, string text) => SendAsync(new JsonObject
+    {
+        ["event"] = "newsletter.mail", ["to"] = to, ["subject"] = subject, ["text"] = text,
     });
 
     /// True = n8n accepted the event.

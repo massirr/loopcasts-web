@@ -81,6 +81,7 @@ input[readonly] { background: var(--thumb); }
 .small { font-size: .875rem; }
 .num { font-variant-numeric: tabular-nums; }
 .wrap-any { overflow-wrap: anywhere; }
+.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }   /* #87: a newsletter as it was mailed */
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- 4. Components ---------- */
@@ -412,6 +413,10 @@ input[readonly] { background: var(--thumb); }
 .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding: 20px var(--gutter); font-size: .9rem; color: var(--ink-2); }
 body:has(#n8n-chat) .footer-inner { padding-right: calc(var(--gutter) + 80px); }   /* room for the round chat button */
 .footer-inner .row { gap: 4px 16px; }
+/* #87: the newsletter form in the footer; wraps under its label on a phone */
+.footer-news { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.footer-news label { font-weight: 600; color: var(--ink); }
+#footer-news-email { width: 240px; max-width: 100%; min-height: 34px; }   /* the id beats the global input width */
 
 /* running text in a card (privacy) */
 .prose { max-width: 65ch; }
