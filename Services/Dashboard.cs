@@ -101,14 +101,16 @@ public class Dashboard
 
         if (May("/Admin/Approvals"))
         {
-            var (pending, _) = await _approvals.ListAsync(user);   // also expires old ones, like the inbox does
+            var (pending, _) = await _approvals.ListAsync(user);   // also expires old ones, like the inbox does; late first
+            var late = pending.Count(p => Approvals.IsLate(p.CreatedAt, nowUtc));   // #134: what goes up to the Admin
             tiles.Add(new("/Admin/Approvals", "Approvals waiting", $"{pending.Count}",
-                user.IsInRole(StaffService.Admin) ? "for every department" : "for your department"));
+                (user.IsInRole(StaffService.Admin) ? "for every department" : "for your department") + (late > 0 ? $", {late} late (over a day)" : "")));
             var names = await _approvals.NamesAsync(pending);
             foreach (var p in pending)
             {
                 var what = Approvals.Catalogue.TryGetValue(p.Type, out var a) ? a.Title : p.Type;
-                attention.Add(new($"Approve or reject: {what} \"{names[p.Id]}\"", "/Admin/Approvals", $"prop-{p.Id}"));
+                var wait = Approvals.IsLate(p.CreatedAt, nowUtc) ? $"Late, waiting {(int)(nowUtc - p.CreatedAt).TotalHours} h: approve" : "Approve";
+                attention.Add(new($"{wait} or reject: {what} \"{names[p.Id]}\"", "/Admin/Approvals", $"prop-{p.Id}"));
             }
         }
 

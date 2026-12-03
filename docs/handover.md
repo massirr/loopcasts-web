@@ -1,6 +1,6 @@
 # Handover: current state
 
-Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **03/12/2026**.
+Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **04/12/2026**.
 
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
@@ -12,8 +12,9 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   `customer_service`), only its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set yet; `Mcp:Key` = content.
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
-- **Pinned issue #103 is complete, and so is #129** (Admin › Office = live swimlane board, 4 PRs). No open story
-  left: Koze picks the next one (demo prep). Demo: approve a content draft in Approvals, the arm carries its card.
+- **Pinned issue #103 is complete, and so are #129 + #134** (Admin › Office = live swimlane board with who is in charge,
+  waiting time, late after a day, the arm as reviewer, real depth). No open story left: Koze picks the next one.
+  Demo: approve a content draft in Approvals, the arm carries its card; idle, it points at what waits longest.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in

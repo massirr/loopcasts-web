@@ -76,6 +76,31 @@ public class DashboardTests
         Assert.Equal("1 new this month", members.Detail);
     }
 
+    [Fact]   // #134 criterion 3: a draft waiting more than a day is late: first in the inbox, counted and named for the Admin
+    public async Task Approvals_LateFirst_CountedOnTheDashboard()
+    {
+        Assert.False(Approvals.IsLate(Now.AddHours(-24), Now));
+        Assert.True(Approvals.IsLate(Now.AddHours(-25), Now));
+
+        var now = DateTime.UtcNow;   // the inbox sorts by the real clock
+        var courses = new[] { "Fresh", "Old", "Almost", "Oldest" }.Select(t => new Course { Title = t, Status = "draft" }).ToList();
+        Db.Courses.AddRange(courses);
+        await Db.SaveChangesAsync();
+        Db.Proposals.AddRange(new[] { 2, 26, 23, 30 }.Select((hours, i) => new Proposal
+        {
+            Type = "course.publish", Target = courses[i].Id.ToString(), Payload = "", Reason = "r", Department = StaffService.Content,
+            ProposedBy = "agent: Content agent", CreatedAt = now.AddHours(-hours), Status = ProposalStatus.Pending,
+        }));
+        await Db.SaveChangesAsync();
+
+        var (pending, _) = await _sp.GetRequiredService<Approvals>().ListAsync(Marieke);
+        Assert.Equal(["Oldest", "Old", "Fresh", "Almost"], pending.Select(p => courses.Single(c => c.Id.ToString() == p.Target).Title));
+        var view = await Dashboard.LoadAsync(Marieke, now);
+        Assert.Equal("for every department, 2 late (over a day)", view.Tiles.Single(t => t.Title == "Approvals waiting").Detail);
+        Assert.StartsWith("Late, waiting 30 h: approve or reject", view.Attention[0].Text);
+        Assert.StartsWith("Approve or reject", view.Attention[2].Text);
+    }
+
     [Fact]   // criterion 3: approvals for my department and failing agents, each linking to the item
     public async Task Attention_MyApprovals_AndFailingAgents()
     {

@@ -15,6 +15,11 @@ public class Approvals
 {
     public const int DaysValid = 7;
 
+    /// #134: waiting longer than this for a person = late (the same day as an unanswered ticket). Late work goes up to
+    /// the Admin: first in the inbox, counted on the dashboard, marked on the Office board. Nothing is mailed.
+    public static readonly TimeSpan LateAfter = Tickets.Unanswered;
+    public static bool IsLate(DateTime waitingSince, DateTime nowUtc) => nowUtc - waitingSince > LateAfter;
+
     /// Check returns the problem (null = fine). Run changes tracked entities (saved together with the proposal's new
     /// status and the audit entries, in ONE SaveChanges) and says what it did; it may read services (settings, #95)
     /// but saves nothing itself. Describe turns the target (an id) into
@@ -124,8 +129,11 @@ public class Approvals
         var departments = StaffService.Roles.Where(user.IsInRole).ToList();
         var mine = _db.Proposals.AsNoTracking().Where(p => admin || departments.Contains(p.Department))
             .OrderByDescending(p => p.CreatedAt);
-        return (await mine.Where(p => p.Status == ProposalStatus.Pending).ToListAsync(),
-                await mine.Where(p => p.Status != ProposalStatus.Pending).Take(20).ToListAsync());
+        var now = DateTime.UtcNow;
+        var pending = (await mine.Where(p => p.Status == ProposalStatus.Pending).ToListAsync())   // newest first
+            .OrderByDescending(p => IsLate(p.CreatedAt, now)).ThenBy(p => IsLate(p.CreatedAt, now) ? p.CreatedAt : default)
+            .ToList();   // #134: the late ones first, the one that waits longest on top
+        return (pending, await mine.Where(p => p.Status != ProposalStatus.Pending).Take(20).ToListAsync());
     }
 
     /// Pending for more than 7 days → Expired (nobody approves an old idea by accident).

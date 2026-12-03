@@ -66,13 +66,15 @@ public class OfficeTests
     {
         var sp = await SeedAsync();
         var db = sp.GetRequiredService<AppDbContext>();
-        db.AgentRuns.Add(new AgentRun { Agent = "content", Trigger = "schedule", StartedAt = Now.AddHours(-1), EndedAt = Now.AddHours(-1), Status = AgentRunStatus.Failed });
+        db.AgentRuns.Add(new AgentRun { Agent = "content", Trigger = "schedule", StartedAt = Now.AddHours(-1), EndedAt = Now.AddHours(-1),
+            Status = AgentRunStatus.Failed, Log = "Looked at 3 courses\n\nFailed (IOException)." });
         await db.SaveChangesAsync();
         var office = sp.GetRequiredService<Office>();
 
         var agent = (await office.LoadAsync(As(StaffService.Content), Now)).Agents.Single(a => a.Key == "content");
         Assert.Equal("failing", agent.State);
         Assert.Equal(Now.AddHours(-1), Assert.Single(agent.Runs).At);
+        Assert.Equal(["Looked at 3 courses", "Failed (IOException)."], agent.LastLog);   // #134: what its last run did
 
         db.AgentSettings.Add(new AgentSetting { Agent = "content", Paused = true });
         await db.SaveChangesAsync();
@@ -80,6 +82,7 @@ public class OfficeTests
 
         var outsider = await office.LoadAsync(As("Member"), Now);   // the page is staff-only; the JSON holds back anyway
         Assert.Equal(((string?)null, 0, (string?)null), (outsider.Agents[0].Instructions, outsider.Agents[0].Runs.Count, outsider.Agents[0].Link));
+        Assert.Equal(((string?)null, (List<string>?)null), (outsider.Agents[0].Now, outsider.Agents[0].LastLog));
         Assert.All(outsider.Lanes, l => Assert.Null(l.Link));
         Assert.Equal([StaffService.Admin, StaffService.Finance, StaffService.Support, StaffService.Content, StaffService.Marketing, StaffService.IT],
             StaffService.RolesFor("/Admin/Office"));   // criterion 1: every staff role opens the office
@@ -115,13 +118,29 @@ public class OfficeTests
         Assert.True(carry.IndexOf("tip.attach(e.group)", StringComparison.Ordinal)                // grab
                     < carry.IndexOf("scene.attach(e.group)", StringComparison.Ordinal));          // then drop
         Assert.Contains("check(e.target)", carry);
-        Assert.DoesNotContain("attach", Body(js, "function inspect(e)"));                         // idle never moves a card
+        Assert.DoesNotContain("attach", Body(js, "function review(e)"));                          // idle never moves a card
 
-        static string Body(string js, string start)
-        {
-            var i = js.IndexOf(start, StringComparison.Ordinal);
-            return js[i..js.IndexOf("\n    }", i, StringComparison.Ordinal)];
-        }
+    }
+
+    private static string Body(string js, string start)
+    {
+        var i = js.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(i >= 0, $"{start} not found");
+        return js[i..js.IndexOf("\n    }", i, StringComparison.Ordinal)];
+    }
+
+    [Fact]   // #134 criteria 4, 6: the idle arm reviews what waits longest (no random looks) and only points; real depth
+    public void Arm_ReviewsTheOldest_BoardHasDepth()
+    {
+        var js = File.ReadAllText(Web("js", "office.js"));
+        Assert.DoesNotContain("Math.random", js);
+        Assert.Contains("Date.parse(a.data.since) - Date.parse(b.data.since)", Body(js, "const oldest = ()"));   // oldest first
+        Assert.Contains("e.data.column === 'waiting'", Body(js, "const oldest = ()"));   // only what waits for a person
+        Assert.Contains("const forWhom = people => people.length ? ", js);             // nobody in charge: no "for ." 
+        Assert.Contains("${forWhom(lane?.people.map(firstName)", Body(js, "function review(e)"));             // and for whom
+        Assert.Contains("new THREE.PerspectiveCamera(", js);
+        Assert.DoesNotContain("OrthographicCamera", js);
+        Assert.Contains("c.setAttribute('aria-hidden', 'true')", js);   // the chip; the name is written next to it
     }
 
     // ---- #129: the swimlane board ---------------------------------------------------------------------------------
@@ -219,8 +238,71 @@ public class OfficeTests
 
         Assert.Equal(["security", "coder"], Lane("it").Agents.Select(a => a.Key));   // the coder's light sits in IT
         Assert.Equal(["customer-service"], Lane("support").Agents.Select(a => a.Key));
-        var json = JsonSerializer.Serialize(view.Lanes);
+        var json = JsonSerializer.Serialize(view.Lanes.SelectMany(l => l.Cards));   // the cards; staff in charge are named (#134)
         Assert.All(new[] { "@", "Bo Peeters", "Ann", "unacceptable", "149", "some-login-id", "Pieter", pieter.Id }, s => Assert.DoesNotContain(s, json));
+        Assert.DoesNotContain("@", JsonSerializer.Serialize(view));
+    }
+
+    [Fact]   // #134 criteria 1, 2, 3: who is in charge of each row; since when a card waits, late after a day, oldest first
+    public async Task Load_PeopleInCharge_WaitingSinceAndLate()
+    {
+        var sp = await SeedAsync();
+        var users = sp.GetRequiredService<UserManager<IdentityUser>>();
+        await sp.GetRequiredService<StaffService>().InviteAsync("Yasmine El Amrani", "yasmine@loopcasts.example", [StaffService.Marketing], "seed");
+        await users.SetLockoutEndDateAsync((await users.FindByEmailAsync("yasmine@loopcasts.example"))!, DateTimeOffset.MaxValue);   // access off
+        var db = sp.GetRequiredService<AppDbContext>();
+        db.Tickets.Add(new Ticket { Email = "c@example.com", Name = "C", Subject = "This is unacceptable", Status = TicketStatus.New,
+            CreatedAt = Now.AddDays(-2), WaitingSince = Now.AddHours(-30) });
+        await db.SaveChangesAsync();
+
+        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
+        Office.Lane Lane(string key) => view.Lanes.Single(l => l.Key == key);
+        Assert.Equal(["Lotte Janssens"], Lane("support").People);
+        Assert.Equal(["Pieter Claes"], Lane("content").People);
+        Assert.Equal(["Marieke De Smet"], Lane("finance").People);     // no Finance login of its own: the Admin
+        Assert.Equal(["Marieke De Smet"], Lane("marketing").People);   // Yasmine's access is off
+        Assert.Equal(["Marieke De Smet"], Lane("approvals").People);
+
+        var waiting = Lane("support").Cards.Where(c => c.Column == "waiting").ToList();
+        Assert.Equal(("ticket:2", Now.AddHours(-30), DateTimeKind.Utc, true), (waiting[0].Key, waiting[0].Since, waiting[0].Since!.Value.Kind, waiting[0].Late));
+        Assert.Equal((Now.AddDays(-1), false), (waiting[1].Since, waiting[1].Late));   // the support proposal: exactly a day, not late yet
+        Assert.Equal((Now, false), (Lane("support").Cards.Single(c => c.Key == "ticket:1").Since, Lane("support").Cards.Single(c => c.Key == "ticket:1").Late));
+        Assert.Null(Lane("content").Cards.Single(c => c.Key == "course:2").Since);   // nobody waits for a person here
+    }
+
+    [Fact]   // #134 criterion 5: who may open Agents sees what a running agent does now, and the end of its last run
+    public async Task Load_RunningAgent_TellsWhatItDoesNow()
+    {
+        var sp = await SeedAsync();
+        var db = sp.GetRequiredService<AppDbContext>();
+        db.AgentRuns.Add(new AgentRun { Agent = "content", Trigger = "schedule", StartedAt = Now.AddHours(-2), EndedAt = Now.AddHours(-2),
+            Status = AgentRunStatus.Ok, Log = string.Join("\n", Enumerable.Range(1, 8).Select(i => $"Step {i}")) });
+        await db.SaveChangesAsync();
+        var runner = sp.GetRequiredService<AgentRunner>();
+        TaskCompletionSource logged = new(), gate = new();
+        var stand = ContentAgent.Definition with { Run = async ctx => { ctx.Log("Reading course 5"); logged.SetResult(); await gate.Task; } };
+        var run = runner.RunOnceAsync(stand, "test");   // the content agent's key, a test body that waits
+        await logged.Task;
+
+        var agent = (await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now)).Agents.Single(a => a.Key == "content");
+        Assert.Equal(("running", "Reading course 5"), (agent.State, agent.Now));
+        Assert.Equal(["Step 3", "Step 4", "Step 5", "Step 6", "Step 7", "Step 8"], agent.LastLog);   // the finished run's last lines
+        Assert.Null((await sp.GetRequiredService<Office>().LoadAsync(As("Member"), Now)).Agents.Single(a => a.Key == "content").Now);
+        gate.SetResult();
+        await run;
+        Assert.Null((await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now)).Agents.Single(a => a.Key == "content").Now);
+    }
+
+    [Fact]   // #134 criterion 2: an item waits since its earliest part; in a cell red first, then the oldest
+    public void Board_OldestFirst_SinceOfTheEarliestPart()
+    {
+        Office.Card W(string key, int hoursAgo, bool late = false) => C(key, "waiting") with { Since = Now.AddHours(-hoursAgo), Late = late };
+        List<(string, Office.Card)> cards = [("support", W("ticket:1", 2)), ("support", W("ticket:2", 30, true)),
+            ("support", C("ticket:1", "todo") with { Since = Now.AddHours(-5) }), ("support", C("ticket:3", "waiting", true))];
+        var lane = Office.Board(cards, [], _ => null, d => d == StaffService.Support ? ["Lotte Janssens"] : ["Marieke De Smet"])[0];
+        Assert.Equal(["ticket:3", "ticket:2", "ticket:1"], lane.Cards.Select(c => c.Key));   // red, then 30 h, then 5 h
+        Assert.Equal((Now.AddHours(-5), false), (lane.Cards[2].Since, lane.Cards[2].Late));     // the customer waits since the todo part
+        Assert.Equal(["Lotte Janssens"], lane.People);
     }
 
     [Fact]   // #129 criterion 4: the board is a table of the same rows and columns, filled from the JSON as text; phones and

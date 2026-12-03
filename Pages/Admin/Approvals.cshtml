@@ -4,6 +4,7 @@
     ViewData["Title"] = "Approvals";
     var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
     string When(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, brussels).ToString("dd/MM/yyyy HH:mm");
+    var now = DateTime.UtcNow;
     string Title(Proposal p) => Approvals.Catalogue.TryGetValue(p.Type, out var a) ? a.Title : p.Type;
 }
 
@@ -32,6 +33,11 @@
                     <article class="card" aria-labelledby="prop-@p.Id">
                         <div class="section-head">
                             <h3 id="prop-@p.Id">@Title(p)</h3>
+                            @if (Approvals.IsLate(p.CreatedAt, now))
+                            {
+                                @* #134: waiting more than a day: first in the list, and the Admin's dashboard counts it *@
+                                <p class="status status-error">Late: @((int)(now - p.CreatedAt).TotalHours) h</p>
+                            }
                             <p class="status status-warn">@p.Department</p>
                         </div>
                         <dl class="facts">
