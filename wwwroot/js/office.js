@@ -184,6 +184,10 @@ function agentPanel(a) {
 const HW = 3.8, CW = 2.9, RH = 1.9, TITLE = 0.9;      // header width, column width, row depth, the column titles' strip
 const CARD = [1.3, 0.08, 0.34];                        // a card: width, thickness, depth
 const LIGHT = { running: '#2f8a5b', failing: '#c0392b', paused: '#d4d9d2', idle: '#9aa59a' };
+// #129 step 4: the robot arm stands on a wing at the board's right edge. Behind the board its elbow (up to 8 high to reach
+// the front row) would double the stage's height; beside it, the elbow stays within the board's height on screen.
+const L1 = 7.2, L2 = 6.6, GRIP = 0.86, LIFT = 1.2;   // upper arm, forearm, wrist to a gripped card's bottom, carry height
+const QUEUE = 4;                                       // more moves at once (a long pause): the rest just slide
 const short = name => name.replace(/ agent$/, '');
 
 async function start3d(first) {
@@ -284,14 +288,29 @@ async function start3d(first) {
                 l.label.e.className = `lbl lbl-agent state-${a.state}`;
                 l.label.e.textContent = `${short(a.name)}: ${WORDS[a.state] ?? a.state}`;
             });
+        // a real change of column (not the first draw, not a reflow): the arm carries it; until it picks the card up,
+        // the card keeps its old place and the others in that cell leave it free (no overlap)
+        for (const lane of next.lanes)
+            for (const c of lane.cards) {
+                const e = cards.get(cardId(lane, c));
+                if (prev && e?.data && e.data.column !== c.column && !e.waiting && !e.held && jobs.length < QUEUE) {
+                    e.waiting = true;
+                    jobs.push(e);
+                }
+            }
+        const taken = new Set([...cards.values()].filter(e => e.waiting && !e.held).map(e => e.at));
         const seen = new Set();
         for (const lane of next.lanes)
             for (const col of next.columns) {
-                lane.cards.filter(c => c.column === col.key).forEach((c, i) => {
-                    const id = cardId(lane, c), at = slot(lane.key, col.key, i);
+                let i = 0;
+                lane.cards.filter(c => c.column === col.key).forEach(c => {
+                    while (taken.has(`${lane.key} ${col.key} ${i}`)) i++;
+                    const id = cardId(lane, c), place = `${lane.key} ${col.key} ${i}`, at = slot(lane.key, col.key, i++);
                     const e = cards.get(id) ?? cards.set(id, makeCard(lane.key, id, at)).get(id);
                     e.data = c;
                     e.target.copy(at);
+                    e.to = place;
+                    if (!e.waiting && !e.held) e.at = place;   // where it is (or slides to)
                     e.leaving = false;
                     e.label.e.textContent = c.label;
                     seen.add(id);
@@ -303,6 +322,106 @@ async function start3d(first) {
         for (const e of cards.values()) if (!seen.has(e.id)) e.leaving = true;   // shrinks, then goes
     }
 
+    // ---- the arm: base (turns) → shoulder → elbow → wrist → gripper, nested groups; no scaling anywhere (attach) ----
+    const BASE = new THREE.Vector3(-X0 + 1.4, 0, Z0 + rows.length * RH / 2), SHOULDER = 0.8;
+    // parked beside the board's front right corner: off the cards, and the elbow leans forward, so it stays low on screen
+    const REST = new THREE.Vector3(BASE.x - 0.7, 3.0, BASE.z + 5.5);
+    const DARK = '#3a4350', JOINT = '#9aa59a', solid = m => { m.castShadow = true; return m; };
+    const wing = box(2.4, 0.3, 2.8, '#d4d9d2', BASE.x, -0.15, BASE.z);
+    wing.receiveShadow = true;
+    scene.add(wing, solid(box(1.3, 0.35, 1.3, DARK, BASE.x, 0.175, BASE.z)));
+    const group = (parent, x, y, z, ...meshes) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        if (meshes.length) g.add(...meshes.map(solid));   // add() with nothing logs an error
+        parent.add(g);
+        return g;
+    };
+    const turn = group(scene, BASE.x, 0.35, BASE.z, box(0.9, 0.5, 0.9, JOINT, 0, 0.25, 0));
+    const shoulder = group(turn, 0, SHOULDER - 0.35, 0, box(0.62, 0.62, 0.62, DARK, 0, 0, 0), box(0.42, 0.42, L1, DARK, 0, 0, L1 / 2));
+    const elbow = group(shoulder, 0, 0, L1, box(0.56, 0.56, 0.56, JOINT, 0, 0, 0), box(0.36, 0.36, L2, DARK, 0, 0, L2 / 2));
+    const wrist = group(elbow, 0, 0, L2);
+    const hand = group(wrist, 0, 0, 0, box(0.5, 0.3, 0.5, JOINT, 0, 0, 0), box(0.16, 0.4, 0.16, DARK, 0, -0.35, 0),
+        box(0.7, 0.1, 0.62, DARK, 0, -0.58, 0));   // kept level and square to the board: cards stay straight
+    const fingers = [-1, 1].map(side => group(hand, 0, -0.75, 0.27 * side, box(0.6, 0.3, 0.06, '#17202a', 0, 0, 0)));
+    const led = box(0.12, 0.12, 0.12, JOINT, 0, 0.2, 0.2);
+    hand.add(led);
+    const tip = group(hand, 0, -GRIP, 0);   // a gripped card hangs here
+    const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+    // 2-bone IK (law of cosines) for the wrist at p: turn towards p, then the triangle shoulder-elbow-wrist, elbow up
+    const solve = p => {
+        const dx = p.x - BASE.x, dz = p.z - BASE.z, r = Math.hypot(dx, dz), h = p.y - SHOULDER;
+        turn.rotation.y = Math.atan2(dx, dz);   // every card is left of the base: no jump from +180° to -180°
+        const d = clamp(Math.hypot(r, h), Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.001);
+        const atElbow = Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+        const lift = Math.atan2(h, r) + Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+        shoulder.rotation.x = -lift;                  // rotation.x < 0 raises the upper arm (it points along +z)
+        elbow.rotation.x = Math.PI - atElbow;          // bends the forearm down
+        wrist.rotation.x = lift - (Math.PI - atElbow); // level again: the gripper hangs straight down
+        hand.rotation.y = -turn.rotation.y;            // and faces the board, whatever the turn
+    };
+
+    // moves of the wrist, one after another: straight lines, eased; `to` may be a function (read when the move starts)
+    const at = REST.clone(), moves = [], jobs = [];
+    let grip = 0, gripTo = 0, idle = 0, nextLook = 8, mode = 'idle';
+    const go = (to, then, hold = 0) => moves.push({ to, then, hold });
+    const over = p => p.clone().setY(p.y + GRIP + LIFT), on = p => p.clone().setY(p.y + GRIP);
+    const check = p => {   // a green check above the card where it landed
+        const l = label('lbl-check', p.clone().setY(p.y + 0.3));
+        l.e.textContent = '✓';
+        setTimeout(() => drop(l), 1300);
+    };
+    function carry(e) {   // reach, grab, lift, move, drop, check: the card's real change of column
+        mode = 'job';
+        const from = e.group.position.clone();
+        go(over(from));
+        go(on(from), () => { gripTo = 1; }, 0.2);
+        go(on(from), () => { tip.attach(e.group); e.held = true; });          // attach keeps where it is in the world
+        go(over(from));
+        go(() => over(e.target));                                               // the target as it is now (reflows)
+        go(() => on(e.target), () => {
+            scene.attach(e.group);
+            e.group.position.copy(e.target);
+            Object.assign(e, { held: false, waiting: false, at: e.to });
+            gripTo = 0;
+            check(e.target);
+        }, 0.15);
+        go(() => over(e.target), () => { if (!jobs.length) go(REST, () => { mode = 'idle'; }); });
+    }
+    function inspect(e) {   // idle: look at a card for a moment, touch nothing
+        mode = 'look';
+        go(e.group.position.clone().setY(e.group.position.y + GRIP + 0.6), null, 1.2);
+        go(REST, () => { mode = 'idle'; });
+    }
+    function animateArm(dt) {
+        const m = moves[0];
+        if (m) {
+            m.from ??= at.clone();
+            m.end ??= typeof m.to === 'function' ? m.to() : m.to;
+            m.dur ??= clamp(m.from.distanceTo(m.end) / 7, 0.3, 1.8);
+            m.t = (m.t ?? 0) + dt;
+            const k = clamp(m.t / m.dur, 0, 1);
+            at.lerpVectors(m.from, m.end, k * k * (3 - 2 * k));   // smoothstep: starts and stops softly
+            if (m.t >= m.dur + m.hold) { moves.shift(); m.then?.(); }
+        } else if (jobs.length) {
+            const e = jobs.shift();
+            const back = e.at.split(' ')[1] === e.data.column;   // went A→B→A while it waited: nothing to carry
+            if (e.leaving || !cards.has(e.id) || back) e.waiting = false; else carry(e);
+        } else if ((idle += dt) > nextLook && cards.size) {   // now and then, a random card gets a look
+            const all = [...cards.values()].filter(e => !e.leaving && !e.waiting);
+            if (all.length) inspect(all[Math.floor(Math.random() * all.length)]);
+            idle = 0;
+            nextLook = 8 + Math.random() * 8;
+        }
+        if (moves.length || jobs.length) idle = 0;
+        grip += (gripTo - grip) * Math.min(1, dt * 12);
+        fingers.forEach((f, i) => { f.position.z = (i ? 1 : -1) * (0.27 - 0.07 * grip); });
+        led.material = mat({ job: '#2f8a5b', look: '#1f5f8b', idle: JOINT }[mode]);
+        solve(at);
+    }
+    solve(at);
+
     // click: a card opens its panel, a light its agent, anywhere else in a row that row
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
     renderer.domElement.addEventListener('click', e => {
@@ -311,11 +430,14 @@ async function start3d(first) {
         ray.setFromCamera(pointer, camera);
         let o = ray.intersectObjects(pickable, true)[0]?.object;
         while (o && !o.userData.kind) o = o.parent;
-        if (o) select(o.userData.kind, o.userData.key);
+        if (!o) return;
+        select(o.userData.kind, o.userData.key);
+        panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });   // the panel sits under the board
     });
 
     // size: the whole board (and what stands on it) fits, whatever the stage's width
-    const edges = [X0 - 0.2, -X0 + 0.2].flatMap(x => [Z0 - TITLE - 0.2, -Z0 + 0.2].map(z => new THREE.Vector3(x, 0, z)));
+    const edges = [X0 - 0.2, BASE.x + 1.2].flatMap(x => [Z0 - TITLE - 0.2, -Z0 + 0.2].map(z => new THREE.Vector3(x, -0.3, z)))
+        .concat([new THREE.Vector3(BASE.x, SHOULDER + L1 + 0.3, BASE.z - 1.2)]);   // the elbow at its highest (a card near the base)
     const v = new THREE.Vector3();
     const resize = () => {
         const w = stage.clientWidth, h = stage.clientHeight;
@@ -334,6 +456,7 @@ async function start3d(first) {
         camera.updateProjectionMatrix();
         labelsBox.style.setProperty('--card-w', `${Math.floor((CARD[0] - 0.2) * w / (2 * hw))}px`);
         labelsBox.style.setProperty('--head-w', `${Math.floor((HW - 0.9) * w / (2 * hw))}px`);
+        labelsBox.style.setProperty('--col-w', `${Math.floor((CW - 0.2) * w / (2 * hw))}px`);
     };
     new ResizeObserver(resize).observe(stage);
     resize();
@@ -345,13 +468,14 @@ async function start3d(first) {
         if (!stage.clientWidth) return;   // stage hidden (window made narrow): nothing to draw
         for (const e of cards.values()) {
             if (e.leaving) {
+                if (e.held) continue;   // dropped first, then it goes
                 e.group.scale.multiplyScalar(1 - ease);
-                if (e.group.scale.x < 0.05) { scene.remove(e.group); drop(e.label); cards.delete(e.id); pickable.splice(pickable.indexOf(e.group), 1); }
+                if (e.group.scale.x < 0.05) { e.group.removeFromParent(); drop(e.label); cards.delete(e.id); pickable.splice(pickable.indexOf(e.group), 1); }
                 continue;
             }
             e.group.scale.lerp(v.set(1, 1, 1), ease);
             const chosen = selected?.kind === 'card' && selected.key === e.id;
-            e.group.position.lerp(v.copy(e.target).setY(e.target.y + (chosen ? 0.08 : 0)), ease);
+            if (!e.waiting && !e.held) e.group.position.lerp(v.copy(e.target).setY(e.target.y + (chosen ? 0.08 : 0)), ease);
             const look = e.data.failed ? 'failed' : chosen ? 'chosen' : 'plain';
             if (look !== e.look) {   // only when it changes: no new materials per frame
                 e.look = look;
@@ -359,6 +483,7 @@ async function start3d(first) {
                 e.label.e.classList.toggle('lbl-failed', look === 'failed');
             }
         }
+        animateArm(dt);
         for (const l of Object.values(lights))   // a working agent's light breathes
             l.mesh.scale.y = l.state === 'running' ? 1 + 0.4 * (0.5 + 0.5 * Math.sin(t * 5)) : 1;
         const w = stage.clientWidth, h = stage.clientHeight;

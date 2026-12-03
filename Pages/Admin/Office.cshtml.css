@@ -1,6 +1,5 @@
 /* #105/#129: the office board. Elements made by office.js carry no CSS-isolation attribute: reach them with ::deep. */
-.office { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
-.office-view { display: grid; gap: 4px; min-width: 0; }
+.office { display: grid; gap: 20px; }   /* one column: next to the admin menu the board needs the full width */
 .office-stage { position: relative; aspect-ratio: 3 / 2; min-width: 0; overflow: hidden;
     border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .office ::deep canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
@@ -9,7 +8,8 @@
 /* #129: labels over the 3D board (HTML, so they stay sharp; office.js moves them every frame, text only) */
 .office ::deep .lbl { position: absolute; margin: 0; font-size: 11px; line-height: 1.2; white-space: nowrap;
     font-variant-numeric: tabular-nums; }
-.office ::deep .lbl-col { transform: translate(-50%, -50%); font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
+.office ::deep .lbl-col { transform: translate(-50%, -50%); width: var(--col-w, 120px); text-align: center; white-space: normal;
+    font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
 .office ::deep .lbl-lane { transform: translate(0, -50%); font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
 .office ::deep .lbl-agent { transform: translate(0, -50%); max-width: var(--head-w, 150px); overflow: hidden; text-overflow: ellipsis; }
 .office ::deep .lbl-card { transform: translate(-50%, -55%); max-width: var(--card-w, 70px); overflow: hidden;
@@ -25,7 +25,7 @@
 .office ::deep .office-panel h3 { margin: 0; overflow-wrap: anywhere; }
 .office ::deep .office-panel p, .office ::deep .office-panel ul { margin: 0; }
 /* #129: the board (list version). Rows = departments, columns = stages; on phones each row stacks, empty cells hide. */
-.office-board { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; }
+.office-board { display: grid; gap: 8px; min-width: 0; }
 .office-board h2 { margin: 0; }
 .office ::deep .board th, .office ::deep .board td { white-space: normal; min-width: 150px; }
 .office ::deep .board tbody th { min-width: 190px; color: var(--ink); font-size: 1rem; }
@@ -53,6 +53,5 @@
 .office ::deep .state-running { color: var(--ok); font-weight: 600; }
 .office ::deep .state-paused { color: var(--ink-2); }
 
-@media (max-width: 1180px) { .office { grid-template-columns: minmax(0, 1fr); } }   /* the stage needs ~600px */
 /* phones and reduced motion: the list only (same information, no moving canvas) */
 @media (max-width: 720px), (prefers-reduced-motion: reduce) { .office-stage { display: none; } }

@@ -12,9 +12,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   `customer_service`), only its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set yet; `Mcp:Key` = content.
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
-- **Pinned issue #103 is complete.** Now **#129**: Admin › Office becomes a live swimlane board, 4 PRs (spec in
-  `docs/specs/`). Done: 1 data (`Office.Board` + `CardsAsync`), 2 the board table (`renderList`), 3 the 3D
-  board in code (model, add-ons, credit removed). Next: 4 robot arm. Koze said: build all, no approvals needed.
+- **Pinned issue #103 is complete, and so is #129** (Admin › Office = live swimlane board, 4 PRs). No open story
+  left: Koze picks the next one (demo prep). Demo: approve a content draft in Approvals, the arm carries its card.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
@@ -30,7 +29,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. **#99** Finance agent (Marieke): mismatch causes,
   `order.markpaid` proposals, last week on Admin › Finance + mailed once a week (n8n `agent.report`, `ReportAsync`).
   **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
-  **#123** office model (removed again in #129). **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
+  **#123** office model (removed again in #129). **#129** the board: `Office.CardsAsync` + `Office.Board`
+  (rows = departments, columns = stages), table = accessible version, 3D board + robot arm drawn in `office.js`. **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
   issue proposals, board tidy; no token = log only. **#87** newsletter (double opt-in, Admin › Newsletter). **#102**
   Marketing agent (`MarketingAgent.cs`): monthly draft `newsletter.send`, edit via `/Admin/Newsletter?draft=<id>`,
   report a week later; MCP `propose_newsletter`, `newsletter_stats`.

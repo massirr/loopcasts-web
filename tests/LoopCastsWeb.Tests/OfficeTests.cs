@@ -105,6 +105,25 @@ public class OfficeTests
         Assert.Contains("import('/lib/three/three.module.js')", js);   // lazy: only when the stage shows
     }
 
+    [Fact]   // #129 criterion 6: the arm (2-bone IK) carries a card only when its column really changed; idle = look only
+    public void Arm_CarriesOnlyARealChange()
+    {
+        var js = File.ReadAllText(Web("js", "office.js"));
+        Assert.Contains("if (prev && e?.data && e.data.column !== c.column", js);   // not on the first draw, not on a reflow
+        Assert.Contains("Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)", js);   // law of cosines: the elbow
+        var carry = Body(js, "function carry(e)");
+        Assert.True(carry.IndexOf("tip.attach(e.group)", StringComparison.Ordinal)                // grab
+                    < carry.IndexOf("scene.attach(e.group)", StringComparison.Ordinal));          // then drop
+        Assert.Contains("check(e.target)", carry);
+        Assert.DoesNotContain("attach", Body(js, "function inspect(e)"));                         // idle never moves a card
+
+        static string Body(string js, string start)
+        {
+            var i = js.IndexOf(start, StringComparison.Ordinal);
+            return js[i..js.IndexOf("\n    }", i, StringComparison.Ordinal)];
+        }
+    }
+
     // ---- #129: the swimlane board ---------------------------------------------------------------------------------
 
     private static Office.Card C(string key, string column, bool failed = false, string detail = "") => new(key, key, column, failed, detail, null);
