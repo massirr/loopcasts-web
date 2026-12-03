@@ -48,6 +48,10 @@ public class Approvals
         // #95: a leaver's access everywhere; proposed by the security client (Tom), only an Admin decides
         ["staff.offboard"] = new("Offboard an employee", StaffService.Admin, StaffChanges.CheckOffboardAsync, RunOffboardAsync,
             StaffNameAsync, AfterOffboardAsync),
+        // #102: the Marketing agent's monthly newsletter; Yasmine approves (or edits it on Admin › Newsletter), then #87 sends it
+        [MarketingAgent.SendAction] = new("Send the newsletter", StaffService.Marketing, MarketingAgent.CheckSendAsync,
+            MarketingAgent.RunSendAsync, MarketingAgent.DescribeSendAsync, MarketingAgent.AfterSendAsync,
+            Details: MarketingAgent.Details, Preview: MarketingAgent.Preview, EditPage: MarketingAgent.EditPage),
         // #106: the Coder agent's board changes; Tom (IT) or an Admin approves, then the site does it on GitHub (After)
         [CoderAgent.IssueAction] = new("Create a GitHub issue", StaffService.IT, CoderAgent.CheckIssueAsync,
             CoderAgent.RunOnGitHubAsync, CoderAgent.DescribeIssueAsync, CoderAgent.AfterIssueAsync, Details: CoderAgent.IssueDetails),
@@ -195,10 +199,15 @@ public class Approvals
     public static async Task SettleAsync(AppDbContext db, string type, string target, ProposalStatus status, string who, string note)
     {
         foreach (var p in await db.Proposals.Where(p => p.Type == type && p.Target == target && p.Status == ProposalStatus.Pending).ToListAsync())
-        {
-            Decide(p, status, who, note);
-            Audit.Add(db, who, $"proposal.{status.ToString().ToLowerInvariant()}", $"proposal {p.Id}", note);
-        }
+            Settle(db, p, status, who, note);
+    }
+
+    /// #102: settles this proposal as it was read. Its save fails (DbUpdateConcurrencyException) when someone decided it
+    /// in the meantime, because Status is a concurrency token.
+    public static void Settle(AppDbContext db, Proposal p, ProposalStatus status, string who, string note)
+    {
+        Decide(p, status, who, note);
+        Audit.Add(db, who, $"proposal.{status.ToString().ToLowerInvariant()}", $"proposal {p.Id}", note);
     }
 
     private static void Decide(Proposal p, ProposalStatus status, string who, string note) =>

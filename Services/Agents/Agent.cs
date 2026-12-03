@@ -46,6 +46,10 @@ public static class Schedule
         return TimeZoneInfo.ConvertTimeToUtc(DateOnly.FromDateTime(last).AddDays(1).ToDateTime(at), Brussels);
     }
 
+    /// #102: today's date in Brussels, and the UTC moment a Brussels day starts.
+    public static DateOnly Today(DateTime nowUtc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, Brussels));
+    public static DateTime StartUtc(DateOnly day) => TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), Brussels);
+
     /// Due = no scheduled run has started since the latest slot.
     public static bool Due(TimeOnly at, DateTime? lastScheduledStartUtc, DateTime nowUtc) =>
         lastScheduledStartUtc is null || lastScheduledStartUtc < LastSlotUtc(at, nowUtc);
@@ -84,6 +88,8 @@ public class AgentContext
     public int Handled { get; set; }
     public int Proposals { get; private set; }
     public string ProposedBy => $"agent: {Agent.Name}";
+    /// The site's public address, for links in texts that leave the site (a newsletter, #102).
+    public string SiteUrl => _n8n.BaseUrl;
 
     public void Log(string line) => _log.Add(line);
 

@@ -3,6 +3,7 @@ using System.Text.Json;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
@@ -123,6 +124,29 @@ public static class McpTools
         var draft = new Tickets.Draft(reply.Trim(), asksCustomer ? TicketStatus.Waiting : TicketStatus.Answered);
         return Proposed(await approvals.ProposeAsync("ticket.reply", ticketId.ToString(), JsonSerializer.Serialize(draft), reason,
             McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));   // the site re-checks the ticket on approval
+    }
+
+    [McpServerTool(Name = "propose_newsletter")]
+    [Description("Drafts this month's newsletter, the same way the Marketing agent does (#102): the courses published since the last newsletter, a lesson to try and the real prices. Nothing is sent until someone of Marketing approves it in Admin › Approvals (or edits it on Admin › Newsletter). One a month.")]
+    public static async Task<string> ProposeNewsletter(AppDbContext db, Approvals approvals, N8nNotifier n8n, IHttpContextAccessor http,
+        [Description("Why now, shown to the approver, max 1000 characters")] string reason)
+    {
+        var now = DateTime.UtcNow;
+        if (await MarketingAgent.AlreadyAsync(db, Schedule.Today(now)) is { } already) return $"Not proposed: {already}";
+        var (material, why) = await MarketingAgent.GatherAsync(db, now);
+        if (material is null) return $"Not proposed: {why}";
+        var draft = MarketingAgent.Compose(material, MarketingAgent.Opening, n8n.BaseUrl);
+        return Proposed(await approvals.ProposeAsync(MarketingAgent.SendAction, material.Month, JsonSerializer.Serialize(draft), reason,
+            McpScopes.Actor(McpScopes.Of(http.HttpContext?.User))));
+    }
+
+    [McpServerTool(Name = "newsletter_stats", ReadOnly = true)]
+    [Description("The last 12 newsletters: date, subject, how many got it and how many unsubscribed in the week after. No addresses.")]
+    public static async Task<string> NewsletterStats(AppDbContext db)
+    {
+        var stats = await Newsletter.StatsAsync(db);
+        return stats.Count == 0 ? "No newsletter was sent yet."
+            : string.Join('\n', stats.Select(s => $"{s.SentAt:dd/MM/yyyy} \"{s.Subject}\": sent to {s.Sent}, {s.Unsubscribed} unsubscribed in the week after"));
     }
 
     private static string Proposed(Approvals.Outcome outcome) => outcome.Error is { } error ? $"Not proposed: {error}"

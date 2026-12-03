@@ -25,7 +25,7 @@ public static class McpScopes
         ["customer-service"] = ["list_courses", "list_members", "propose_disable_customer", "propose_ticket_reply"],
         ["finance"] = ["list_courses", "income_summary"],
         ["content"] = ["list_courses", "courses_without_lessons", "propose_publish_course", "add_course", "add_video"],
-        ["marketing"] = ["list_courses"],
+        ["marketing"] = ["list_courses", "propose_newsletter", "newsletter_stats"],
         ["security"] = ["list_courses", "propose_offboard_staff"],
         ["coder"] = ["list_courses"],
     };
