@@ -67,8 +67,8 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 7,
-        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3, 'ticket.replied': 4, 'agent.report': 5})[$json.body.event] ?? 6 }}",
+        "numberOutputs": 8,
+        "output": "={{ ({'invoice.created': 0, 'customer.disabled': 1, 'customer.erased': 2, 'staff.offboarded': 3, 'staff.onboarded': 3, 'ticket.replied': 4, 'agent.report': 5, 'newsletter.mail': 6})[$json.body.event] ?? 7 }}",
         "options": {}
       }
     },
@@ -105,7 +105,7 @@
       "typeVersion": 1,
       "position": [
         700,
-        760
+        900
       ],
       "parameters": {}
     },
@@ -243,6 +243,32 @@
           "name": "Mailpit (local)"
         }
       }
+    },
+    {
+      "id": "e12",
+      "name": "Newsletter e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        700,
+        760
+      ],
+      "parameters": {
+        "fromEmail": "LoopCasts <newsletter@loopcasts.example>",
+        "toEmail": "={{ $json.body.to }}",
+        "subject": "={{ $json.body.subject }}",
+        "emailFormat": "text",
+        "options": {
+          "appendAttribution": false
+        },
+        "text": "={{ $json.body.text }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lcMailpitSmtp001",
+          "name": "Mailpit (local)"
+        }
+      }
     }
   ],
   "connections": {
@@ -315,6 +341,13 @@
         [
           {
             "node": "Agent report e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Newsletter e-mail",
             "type": "main",
             "index": 0
           }

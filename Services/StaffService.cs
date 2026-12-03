@@ -30,6 +30,7 @@ public class StaffService
         ["/Admin/Ticket"] = [Support],
         ["/Admin/Invoices"] = [Finance, Support],
         ["/Admin/Courses"] = [Content],
+        ["/Admin/Newsletter"] = [Marketing],   // #87: Yasmine sends the newsletter; Admin too
         ["/Admin/Course"] = [Content],
         ["/Admin/Approvals"] = [Finance, Support, Content, Marketing, IT],   // #91: each sees its own department's
         ["/Admin/Audit"] = [IT],                                             // #91: Tom (security) + Admin
@@ -53,7 +54,7 @@ public class StaffService
         ("Finance", [new("/Admin/Finance", "Income and Stripe"), new("/Admin/Invoices", "Invoices & accounts")]),
         ("Customers and support", [new("/Admin/Tickets", "Tickets"), new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),
         ("Content", [new("/Admin/Courses", "Courses")]),
-        ("Marketing", []),   // the newsletter (#87) goes here
+        ("Marketing", [new("/Admin/Newsletter", "Newsletter")]),
         ("People and security", [new("/Admin/People", "People"), new("/Admin/Audit", "Audit log")]),
     ];
 

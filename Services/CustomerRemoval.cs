@@ -128,6 +128,7 @@ public class CustomerRemoval
         foreach (var p in await _db.Proposals.Where(p => p.Target == userId).ToListAsync())
             (p.Reason, p.Note) = ("(erased)", p.Status == ProposalStatus.Rejected ? "(erased)" : p.Note);
         var tickets = await Tickets.RemoveForAsync(_db, email);   // #96: their questions and our replies
+        await Newsletter.RemoveForAsync(_db, email);               // #87: off the newsletter list
         _db.Users.Remove(c.User);   // its claims and roles go with it (Identity's cascade)
         var done = $"Erased: login deleted, {c.Orders.Count} order(s) and {Accounts(c.Accounts.Count)} anonymised, " +
             $"{tickets} ticket(s) deleted, invoices kept. " +

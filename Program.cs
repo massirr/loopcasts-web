@@ -39,6 +39,7 @@ builder.Services.AddScoped<StaffChanges>();     // #95: offboard / onboard an em
 builder.Services.AddScoped<Tickets>();          // #96: support tickets (contact form, Admin › Tickets, /My)
 builder.Services.AddScoped<Office>();           // #105: the live 3D office (one JSON)
 builder.Services.AddScoped<Finance>();          // #97: Stripe sync, reconciliation, income per month
+builder.Services.AddScoped<Newsletter>();       // #87: subscribe, confirm, unsubscribe, send (n8n mails)
 builder.Services.AddHostedService<FinanceSyncService>();
 // #96: the public contact form may send 5 messages per 10 minutes per IP address; reading the page is never limited
 builder.Services.AddRateLimiter(o =>
@@ -46,7 +47,7 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(Tickets.RateLimit, Tickets.ContactLimit);
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.OnRejected = (context, token) => new ValueTask(context.HttpContext.Response.WriteAsync(
-        "Too many messages from your network. Please try again in 10 minutes.", token));
+        "Too many requests from your network. Please try again in 10 minutes.", token));
 });
 builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(AdminSeeder.AdminRole)));

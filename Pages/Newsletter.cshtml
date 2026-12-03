@@ -1,0 +1,45 @@
+@page "{handler?}"
+@model NewsletterModel
+@{
+    ViewData["Title"] = "Newsletter";
+    var (title, text) = Model.ConfirmToken is not null ? ("Confirm your subscription", "One click and the LoopCasts newsletter comes to your inbox.") : Model.Outcome switch
+    {
+        NewsletterModel.Sent => ("Check your inbox", "We sent a confirmation link to this address, unless it's already on the list. Click it and you're in. No click, no newsletter."),
+        NewsletterModel.Confirmed => ("You're subscribed", "Thanks! The next newsletter comes to this address. Every newsletter has a link to unsubscribe with one click."),
+        NewsletterModel.Unsubscribed => ("You're unsubscribed", "This address gets no more newsletters from us. Changed your mind? Subscribe again below."),
+        NewsletterModel.BadLink => ("This link doesn't work", "It may be old, or the address unsubscribed since. Subscribe again below if you like."),
+        _ => ("Newsletter", "New courses and tips about automation, now and then. Plain text, and one click to unsubscribe."),
+    };
+}
+
+<div class="page newsletter">
+    <header class="page-head">
+        <h1>@title</h1>
+        <p>@text</p>
+    </header>
+
+    @if (Model.ConfirmToken is not null)
+    {
+        <form method="post" asp-page="/Newsletter" asp-page-handler="Confirm">
+            <input type="hidden" name="token" value="@Model.ConfirmToken" />
+            <button type="submit" class="btn-sign" data-busy-text="Confirming…">Yes, send me the newsletter</button>
+        </form>
+    }
+    else if (Model.Outcome is NewsletterModel.Sent or NewsletterModel.Confirmed)
+    {
+        <p><a asp-page="/Courses">Browse the courses</a></p>
+    }
+    else
+    {
+        <form method="post" asp-page="/Newsletter" class="form card" novalidate>
+            <div class="field">
+                <label for="newsletter-email">E-mail</label>
+                <input id="newsletter-email" name="Email" type="email" value="@Model.Email" autocomplete="email" maxlength="254" required
+                       aria-invalid="@(Model.Error is null ? "false" : "true")" aria-describedby="@(Model.Error is null ? null : "newsletter-error")" />
+                @if (Model.Error is not null) { <span id="newsletter-error" class="field-validation-error">@Model.Error</span> }
+            </div>
+            <p class="muted small">We keep only your address and when you subscribed, confirmed or unsubscribed (see <a asp-page="/Privacy">Privacy</a>).</p>
+            <div><button type="submit" class="btn-sign" data-busy-text="Subscribing…">Subscribe</button></div>
+        </form>
+    }
+</div>

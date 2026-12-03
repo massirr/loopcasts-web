@@ -32,6 +32,10 @@ document.querySelectorAll("[data-menu]").forEach(menu => {
 
 // Submit buttons: busy state + no double submit (e.g. "Paying…"). Listening on document runs after jQuery
 // validation, so an invalid form (defaultPrevented) is never blocked.
+// a form that can't be undone asks first (#87: sending a newsletter); capture = before the busy state below
+document.addEventListener("submit", e => {
+  if (e.target.dataset.confirm && !confirm(e.target.dataset.confirm)) e.preventDefault();
+}, true);
 document.addEventListener("submit", e => {
   const form = e.target, button = e.submitter;
   if (form.dataset.busy) { e.preventDefault(); return; }
