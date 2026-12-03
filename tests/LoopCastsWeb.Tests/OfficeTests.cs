@@ -43,36 +43,22 @@ public class OfficeTests
         return sp;
     }
 
-    [Fact]   // criteria 1, 2, 3, 8: counts per room, people at their desks, the agent, links by role
-    public async Task Load_CountsPeopleAgentsAndLinksByRole()
+    [Fact]   // #105/#129: the agents for the panel, their lights in their department's row, links by role
+    public async Task Load_AgentsAndTheirLightsPerRow()
     {
         var sp = await SeedAsync();
         var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
-        Office.Room Room(string key) => view.Rooms.Single(r => r.Key == key);
-
-        Assert.Equal(Office.Rooms.Select(r => r.Key), view.Rooms.Select(r => r.Key));
-        Assert.Equal((3, "2 course(s) without lessons, 1 approval(s) waiting", (string?)null),
-            (Room("content").Open, Room("content").Work, Room("content").Link));                 // Lotte can't open Courses
-        Assert.Equal((2, "/Admin/Tickets"), (Room("support").Open, Room("support").Link));
-        Assert.Equal(("1 order(s) waiting for payment", "/Admin/Orders"), (Room("reception").Work, Room("reception").Link));
-        Assert.Equal((0, "Nothing open", (string?)null), (Room("marketing").Open, Room("marketing").Work, Room("finance").Link));
-        Assert.Equal(2, Room("approvals").Open);
-
-        Assert.Equal([("Lotte Janssens", "support", 1), ("Marieke De Smet", "approvals", 2), ("Pieter Claes", "content", 1)],
-            view.People.OrderBy(p => p.Name).Select(p => (p.Name, p.Room, p.Waiting)));
 
         Assert.Equal(["content", "customer-service", "finance", "security", "coder", "marketing"], view.Agents.Select(a => a.Key));
-        Assert.Equal("it", view.Agents[3].Room);                                                   // #101: Tom's agent
-        Assert.Equal("coder", view.Agents[4].Room);                                                // #106: the Coder room
-        Assert.Equal("marketing", view.Agents[5].Room);                                            // #102: Yasmine's agent
-        Assert.Equal(("support", "reception"), (view.Agents[1].Room, view.Agents[1].DataRoom));   // #98: Lotte's agent
-        Assert.Equal(("finance", "finance"), (view.Agents[2].Room, view.Agents[2].DataRoom));     // #99: Stripe and invoices
+        Assert.Equal(Office.Rows.Select(r => r.Key), view.Lanes.Select(l => l.Key));
+        Assert.Equal([("support", "customer-service"), ("content", "content"), ("marketing", "marketing"), ("finance", "finance"),
+                ("it", "security"), ("it", "coder")],   // #106: the coder agent works for IT
+            view.Lanes.SelectMany(l => l.Agents.Select(a => (l.Key, a.Key))));
+        Assert.Equal(("/Admin/Tickets", (string?)null), (view.Lanes[0].Link, view.Lanes[1].Link));   // Lotte can't open Courses
         var agent = view.Agents[0];
-        Assert.Equal(("content", "content", "reception", "idle", 1, "/Admin/Agents"),
-            (agent.Key, agent.Room, agent.DataRoom, agent.State, agent.Pending, agent.Link));
+        Assert.Equal(("content", "idle", 1, "/Admin/Agents"), (agent.Key, agent.State, agent.Pending, agent.Link));
         Assert.Equal(ContentAgent.Definition.Instructions, agent.Instructions);
-
-        Assert.DoesNotContain("@", JsonSerializer.Serialize(view));   // no e-mails (staff or customers) in the office
+        Assert.DoesNotContain("@", JsonSerializer.Serialize(view));   // no e-mails (staff or customers) on the board
     }
 
     [Fact]   // criteria 2, 3, 8: failing with its runs, paused wins; someone who may not open Agents gets no details or links
@@ -94,59 +80,29 @@ public class OfficeTests
 
         var outsider = await office.LoadAsync(As("Member"), Now);   // the page is staff-only; the JSON holds back anyway
         Assert.Equal(((string?)null, 0, (string?)null), (outsider.Agents[0].Instructions, outsider.Agents[0].Runs.Count, outsider.Agents[0].Link));
-        Assert.All(outsider.Rooms, r => Assert.Null(r.Link));
+        Assert.All(outsider.Lanes, l => Assert.Null(l.Link));
         Assert.Equal([StaffService.Admin, StaffService.Finance, StaffService.Support, StaffService.Content, StaffService.Marketing, StaffService.IT],
             StaffService.RolesFor("/Admin/Office"));   // criterion 1: every staff role opens the office
     }
 
-    [Fact]   // criterion 2: someone whose access is off (#90/#95) isn't at a desk any more
-    public async Task Load_LeavesOutPeopleWithoutAccess()
-    {
-        var sp = await SeedAsync();
-        var pieter = (await sp.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("pieter@loopcasts.example"))!;
-        await sp.GetRequiredService<StaffService>().SetAccessAsync(pieter.Id, false, As(StaffService.Admin));
-
-        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Content), Now);
-
-        Assert.DoesNotContain(view.People, p => p.Name == "Pieter Claes");
-        Assert.Equal("/Admin/Courses", view.Rooms.Single(r => r.Key == "content").Link);   // Content opens Courses
-    }
-
     private static string Web(params string[] path) => Path.Combine([PublicApiTests.RepoRoot(), "wwwroot", .. path]);
 
-    [Fact]   // #123 criterion 2: every room the server sends has a place in the office model (office.js AREA)
-    public void EveryRoom_HasAPlaceInTheModel()
+    [Fact]   // #129 criterion 5: every row has its colour in office.js; the office model, its loader, decoder, import map
+             // and credit are gone (three.js itself stays vendored, one exact version)
+    public void EveryRow_HasAColour_NoModelLeft()
     {
         var js = File.ReadAllText(Web("js", "office.js"));
-        var start = js.IndexOf("const AREA = {", StringComparison.Ordinal);
-        var area = js[start..js.IndexOf("\n};", start, StringComparison.Ordinal)];
-        Assert.All(Office.Rooms, r =>
-        {
-            var line = area.Split('\n').SingleOrDefault(l => l.StartsWith($"    {r.Key}: {{ sign:", StringComparison.Ordinal));
-            Assert.NotNull(line);
-            Assert.All(new[] { "people: [[", "bot: [", "door: [[" }, part => Assert.Contains(part, line));   // what figures and walks use
-        });
-    }
+        var start = js.IndexOf("const COLOR = {", StringComparison.Ordinal);
+        var colors = js[start..js.IndexOf("};", start, StringComparison.Ordinal)];
+        Assert.All(Office.Rows, r => Assert.Contains($"{r.Key}: '#", colors));
 
-    [Fact]   // #123 criteria 1, 5, 7: the model is credited (page + repo), small enough for F1; three.js add-ons vendored and mapped
-    public void Model_CreditedAndSmall_AddOnsVendored()
-    {
-        Assert.InRange(new FileInfo(Web("models", "isometric-office.glb")).Length, 1, 3_500_000);   // 165 MB a day: ~50 first visits
+        Assert.Empty(Directory.GetFiles(Web("models"), "*.glb"));
+        Assert.False(Directory.Exists(Web("lib", "three", "addons")));
+        Assert.Equal(["three.core.js", "three.module.js"], Directory.GetFiles(Web("lib", "three"), "*.js").Select(Path.GetFileName).Order());
         var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml"));
-        var readme = File.ReadAllText(Web("models", "README.md"));
-        foreach (var credit in new[] { "Companion_Cube", "CC BY 4.0", "sketchfab.com/3d-models/isometric-office-d31464eed8044190911b221648aca432" })
-        {
-            Assert.Contains(credit, page);
-            Assert.Contains(credit, readme);
-        }
-
-        var addons = Web("lib", "three", "addons");
-        var threeReadme = File.ReadAllText(Web("lib", "three", "README.md"));
-        var files = Directory.GetFiles(addons, "*.js", SearchOption.AllDirectories);
-        Assert.Equal(4, files.Length);   // GLTFLoader + what it imports + the meshopt decoder
-        Assert.All(files, f => Assert.Contains(Path.GetRelativePath(addons, f).Replace('\\', '/'), threeReadme));
-        // <!script>: a plain <script type="importmap"> is .NET's import-map tag helper, which drops the type (the add-ons then fail)
-        Assert.Contains("""<!script type="importmap">{ "imports": { "three": "/lib/three/three.module.js" } }</!script>""", page);
+        Assert.All(new[] { "importmap", "Companion_Cube", "sketchfab", "isometric-office" }, gone => Assert.DoesNotContain(gone, page));
+        Assert.DoesNotContain("GLTFLoader", js);
+        Assert.Contains("import('/lib/three/three.module.js')", js);   // lazy: only when the stage shows
     }
 
     // ---- #129: the swimlane board ---------------------------------------------------------------------------------

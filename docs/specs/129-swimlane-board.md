@@ -1,5 +1,5 @@
 # Admin › Office becomes a live swimlane board with a robot arm  (#129)
-Status: in progress (step 2 of 4) · Area: admin · Tests: full suite
+Status: in progress (step 3 of 4) · Area: admin · Tests: full suite
 
 ## Goal
 Admin › Office shows one board instead of the isometric office: a row per department, its work in To do → Agent
@@ -32,7 +32,7 @@ As LoopCasts staff (Marieke, Admin), I want one live board of all work, so that 
 - Decisions by Koze (03/12/2026, prompt for #129): the design above (rows, columns, lights, card labels, arm, queue, idle inspection); one PR per step; review the data shape after step 1.
 - Decisions while building (autonomous, Koze can change): one card per item, key = the item (`ticket:12`, `course:5`, `order:45`, `newsletter:2026-12`; a proposal without its own item = `proposal:<id>`), so To do → Waiting → Done is the same card; per key the column with open work wins (waiting > working > todo > done); a Stripe payment without invoice becomes the card of its order; a ticket the support rules mark "needs a person" waits for a human; a failed approval stays red in Waiting, an approved proposal whose follow-up failed stays red in Done; "today" = Brussels day; reception and coder rows dropped (the coder agent's light sits in IT). A pending offboarding shows "An employee" except to whoever decides it (Admin); red cards come first in a cell, so "N more" never hides one.
 - Research (03/12/2026): `Object3D.attach` reparents and keeps the world transform (no non-uniform scale in the arm); ortho framing = left/right/top/bottom from the aspect + `updateProjectionMatrix`; `setAnimationLoop` as today; three.js has only `CCDIKSolver` (iterative, SkinnedMesh), so the arm uses the analytic law-of-cosines 2-bone solution.
-- Tests: step 2: `OfficeTests.Page_ListIsTheBoard_StageHiddenOnPhones` + Playwright on a harness of the real page (1400 px table, 390 px stacked, no sideways scroll, panel for card/row/agent). Step 1: `OfficeTests.Board_MergesCardsPerItem` (merge, red, running agent, cap, lane order, links) and `Load_BuildsTheBoardFromRealData` (tickets, courses, Stripe mismatch → order, proposals of today, newsletter, lights, links by role, no customer data in the JSON).
+- Tests: step 3: `OfficeTests.EveryRow_HasAColour_NoModelLeft`, `Load_AgentsAndTheirLightsPerRow`; Playwright: board at 1400 px, clicks on a card, a light and a row open the panel, a card picked in the table turns yellow on the board. Step 2: `OfficeTests.Page_ListIsTheBoard_StageHiddenOnPhones` + Playwright on a harness of the real page (1400 px table, 390 px stacked, no sideways scroll, panel for card/row/agent). Step 1: `OfficeTests.Board_MergesCardsPerItem` (merge, red, running agent, cap, lane order, links) and `Load_BuildsTheBoardFromRealData` (tickets, courses, Stripe mismatch → order, proposals of today, newsletter, lights, links by role, no customer data in the JSON).
 
 ## Manual check
 - Step 1: `http://localhost:5180/Admin/Office?handler=State` (logged in) → `lanes` with cards per column, no customer names.
