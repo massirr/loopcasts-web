@@ -26,6 +26,24 @@ const el = (tag, props = {}, ...kids) => {
     return e;
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const and = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+const firstName = name => name.split(' ')[0];
+// #134: a person as initials (loopcasts-ui person chip, like Pages/Shared/_PersonChip): "Marieke De Smet" → MD
+const chip = name => {
+    const c = el('span', { className: 'chip chip-sm', title: name,
+        textContent: name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') });
+    c.setAttribute('aria-hidden', 'true');   // the name is written next to it
+    return c;
+};
+// how long something waits, in words that change at most once an hour (aria-live: no announcement every minute)
+const ago = iso => {
+    const m = (Date.now() - Date.parse(iso)) / 60000;
+    return m < 60 ? 'under an hour' : m < 48 * 60 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} days`;
+};
+const forWhom = people => people.length ? ` for ${and(people)}` : '';   // nobody in charge (all access off): no "for ."
+// a card that waits for a person: for whom; other open work (a new ticket): only how long it is open
+const waitText = (lane, c) => c.column === 'waiting' ? `Waits ${ago(c.since)}${forWhom(lane.people)}.` : `Open for ${ago(c.since)}.`;
+const ages = cards => cards.filter(c => c.since).map(c => ago(c.since));   // redraw exactly when a waiting time's text changes
 const time = iso => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 // ---------- data ----------
@@ -91,7 +109,7 @@ function keepFocus(box, kids) {
 }
 
 function renderList() {
-    const sig = JSON.stringify([state.columns, state.lanes]);
+    const sig = JSON.stringify([state.columns, state.lanes, ages(state.lanes.flatMap(l => l.cards))]);
     if (sig === listSig) return;   // unchanged: keep the DOM (and the keyboard focus) as it is
     listSig = sig;
     const head = el('tr', {}, el('th', { scope: 'col', textContent: 'Department' }),
@@ -101,6 +119,8 @@ function renderList() {
         key.style.background = COLOR[lane.key];
         return el('tr', {},
             el('th', { scope: 'row' }, key, linkButton(lane.name, 'lane', lane.key),
+                lane.people.length > 0 && el('p', { className: 'board-people small' },
+                    ...lane.people.flatMap((n, i) => [i ? ', ' : '', chip(n), ' ', n])),
                 lane.agents.length > 0 && el('ul', { className: 'board-lights' },
                     ...lane.agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ' ', light(a))))),
             ...state.columns.map(col => {
@@ -110,7 +130,8 @@ function renderList() {
                 if (cards.length) cell.append(el('ul', {}, ...cards.map(c => el('li', { className: 'board-card' },
                     el('span', {}, c.failed && el('strong', { className: 'state-failing', textContent: 'Failed: ' }),
                         linkButton(c.label, 'card', cardId(lane, c))),
-                    el('span', { className: 'small', textContent: c.detail })))));
+                    el('span', { className: 'small', textContent: c.detail }),
+                    c.since && el('span', { className: 'small' }, late(c), waitText(lane, c))))));
                 if (more) cell.append(el('p', { className: 'small muted board-more', textContent: `${more} more` }));
                 return cell;
             }));
@@ -118,6 +139,8 @@ function renderList() {
     keepFocus(list, [el('div', { className: 'table-scroll' },
         el('table', { className: 'table table-dense board' }, el('thead', {}, head), el('tbody', {}, ...rows)))]);
 }
+
+const late = c => c.late && el('strong', { className: 'state-failing', textContent: 'Late. ' });
 
 function select(kind, key) {
     selected = { kind, key };
@@ -136,7 +159,7 @@ function find() {
 function renderPanel() {
     if (!selected || !state) return;
     const thing = find();
-    const sig = JSON.stringify([selected, thing]);   // only what this panel shows
+    const sig = JSON.stringify([selected, thing, ages(thing?.card ? [thing.card] : [])]);   // only what this panel shows
     if (sig === panelSig) return;   // aria-live: only announce real changes
     panelSig = sig;
     const kids = !thing ? [el('p', { textContent: 'This is no longer on the board.' })]
@@ -149,6 +172,7 @@ function lanePanel(lane) {
         .filter(([, n]) => n > 0).map(([c, n]) => `${c.name}: ${n}`);
     return [
         el('h3', { textContent: lane.name }),
+        lane.people.length > 0 && el('p', {}, 'In charge: ', ...lane.people.flatMap((n, i) => [i ? ', ' : '', chip(n), ' ', n]), '.'),
         el('p', { textContent: counts.length ? counts.join(', ') : 'Nothing open, nothing done today.' }),
         lane.agents.length > 0 && el('ul', {}, ...lane.agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ': ', stateText(a)))),
         lane.link && el('p', {}, el('a', { href: lane.link, textContent: `Open ${pageName(lane.link)}` })),
@@ -161,6 +185,9 @@ function cardPanel({ lane, card }) {
         el('p', {}, card.failed && el('strong', { className: 'state-failing', textContent: 'Failed. ' }),
             `${columnName(card.column)} in ${lane.name}.`),
         el('p', { textContent: card.detail }),
+        card.since && el('p', {}, late(card), card.column === 'waiting'
+            ? `Waiting since ${time(card.since)} (${ago(card.since)})${forWhom(lane.people)}.` : `Open since ${time(card.since)} (${ago(card.since)}).`,
+            card.late ? ' More than a day: it is on the Admin dashboard too.' : ''),
         el('p', {}, card.link ? el('a', { href: card.link, textContent: `Open ${pageName(card.link)}` }) : linkButton(lane.name, 'lane', lane.key)),
     ];
 }
@@ -169,8 +196,11 @@ function agentPanel(a) {
     const approvals = state.lanes.find(l => l.key === 'approvals')?.link;
     return [
         el('h3', { textContent: a.name }),
-        el('p', {}, stateText(a), `. Works for ${a.owner}.`),
+        el('p', {}, stateText(a), '. Works for ', chip(a.owner), ` ${a.owner}.`),
+        a.state === 'running' && a.link && el('p', {}, el('strong', { textContent: 'Now: ' }), a.now ?? 'starting…'),
         el('p', { textContent: `${plural(a.pending, 'proposal', 'proposals')} waiting for approval.` }),
+        a.lastLog?.length > 0 && el('p', { className: 'small muted', textContent: 'What its last run did:' }),
+        a.lastLog?.length > 0 && el('ul', { className: 'small' }, ...a.lastLog.map(line => el('li', { textContent: line }))),
         a.instructions && el('p', { className: 'small', textContent: `Instructions: ${a.instructions}` }),
         a.runs.length > 0 && el('ul', { className: 'small' }, ...a.runs.map(r => el('li', { textContent: `${time(r.at)}: ${r.result}` }))),
         el('p', {}, a.link && el('a', { href: a.link, textContent: 'Open Agents' }), a.link && approvals && ' ',
@@ -182,12 +212,13 @@ function agentPanel(a) {
 // A board on a table, seen from the front and above: a row per department (its name and a light per agent on the
 // left), a column per stage, each card a thin box with a short HTML label. Board units; y is up, the board's top is 0.
 const HW = 3.8, CW = 2.9, RH = 1.9, TITLE = 0.9;      // header width, column width, row depth, the column titles' strip
-const CARD = [1.3, 0.08, 0.34];                        // a card: width, thickness, depth
+const CARD = [1.3, 0.2, 0.34];                         // a card: width, thickness (#134: thick enough to read as a block), depth
 const LIGHT = { running: '#2f8a5b', failing: '#c0392b', paused: '#d4d9d2', idle: '#9aa59a' };
 // #129 step 4: the robot arm stands on a wing at the board's right edge. Behind the board its elbow (up to 8 high to reach
 // the front row) would double the stage's height; beside it, the elbow stays within the board's height on screen.
 const L1 = 7.2, L2 = 6.6, GRIP = 0.86, LIFT = 1.2;   // upper arm, forearm, wrist to a gripped card's bottom, carry height
 const QUEUE = 4;                                       // more moves at once (a long pause): the rest just slide
+const REVIEW_FIRST = 6, REVIEW_EVERY = 60, REVIEW_HOLD = 3.5;   // #134: seconds; the first look soon after the page opens
 const short = name => name.replace(/ agent$/, '');
 
 async function start3d(first) {
@@ -214,11 +245,10 @@ async function start3d(first) {
     Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
     sun.shadow.radius = 3;
     scene.add(sun, sun.target);
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    const look = new THREE.Vector3(0, 0, -0.6);
-    const UP = 50 * Math.PI / 180;   // seen from the front, 50° above (turned, the rows slope and read worse)
-    camera.position.copy(look).add(new THREE.Vector3(0, Math.sin(UP), Math.cos(UP)).multiplyScalar(30));
-    camera.lookAt(look);
+    // #134: perspective (the back row smaller than the front: the board reads as 3D), from the front, UP degrees above
+    // (turned, the rows slope and read worse); resize() finds where to stand so everything fits
+    const camera = new THREE.PerspectiveCamera(22, 1, 0.5, 400);   // a long lens: depth shows, the back rows stay readable
+    const UP = 54 * Math.PI / 180, view = new THREE.Vector3(0, Math.sin(UP), Math.cos(UP));
 
     // one material per colour and one geometry per size, shared: redrawing never makes new GPU buffers
     const materials = {}, boxes = {};
@@ -237,6 +267,7 @@ async function start3d(first) {
     };
     const drop = l => { l.e.remove(); labels.delete(l); };
     const pickable = [];   // what a click can hit: cells (a row), cards, lights (an agent)
+    const people = {};     // a row's people label
     const tag = (o, kind, key) => { o.userData = { kind, key }; pickable.push(o); return o; };
 
     // the table top, a white cell per row and stage (Waiting for a human in the sign colour), the titles
@@ -252,13 +283,14 @@ async function start3d(first) {
         cells.forEach(c => { c.receiveShadow = true; });
         scene.add(...cells);
         label('lbl-lane', new THREE.Vector3(X0 + 0.35, 0.02, rowZ(lane.key) + 0.3)).e.textContent = lane.name;
+        people[lane.key] = label('lbl-people', new THREE.Vector3(X0 + 0.35, 0.02, rowZ(lane.key) + 0.66));   // #134: who is in charge
     }
-    for (const col of first.columns) label('lbl-col', new THREE.Vector3(colX(col.key) + CW / 2, 0.02, Z0 - TITLE / 2)).e.textContent = col.name;
+    for (const col of first.columns) label('lbl-col', new THREE.Vector3(colX(col.key) + CW / 2, 0.02, Z0 - 0.12)).e.textContent = col.name;
 
     // a light per agent in its row's header, its name and state word beside it
     const lights = {};
     const makeLight = (lane, i, key) => {
-        const z = rowZ(lane) + 0.8 + i * 0.45;
+        const z = rowZ(lane) + 1.05 + i * 0.42;   // under the row's name and its people
         const mesh = tag(box(0.26, 0.26, 0.26, LIGHT.idle, X0 + 0.5, 0.13, z), 'agent', key);
         mesh.castShadow = true;
         scene.add(mesh);
@@ -280,6 +312,14 @@ async function start3d(first) {
     };
 
     function update(prev, next) {
+        for (const lane of next.lanes) {
+            const p = people[lane.key], sig = lane.people.join('|');
+            if (p && p.sig !== sig) {   // only when it changes (a new colleague, an offboarding)
+                p.sig = sig;
+                const shown = lane.people.slice(0, 2), rest = lane.people.length - shown.length;   // the table lists them all
+                p.e.replaceChildren(...shown.flatMap((n, i) => [i ? ' ' : '', chip(n), ' ', firstName(n)]), rest > 0 ? ` +${rest}` : '');
+            }
+        }
         for (const lane of next.lanes)
             lane.agents.forEach((a, i) => {
                 const l = lights[a.key] ??= makeLight(lane.key, i, a.key);
@@ -324,8 +364,8 @@ async function start3d(first) {
 
     // ---- the arm: base (turns) → shoulder → elbow → wrist → gripper, nested groups; no scaling anywhere (attach) ----
     const BASE = new THREE.Vector3(-X0 + 1.4, 0, Z0 + rows.length * RH / 2), SHOULDER = 0.8;
-    // parked beside the board's front right corner: off the cards, and the elbow leans forward, so it stays low on screen
-    const REST = new THREE.Vector3(BASE.x - 0.7, 3.0, BASE.z + 5.5);
+    // #134: parked beside the board's back right corner, leaning away from the camera (in perspective, forward = bigger)
+    const REST = new THREE.Vector3(BASE.x - 0.9, 3.2, Z0 + 1.2);   // just right of the board's edge: over no card
     const DARK = '#3a4350', JOINT = '#9aa59a', solid = m => { m.castShadow = true; return m; };
     const wing = box(2.4, 0.3, 2.8, '#d4d9d2', BASE.x, -0.15, BASE.z);
     wing.receiveShadow = true;
@@ -364,7 +404,7 @@ async function start3d(first) {
 
     // moves of the wrist, one after another: straight lines, eased; `to` may be a function (read when the move starts)
     const at = REST.clone(), moves = [], jobs = [];
-    let grip = 0, gripTo = 0, idle = 0, nextLook = 8, mode = 'idle';
+    let grip = 0, gripTo = 0, idle = 0, nextLook = REVIEW_FIRST, mode = 'idle';
     const go = (to, then, hold = 0) => moves.push({ to, then, hold });
     const over = p => p.clone().setY(p.y + GRIP + LIFT), on = p => p.clone().setY(p.y + GRIP);
     const check = p => {   // a green check above the card where it landed
@@ -389,11 +429,20 @@ async function start3d(first) {
         }, 0.15);
         go(() => over(e.target), () => { if (!jobs.length) go(REST, () => { mode = 'idle'; }); });
     }
-    function inspect(e) {   // idle: look at a card for a moment, touch nothing
+    // #134: the arm as a reviewer: it points at what waits longest for a person and says for how long and for whom.
+    // It never grabs: a person decides (ADR 0006).
+    function review(e) {
         mode = 'look';
-        go(e.group.position.clone().setY(e.group.position.y + GRIP + 0.6), null, 1.2);
+        const lane = state.lanes.find(l => l.key === e.id.split('/')[0]), note = label('lbl-wait', null, e.group);
+        const above = () => e.group.position.clone().setY(e.group.position.y + GRIP + 0.6);
+        go(above, () => {
+            note.e.textContent = `${e.data.late ? 'Late: ' : ''}waits ${ago(e.data.since)}${forWhom(lane?.people.map(firstName) ?? [])}`;
+        });
+        go(above, () => drop(note), REVIEW_HOLD);
         go(REST, () => { mode = 'idle'; });
     }
+    const oldest = () => [...cards.values()].filter(e => e.data.column === 'waiting' && e.data.since && !e.leaving && !e.waiting && !e.held)
+        .sort((a, b) => Date.parse(a.data.since) - Date.parse(b.data.since))[0];
     function animateArm(dt) {
         const m = moves[0];
         if (m) {
@@ -408,11 +457,11 @@ async function start3d(first) {
             const e = jobs.shift();
             const back = e.at.split(' ')[1] === e.data.column;   // went A→B→A while it waited: nothing to carry
             if (e.leaving || !cards.has(e.id) || back) e.waiting = false; else carry(e);
-        } else if ((idle += dt) > nextLook && cards.size) {   // now and then, a random card gets a look
-            const all = [...cards.values()].filter(e => !e.leaving && !e.waiting);
-            if (all.length) inspect(all[Math.floor(Math.random() * all.length)]);
+        } else if ((idle += dt) > nextLook) {   // about once a minute: what waits longest (nothing waits: it rests)
+            const e = oldest();
+            if (e) review(e);
             idle = 0;
-            nextLook = 8 + Math.random() * 8;
+            nextLook = REVIEW_EVERY;
         }
         if (moves.length || jobs.length) idle = 0;
         grip += (gripTo - grip) * Math.min(1, dt * 12);
@@ -438,25 +487,44 @@ async function start3d(first) {
     // size: the whole board (and what stands on it) fits, whatever the stage's width
     const edges = [X0 - 0.2, BASE.x + 1.2].flatMap(x => [Z0 - TITLE - 0.2, -Z0 + 0.2].map(z => new THREE.Vector3(x, -0.3, z)))
         .concat([new THREE.Vector3(BASE.x, SHOULDER + L1 + 0.3, BASE.z - 1.2)]);   // the elbow at its highest (a card near the base)
-    const v = new THREE.Vector3();
+    const v = new THREE.Vector3(), centre = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3();
+    const aim = dist => {
+        camera.position.copy(centre).addScaledVector(view, dist);
+        camera.lookAt(centre);
+        camera.updateMatrixWorld();
+    };
+    const px = z => {   // screen pixels per board unit, across, at depth z (the back row is the smallest)
+        const a = v.set(0, 0, z).project(camera).x, b = v.set(1, 0, z).project(camera).x;
+        return (b - a) / 2 * stage.clientWidth;
+    };
     const resize = () => {
         const w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         renderer.setSize(w, h, false);
-        camera.updateMatrixWorld();
-        let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-        for (const p of edges) {
-            v.copy(p).applyMatrix4(camera.matrixWorldInverse);
-            [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)];
-        }
-        let hw = (x1 - x0) / 2 + 0.3, hh = (y1 - y0) / 2 + 0.3;
-        if (hw / hh > w / h) hh = hw * h / w; else hw = hh * w / h;
-        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        Object.assign(camera, { left: cx - hw, right: cx + hw, top: cy + hh, bottom: cy - hh });
+        camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        labelsBox.style.setProperty('--card-w', `${Math.floor((CARD[0] - 0.2) * w / (2 * hw))}px`);
-        labelsBox.style.setProperty('--head-w', `${Math.floor((HW - 0.9) * w / (2 * hw))}px`);
-        labelsBox.style.setProperty('--col-w', `${Math.floor((CW - 0.2) * w / (2 * hw))}px`);
+        // aim, see where the edges land on screen, move the centre and come closer or step back; a few rounds converge
+        centre.set(0, 0, 0);
+        edges.forEach(p => centre.add(p));
+        centre.divideScalar(edges.length);
+        let dist = 40;
+        for (let i = 0; i < 8; i++) {
+            aim(dist);
+            let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+            for (const p of edges) {
+                v.copy(p).project(camera);
+                [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)];
+            }
+            const halfH = Math.tan(camera.fov * Math.PI / 360) * dist, halfW = halfH * camera.aspect;
+            side.setFromMatrixColumn(camera.matrixWorld, 0);
+            up.setFromMatrixColumn(camera.matrixWorld, 1);
+            centre.addScaledVector(side, (x0 + x1) / 2 * halfW).addScaledVector(up, (y0 + y1) / 2 * halfH);
+            dist *= Math.max(x1 - x0, y1 - y0) / 2 / 0.94;   // 0.94: a small margin around the board
+        }
+        aim(dist);
+        labelsBox.style.setProperty('--card-w', `${Math.floor((CARD[0] - 0.2) * px(Z0))}px`);   // the back row's: never too wide
+        labelsBox.style.setProperty('--head-w', `${Math.floor((HW - 0.9) * px(Z0))}px`);
+        labelsBox.style.setProperty('--col-w', `${Math.floor((CW - 0.2) * px(Z0))}px`);
     };
     new ResizeObserver(resize).observe(stage);
     resize();

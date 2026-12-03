@@ -131,6 +131,20 @@ public class AgentRuntimeTests
         Assert.False(runner.IsRunning("test"));
     }
 
+    [Fact]   // #134 criterion 5: while it runs, its latest log line is what it is doing now; after the run, nothing
+    public async Task Run_TellsWhatItIsDoingNow()
+    {
+        var (_, _, runner) = Setup();
+        TaskCompletionSource logged = new(), gate = new();
+        var run = runner.RunOnceAsync(TestAgent(async ctx => { ctx.Log("Reading T-3"); logged.SetResult(); await gate.Task; }), "test");
+
+        await logged.Task;
+        Assert.Equal("Reading T-3", runner.Now("test"));
+        gate.SetResult();
+        await run;
+        Assert.Null(runner.Now("test"));
+    }
+
     // ---- criteria 1 + 3: only its own actions, only as proposals ----
     [Fact]
     public async Task Agent_ActionNotInItsList_IsRefused()

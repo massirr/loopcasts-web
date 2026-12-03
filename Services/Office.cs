@@ -24,16 +24,22 @@ public class Office
     public Office(AppDbContext db, AgentRunner runner, StaffService staff) => (_db, _runner, _staff) = (db, runner, staff);
 
     public record Run(DateTime At, string Result, int Proposals);
+    /// #134: Now = what it is doing while it runs (its latest log line), LastLog = what its last finished run did.
     public record Agent(string Key, string Name, string Owner, string State, DateTime? LastRunAt,
-        int Pending, string? Instructions, List<Run> Runs, string? Link);
+        int Pending, string? Instructions, List<Run> Runs, string? Link, string? Now = null, List<string>? LastLog = null);
     public record View(List<Agent> Agents, List<Column> Columns, List<Lane> Lanes);
 
     // #129: the swimlane board. A card is one item (a ticket, a course, an order...): its key stays the same while it
     // moves from To do to Done, so the page can animate the move. Labels are references only, never customer data.
     public record Column(string Key, string Name);
     public record Light(string Key, string Name, string State);   // an agent: running / failing / paused / idle
-    public record Card(string Key, string Label, string Column, bool Failed, string Detail, string? Link);
-    public record Lane(string Key, string Name, string? Link, List<Light> Agents, List<Card> Cards, Dictionary<string, int> More);
+    /// #134: Since = since when it waits (UTC; a ticket: the customer's last message, a proposal: when it was made);
+    /// Late = waiting longer than Approvals.LateAfter.
+    public record Card(string Key, string Label, string Column, bool Failed, string Detail, string? Link,
+        DateTime? Since = null, bool Late = false);
+    /// #134: People = who is in charge of the row (its department's staff; none of its own = the Admins).
+    public record Lane(string Key, string Name, string? Link, List<Light> Agents, List<Card> Cards, Dictionary<string, int> More,
+        List<string> People);
 
     public static readonly List<Column> Columns =
         [new("todo", "To do"), new("working", "Agent working"), new("waiting", "Waiting for a human"), new("done", "Done today")];
@@ -42,7 +48,8 @@ public class Office
     /// The lanes from loose cards. One card
     /// per key: open work wins (waiting > working > todo > done), and a failure anywhere makes it red. The runner doesn't
     /// say which item an agent holds, so while one of the lane's agents runs, the lane's whole To do is "Agent working".
-    public static List<Lane> Board(List<(string Lane, Card Card)> cards, List<(string Lane, Light Light)> lights, Func<string, string?> link)
+    public static List<Lane> Board(List<(string Lane, Card Card)> cards, List<(string Lane, Light Light)> lights, Func<string, string?> link,
+        Func<string?, List<string>>? people = null)
     {
         string[] order = ["waiting", "working", "todo", "done"];
         return Rows.Select(r =>
@@ -53,13 +60,16 @@ public class Office
                 .Select(c => busy && c.Card.Column == "todo" ? c.Card with { Column = "working" } : c.Card)
                 .GroupBy(c => c.Key).Select(g =>
                 {
-                    var top = g.MinBy(c => Array.IndexOf(order, c.Column))!;
+                    // the item waits since its earliest part (a ticket's customer, before the draft for it was made)
+                    var top = g.MinBy(c => Array.IndexOf(order, c.Column))! with { Since = g.Min(c => c.Since), Late = g.Any(c => c.Late) };
                     return g.FirstOrDefault(c => c.Failed) is { } bad ? top with { Failed = true, Detail = bad.Detail } : top;
                 })
-                .OrderByDescending(c => c.Failed)   // red first: the cap never hides a failure (stable: else source order)
+                // red first, then what waits longest (#134): the cap never hides a failure or the oldest (stable: else source order)
+                .OrderByDescending(c => c.Failed).ThenBy(c => c.Since ?? DateTime.MaxValue)
                 .GroupBy(c => c.Column).ToList();
             return new Lane(r.Key, r.Name, r.Page is { } page ? link(page) : null, agents,
-                cells.SelectMany(g => g.Take(Cap)).ToList(), cells.Where(g => g.Count() > Cap).ToDictionary(g => g.Key, g => g.Count() - Cap));
+                cells.SelectMany(g => g.Take(Cap)).ToList(), cells.Where(g => g.Count() > Cap).ToDictionary(g => g.Key, g => g.Count() - Cap),
+                people?.Invoke(r.Department) ?? []);
         }).ToList();
     }
 
@@ -89,27 +99,46 @@ public class Office
         var statuses = await _runner.StatusAsync(_db, nowUtc);
         foreach (var s in statuses)
         {
-            var runs = !seeAgents ? [] : (await _db.AgentRuns.AsNoTracking().Where(r => r.Agent == s.Key)
-                    .OrderByDescending(r => r.Id).Take(3).ToListAsync())
-                .Select(r => new Run(DateTime.SpecifyKind(r.StartedAt, DateTimeKind.Utc), AgentRunner.Describe(r), r.Proposals)).ToList();
+            var stored = !seeAgents ? [] : await _db.AgentRuns.AsNoTracking().Where(r => r.Agent == s.Key)
+                .OrderByDescending(r => r.Id).Take(3).ToListAsync();
+            var runs = stored.Select(r => new Run(DateTime.SpecifyKind(r.StartedAt, DateTimeKind.Utc), AgentRunner.Describe(r), r.Proposals)).ToList();
+            var lastLog = stored.FirstOrDefault(r => r.EndedAt != null)?.Log.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(LogLines).ToList();   // the outcome is last
             agents.Add(new(s.Key, s.Name, s.Owner, s.State, s.LastRunAt, pendingBy.Count(by => by == $"agent: {s.Name}"),
-                seeAgents ? s.Instructions : null, runs, seeAgents ? "/Admin/Agents" : null));
+                seeAgents ? s.Instructions : null, runs, seeAgents ? "/Admin/Agents" : null, seeAgents ? s.Now : null, lastLog));
         }
 
+        // ponytail: the staff list costs ~20 small queries per poll; cache it for a minute if polls get heavy
+        var staff = await _staff.ListAsync();   // with leavers: an offboarding card still finds its name
         var lights = statuses.Select(s => (RowOf(s.Department), new Light(s.Key, s.Name, s.State))).ToList();
-        return new(agents, Columns, Board(await CardsAsync(user, nowUtc), lights, page => LinkFor(user, page)));
+        return new(agents, Columns, Board(await CardsAsync(user, nowUtc, staff), lights, page => LinkFor(user, page),
+            department => PeopleOf(department, staff)));
+    }
+
+    public const int LogLines = 6;   // #134: what the agent panel shows of the last run
+
+    /// #134: who is in charge of a department's row: its own staff, or the Admins when it has nobody (Finance is
+    /// Marieke, an Admin) and for the Approvals row (Admin decisions). Someone whose access is off isn't in charge.
+    public static List<string> PeopleOf(string? department, List<StaffService.Person> everyone)
+    {
+        var staff = everyone.Where(p => !p.AccessOff).ToList();
+        var own = department is null ? [] : staff.Where(p => p.Roles.Contains(department)).Select(p => p.Name).ToList();
+        return own.Count > 0 ? own : staff.Where(p => p.Roles.Contains(StaffService.Admin)).Select(p => p.Name).ToList();
     }
 
     /// A page (with its query) only for someone who may open it.
     private static string? LinkFor(ClaimsPrincipal user, string? page) => page is not null && StaffService.MayOpen(user, page.Split('?')[0]) ? page : null;
 
     /// #129: every open item and every proposal of today as a loose card (Board merges them). "Today" = the Brussels day.
-    private async Task<List<(string Lane, Card Card)>> CardsAsync(ClaimsPrincipal user, DateTime nowUtc)
+    private async Task<List<(string Lane, Card Card)>> CardsAsync(ClaimsPrincipal user, DateTime nowUtc, List<StaffService.Person> staff)
     {
         var since = Schedule.StartUtc(Schedule.Today(nowUtc));
         var cards = new List<(string Lane, Card Card)>();
-        void Add(string lane, string key, string label, string column, string detail, string? page, bool failed = false) =>
-            cards.Add((lane, new(key, label, column, failed, detail, LinkFor(user, page))));
+        // SQLite gives times back without "UTC" on them: say so, or a browser reads them as local time
+        Card New(string key, string label, string column, bool failed, string detail, string? link, DateTime? waiting) =>
+            new(key, label, column, failed, detail, link, waiting is { } w ? DateTime.SpecifyKind(w, DateTimeKind.Utc) : null,
+                waiting is { } x && Approvals.IsLate(x, nowUtc));
+        void Add(string lane, string key, string label, string column, string detail, string? page, bool failed = false, DateTime? waiting = null) =>
+            cards.Add((lane, New(key, label, column, failed, detail, LinkFor(user, page), waiting)));
 
         // Support: a new question is To do, unless the support rules say a person must answer it (#98: no draft then)
         foreach (var t in await _db.Tickets.AsNoTracking().Include(t => t.Messages).Where(t => t.Status == TicketStatus.New)
@@ -117,7 +146,7 @@ public class Office
         {
             var why = CustomerServiceAgent.Assess(t).NeedsPerson;
             Add("support", $"ticket:{t.Id}", t.Reference, why is null ? "todo" : "waiting",
-                why is null ? "New question" : $"Needs a person: {why}", $"/Admin/Ticket?id={t.Id}");
+                why is null ? "New question" : $"Needs a person: {why}", $"/Admin/Ticket?id={t.Id}", waiting: t.WaitingSince);
         }
         foreach (var t in await _db.Tickets.Where(t => t.Messages.Any(m => m.FromStaff && m.At >= since)).Select(t => new Ticket { Id = t.Id }).ToListAsync())
             Add("support", $"ticket:{t.Id}", t.Reference, "done", "Answered today", $"/Admin/Ticket?id={t.Id}");
@@ -151,13 +180,13 @@ public class Office
             .Where(p => (p.Status == ProposalStatus.Pending && p.CreatedAt >= fresh) || (p.DecidedAt >= since &&
                 (p.Status == ProposalStatus.Approved || p.Status == ProposalStatus.Rejected || p.Status == ProposalStatus.Failed)))
             .OrderBy(p => p.CreatedAt)   // without Payload (draft texts): not needed here
-            .Select(p => new Proposal { Id = p.Id, Type = p.Type, Target = p.Target, Department = p.Department, Status = p.Status })
+            .Select(p => new Proposal { Id = p.Id, Type = p.Type, Target = p.Target, Department = p.Department, Status = p.Status,
+                CreatedAt = p.CreatedAt, DecidedAt = p.DecidedAt })
             .ToListAsync();
         var followUpFailed = (await _db.AuditEntries.AsNoTracking()
             .Where(a => a.Action == "proposal.failed" && a.Actor == "system" && a.At >= since).Select(a => a.Target).ToListAsync()).ToHashSet();
         var courseIds = proposals.Where(p => p.Type.StartsWith("course.")).Select(p => int.TryParse(p.Target, out var id) ? id : 0).ToList();
         var titles = await _db.Courses.AsNoTracking().Where(c => courseIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id.ToString(), c => c.Title);
-        List<StaffService.Person>? staff = null;   // only read when an Admin sees an offboarding
         foreach (var p in proposals)
         {
             var name = Approvals.Catalogue.TryGetValue(p.Type, out var action) ? action.Title : p.Type;
@@ -168,7 +197,7 @@ public class Office
                 "order.markpaid" => ($"order:{p.Target}", $"Order {p.Target}"),
                 MarketingAgent.SendAction => ($"newsletter:{p.Target}", $"Newsletter {p.Target}"),
                 "staff.offboard" => ($"proposal:{p.Id}", Approvals.MayDecide(user, p)   // a leaver's name only for who decides
-                    ? (staff ??= await _staff.ListAsync()).FirstOrDefault(s => s.User.Id == p.Target)?.Name ?? "An employee" : "An employee"),
+                    ? staff.FirstOrDefault(s => s.User.Id == p.Target)?.Name ?? "An employee" : "An employee"),
                 CoderAgent.DoneAction or CoderAgent.CloseAction => ($"issue:{p.Target}", $"Issue #{p.Target}"),
                 _ => ($"proposal:{p.Id}", name),   // a customer's account (no name on the board), a new GitHub issue
             };
@@ -180,8 +209,10 @@ public class Office
                 _ when followUpFailed.Contains($"proposal {p.Id}") => ("done", $"{name}: approved, but what had to follow failed (Audit log)", true),
                 _ => ("done", $"{name}: approved", false),
             };
-            cards.Add((RowOf(p.Department), new(key, label, column, failed, detail,
-                Approvals.MayDecide(user, p) ? LinkFor(user, "/Admin/Approvals") : null)));   // their inbox only lists their own
+            // waiting for a person: a pending one since it was made, a failed one since it failed (#134)
+            var waiting = column != "waiting" ? (DateTime?)null : p.Status == ProposalStatus.Pending ? p.CreatedAt : p.DecidedAt;
+            cards.Add((RowOf(p.Department), New(key, label, column, failed, detail,
+                Approvals.MayDecide(user, p) ? LinkFor(user, "/Admin/Approvals") : null, waiting)));   // their inbox only lists their own
         }
         return cards;
     }

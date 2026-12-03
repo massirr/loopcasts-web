@@ -91,7 +91,14 @@ public class AgentContext
     /// The site's public address, for links in texts that leave the site (a newsletter, #102).
     public string SiteUrl => _n8n.BaseUrl;
 
-    public void Log(string line) => _log.Add(line);
+    /// #134: each log line is also what the agent is doing right now (Admin › Office shows it while it runs).
+    public Action<string>? OnLog { get; init; }
+
+    public void Log(string line)
+    {
+        _log.Add(line);
+        OnLog?.Invoke(line);
+    }
 
     /// The run's log, short (one line per step); the newest lines are kept when it gets long.
     public string LogText

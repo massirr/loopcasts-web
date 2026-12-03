@@ -8,7 +8,7 @@
 /* #129: labels over the 3D board (HTML, so they stay sharp; office.js moves them every frame, text only) */
 .office ::deep .lbl { position: absolute; margin: 0; font-size: 11px; line-height: 1.2; white-space: nowrap;
     font-variant-numeric: tabular-nums; }
-.office ::deep .lbl-col { transform: translate(-50%, -50%); width: var(--col-w, 120px); text-align: center; white-space: normal;
+.office ::deep .lbl-col { transform: translate(-50%, -100%); width: var(--col-w, 120px); text-align: center; white-space: normal;
     font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
 .office ::deep .lbl-lane { transform: translate(0, -50%); font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
 .office ::deep .lbl-agent { transform: translate(0, -50%); max-width: var(--head-w, 150px); overflow: hidden; text-overflow: ellipsis; }
@@ -19,6 +19,12 @@
 .office ::deep .lbl-check { transform: translate(-50%, -120%); display: grid; place-items: center; width: 22px; height: 22px;
     border-radius: 50%; background: var(--ok); color: #fff; font-size: 14px; font-weight: 800;
     animation: board-check 1.3s ease-out forwards; }
+/* #134: who is in charge (a row's header) and the arm's note when it points at what waits longest */
+.office ::deep .lbl-people { transform: translate(0, -50%); display: flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.office ::deep .lbl-people .chip { width: 16px; height: 16px; font-size: 7px; }
+.office ::deep .lbl-wait { transform: translate(-50%, -190%); padding: 4px 8px; border-radius: 6px; background: var(--ink);
+    color: #fff; font-weight: 600; }
+.office ::deep .lbl-wait:empty { display: none; }
 @keyframes board-check { 0% { opacity: 0; scale: .6; } 15% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 .office-side { display: grid; gap: 20px; min-width: 0; }
 .office-panel { min-height: 120px; }
@@ -33,6 +39,8 @@
 .office ::deep .board-lights { margin-top: 6px !important; font-size: .875rem; font-weight: 400; }
 .office ::deep .board-card { display: grid; gap: 0; min-width: 0; overflow-wrap: anywhere; }
 .office ::deep .board-card .small { color: var(--ink-2); }
+.office ::deep .board-people { margin: 4px 0; color: var(--ink-2); }
+.office ::deep .board-people .chip { vertical-align: middle; }
 .office ::deep .board-more { margin: 6px 0 0; }
 @media (max-width: 720px) {
     .office ::deep .board, .office ::deep .board tbody, .office ::deep .board tr,

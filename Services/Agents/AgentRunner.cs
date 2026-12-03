@@ -24,6 +24,7 @@ public class AgentRunner : BackgroundService
     private readonly ConcurrentDictionary<string, byte> _running = new();
     // #98: an event that came while the agent was busy (a second ticket during the first one's run): one more run after
     private readonly ConcurrentDictionary<string, string> _again = new();
+    private readonly ConcurrentDictionary<string, string> _now = new();   // #134: a running agent's latest log line
 
     public AgentRunner(IServiceScopeFactory scopes, ILogger<AgentRunner> logger) => (_scopes, _logger) = (scopes, logger);
 
@@ -34,6 +35,8 @@ public class AgentRunner : BackgroundService
         user.IsInRole(StaffService.Admin) || user.IsInRole(agent.Department);
 
     public bool IsRunning(string key) => _running.ContainsKey(key);
+    /// #134: what a running agent is doing right now (its latest log line); null when it isn't running or hasn't logged yet.
+    public string? Now(string key) => _now.GetValueOrDefault(key);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -89,6 +92,7 @@ public class AgentRunner : BackgroundService
         finally
         {
             _running.TryRemove(agent.Key, out _);
+            _now.TryRemove(agent.Key, out _);
             if (_again.TryRemove(agent.Key, out var next)) _ = Task.Run(() => RunOnceAsync(agent, next));
         }
     }
@@ -110,7 +114,10 @@ public class AgentRunner : BackgroundService
         var context = new AgentContext(agent, setting?.Instructions ?? agent.Instructions, db,
             services.GetRequiredService<Approvals>(), services.GetRequiredService<TextPolish>(),
             services.GetRequiredService<McpReader>(), services.GetRequiredService<N8nNotifier>(), run.StartedAt)
-            { DryRun = dryRun, Trigger = trigger, GitHub = github, OnSignal = e => { if (github.On) _ = Raise(e); } };
+            {
+                DryRun = dryRun, Trigger = trigger, GitHub = github, OnSignal = e => { if (github.On) _ = Raise(e); },
+                OnLog = line => _now[agent.Key] = line,
+            };
         try
         {
             await agent.Run(context);
@@ -192,7 +199,7 @@ public class AgentRunner : BackgroundService
 
     /// What Admin › Agents and the office view (#105) show for each agent.
     public record Status(string Key, string Name, string Department, string Owner, string Trigger, string State,
-        bool Paused, DateTime? LastRunAt, string? LastResult, DateTime? NextRunAt, string Instructions);
+        bool Paused, DateTime? LastRunAt, string? LastResult, DateTime? NextRunAt, string Instructions, string? Now = null);
 
     public async Task<List<Status>> StatusAsync(AppDbContext db, DateTime nowUtc)
     {
@@ -210,7 +217,7 @@ public class AgentRunner : BackgroundService
             // SQLite gives the time back without "UTC" on it; say so, or a browser (office view) reads it as local time
             DateTime? lastAt = last is null ? null : DateTime.SpecifyKind(last.StartedAt, DateTimeKind.Utc);
             list.Add(new(agent.Key, agent.Name, agent.Department, agent.Owner, agent.Trigger.ToString(), state, paused,
-                lastAt, last is null ? null : Words(last.Status), next, setting?.Instructions ?? agent.Instructions));
+                lastAt, last is null ? null : Words(last.Status), next, setting?.Instructions ?? agent.Instructions, Now(agent.Key)));
         }
         return list;
     }
