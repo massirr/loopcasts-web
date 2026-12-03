@@ -149,19 +149,19 @@ function agentPanel(a) {
 // ---------- the 3D office ----------
 // #123: the floor is "Isometric office" by Companion_Cube (CC-BY-4.0, credit in wwwroot/models/README.md). Where each
 // room is in it, in model units on the floor [x, z], measured once from a top view: `sign` = its label ([x, z, height],
-// placed so no label covers a figure), `people` = chairs at its desks,
+// placed so no label covers a figure or a waiting badge; checked with all six agents at 1150-1700 px), `people` = chairs at its desks,
 // `bot` = where its agent stands, `work` = where an agent reads that room's data (default: `bot`), `door` = the way out
 // to the front aisle (z 6.3), so walking robots follow the aisles instead of crossing desks and glass.
 const MODEL = '/models/isometric-office.glb';
 const AREA = {
     reception: { sign: [-1.8, 4.9], people: [[-0.7, 4.9]], bot: [-2.2, 5.6], door: [[-2.2, 6.3]] },
-    support: { sign: [-1.4, 1.6], people: [[-2.3, 1.4], [-0.8, 0.8], [-1.1, 2.4]], bot: [-2.9, 1.9], door: [[-2.9, 6.3]] },
+    support: { sign: [-1.0, 1.4], people: [[-2.3, 1.4], [-0.8, 0.8], [-1.1, 2.4]], bot: [-2.9, 1.9], door: [[-2.9, 6.3]] },
     content: { sign: [-8.2, 4.1], people: [[-6.4, 3.9], [-8.2, 3.5], [-7.4, 5.1]], bot: [-8.3, 4.8], door: [[-8.3, 5.9], [-6.6, 6.3]] },
-    marketing: { sign: [-4.6, 3.6], people: [[-5.3, 3.4], [-4.1, 5.4]], bot: [-3.3, 5.9], door: [[-3.3, 6.3]] },
+    marketing: { sign: [-4.0, 3.2], people: [[-5.3, 3.4], [-4.1, 5.4]], bot: [-3.6, 4.4], door: [[-3.3, 6.3]] },
     finance: { sign: [-3.3, 7.4, 2.4], people: [[-3.9, 9.3]], bot: [-5.0, 7.8], work: [-5.0, 9.4], door: [[-4.5, 7.4], [-4.3, 6.3]] },
     approvals: { sign: [-7.6, 8.6], people: [[-6.1, 8.3], [-6.4, 9.3]], bot: [-7.75, 7.35], door: [[-7.75, 6.3]] },
-    it: { sign: [-8.4, 0.8], people: [[-8.4, 0.4]], bot: [-9.0, 1.45], work: [-7.3, 1.45], door: [[-8.0, 2.3], [-9.0, 2.3], [-9.0, 6.3]] },
-    coder: { sign: [-4.3, 0.8], people: [[-5.1, 0.5], [-3.6, 0.8]], bot: [-4.3, 2.2], work: [-3.4, 1.9], door: [[-2.9, 2.2], [-2.9, 6.3]] },
+    it: { sign: [-8.4, 0.8], people: [[-8.4, 0.4]], bot: [-9.3, 1.2], work: [-7.3, 1.45], door: [[-9.0, 1.45], [-8.0, 2.3], [-9.0, 2.3], [-9.0, 6.3]] },
+    coder: { sign: [-4.3, 0.8], people: [[-5.1, 0.5], [-3.6, 0.8]], bot: [-4.6, 1.4], work: [-3.4, 1.9], door: [[-4.3, 2.2], [-2.9, 2.2], [-2.9, 6.3]] },
 };
 const SKIN = ['#f1c9a5', '#d9a77e', '#a86f4c', '#6e4630'], HAIR = ['#2b2118', '#6b4a2b', '#c89b52', '#17202a', '#8a3324'];
 const FACE_CAMERA = Math.PI / 4;   // the camera looks from the open front-right corner
