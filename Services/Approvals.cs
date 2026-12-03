@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Services;
@@ -47,6 +48,13 @@ public class Approvals
         // #95: a leaver's access everywhere; proposed by the security client (Tom), only an Admin decides
         ["staff.offboard"] = new("Offboard an employee", StaffService.Admin, StaffChanges.CheckOffboardAsync, RunOffboardAsync,
             StaffNameAsync, AfterOffboardAsync),
+        // #106: the Coder agent's board changes; Tom (IT) or an Admin approves, then the site does it on GitHub (After)
+        [CoderAgent.IssueAction] = new("Create a GitHub issue", StaffService.IT, CoderAgent.CheckIssueAsync,
+            CoderAgent.RunOnGitHubAsync, CoderAgent.DescribeIssueAsync, CoderAgent.AfterIssueAsync, Details: CoderAgent.IssueDetails),
+        [CoderAgent.DoneAction] = new("Move a closed issue's card to Done", StaffService.IT, CoderAgent.CheckNumberAsync,
+            CoderAgent.RunOnGitHubAsync, CoderAgent.DescribeNumberAsync, CoderAgent.AfterDoneAsync),
+        [CoderAgent.CloseAction] = new("Close a GitHub issue (duplicate or stale)", StaffService.IT, CoderAgent.CheckNumberAsync,
+            CoderAgent.RunOnGitHubAsync, CoderAgent.DescribeNumberAsync, CoderAgent.AfterCloseAsync, Details: CoderAgent.CloseDetails),
     };
 
     /// Created = a new proposal was made (false when the same one was already waiting).

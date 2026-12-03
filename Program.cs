@@ -70,6 +70,12 @@ builder.Services.AddHttpClient<ViesClient>(client =>
 });
 // n8n webhook for the invoice e-mail (N8n:WebhookUrl)
 builder.Services.AddHttpClient<N8nNotifier>(client => client.Timeout = TimeSpan.FromSeconds(10));
+// #106: the repo and board for the Coder agent (GitHub:Repo in appsettings; GitHub:Token only as a secret)
+builder.Services.AddHttpClient<GitHub>(client =>
+{
+    client.BaseAddress = new Uri("https://api.github.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 // Login e-mails ("Forgot password?") go straight over SMTP (Smtp:*), so they work without n8n (#27)
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IEmailSender, LoginEmailSender>();

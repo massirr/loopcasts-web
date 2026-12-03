@@ -12,13 +12,15 @@ namespace LoopCastsWeb.Services.Agents;
 public record AgentDef(string Key, string Name, string Department, string Owner, string Instructions,
     AgentTrigger Trigger, string[] Actions, Func<AgentContext, Task> Run);
 
-/// When an agent runs: every day at a Brussels time, and/or when the site raises an app event (AgentRunner.Raise).
-public record AgentTrigger(TimeOnly? DailyAt = null, string? OnEvent = null)
+/// When an agent runs: every day at a Brussels time, and/or when the site raises one of its app events (AgentRunner.Raise).
+public record AgentTrigger(TimeOnly? DailyAt = null, string[]? OnEvents = null)
 {
+    public bool Listens(string appEvent) => OnEvents?.Contains(appEvent) == true;
+
     public override string ToString() => string.Join(" + ", new[]
     {
         DailyAt is { } at ? $"daily {at:HH:mm}" : null,
-        OnEvent is { } e ? $"on {e}" : null,
+        OnEvents is { Length: > 0 } e ? $"on {string.Join(", ", e)}" : null,
     }.Where(t => t is not null));
 }
 
@@ -50,9 +52,10 @@ public static class Schedule
 }
 
 /// <summary>
-/// What an agent's code gets for one run: the database to READ, and four doors. ProposeAsync only for the agent's
+/// What an agent's code gets for one run: the database to READ, and a few doors. ProposeAsync only for the agent's
 /// own actions, and only as a proposal (#91). TextAsync = template + optional AI polish. ReadMcpAsync = allowlisted
 /// read tools. ReportAsync (#99) = a report by e-mail to the people who manage the agent: it changes nothing.
+/// ReadGitHubAsync (#106) = the repo and board, read only. Signal (#106) = an app event for the agents that listen.
 /// Everything it does ends up in the run's log or the audit log.
 /// </summary>
 public class AgentContext
@@ -76,6 +79,8 @@ public class AgentContext
     public DateTime NowUtc { get; }
     /// #100: a demo run. The agent's code runs as usual, but a proposal is only written to the run's log.
     public bool DryRun { get; init; }
+    /// What started the run: "schedule", "event TicketNew", "run now: …" (#106: an event run may do less).
+    public string Trigger { get; init; } = "";
     public int Handled { get; set; }
     public int Proposals { get; private set; }
     public string ProposedBy => $"agent: {Agent.Name}";
@@ -170,4 +175,24 @@ public class AgentContext
     /// Text of an allowlisted MCP read tool, or null (not configured, not allowed, failed). Audit-logged.
     public Task<string?> ReadMcpAsync(string server, string tool, IReadOnlyDictionary<string, object?>? args = null) =>
         _mcp.ReadAsync(ProposedBy, server, tool, args);
+
+    /// Set by the runner (#106): reads GitHub, and raises app events. Null (a test's own context) = off.
+    public GitHub? GitHub { private get; init; }
+    public Action<string>? OnSignal { private get; init; }
+
+    /// #106: open issues (through GitHub's MCP server when Agents:Mcp:github is set, else the REST API), the roadmap and
+    /// the board. Read only: an agent changes GitHub through a proposal. Null = GitHub off or not answering.
+    public async Task<GitHub.Snapshot?> ReadGitHubAsync()
+    {
+        if (GitHub is not { On: true } github) return null;
+        var mcp = _mcp.Configured("github") ? await ReadMcpAsync("github", "list_issues", new Dictionary<string, object?>
+            { ["owner"] = github.Repo!.Split('/')[0], ["repo"] = github.Repo.Split('/')[1], ["state"] = "OPEN", ["perPage"] = 100 }) : null;
+        return await github.SnapshotAsync(mcp);
+    }
+
+    /// #106: tell the agents that listen (e.g. the security check found something High → the Coder agent). Not in a dry run.
+    public void Signal(string appEvent)
+    {
+        if (!DryRun) OnSignal?.Invoke(appEvent);
+    }
 }

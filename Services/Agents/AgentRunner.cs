@@ -16,7 +16,7 @@ public class AgentRunner : BackgroundService
 {
     /// Every agent of the site. Add a new one here (and its own file + tests).
     public static readonly AgentDef[] All = [ContentAgent.Definition, CustomerServiceAgent.Definition, FinanceAgent.Definition,
-        SecurityAgent.Definition];
+        SecurityAgent.Definition, CoderAgent.Definition];
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<AgentRunner> _logger;
@@ -66,7 +66,7 @@ public class AgentRunner : BackgroundService
     /// An app event (e.g. "TicketCreated"): the agents that listen run in the background, each in its own scope, so
     /// the caller doesn't wait (`_ = runner.Raise(...)`). The issue that adds a listening agent raises its event.
     public Task Raise(string appEvent, IEnumerable<AgentDef>? agents = null) =>
-        Task.WhenAll((agents ?? All).Where(a => a.Trigger.OnEvent == appEvent)
+        Task.WhenAll((agents ?? All).Where(a => a.Trigger.Listens(appEvent))
             .Select(a => Task.Run(() => RunOnceAsync(a, $"event {appEvent}"))));
 
     /// One run, stored from start to end. Null = it didn't start: paused, or this agent is already running.
@@ -105,9 +105,12 @@ public class AgentRunner : BackgroundService
         db.AgentRuns.Add(run);
         await db.SaveChangesAsync();
 
+        // #106: signals go to the Coder agent only when GitHub is set up (else: tests and a local run stay quiet)
+        var github = services.GetRequiredService<GitHub>();
         var context = new AgentContext(agent, setting?.Instructions ?? agent.Instructions, db,
             services.GetRequiredService<Approvals>(), services.GetRequiredService<TextPolish>(),
-            services.GetRequiredService<McpReader>(), services.GetRequiredService<N8nNotifier>(), run.StartedAt) { DryRun = dryRun };
+            services.GetRequiredService<McpReader>(), services.GetRequiredService<N8nNotifier>(), run.StartedAt)
+            { DryRun = dryRun, Trigger = trigger, GitHub = github, OnSignal = e => { if (github.On) _ = Raise(e); } };
         try
         {
             await agent.Run(context);
@@ -123,6 +126,8 @@ public class AgentRunner : BackgroundService
         }
         (run.EndedAt, run.Handled, run.Proposals, run.Log) = (DateTime.UtcNow, context.Handled, context.Proposals, context.LogText);
         await db.SaveChangesAsync();
+        // #106: a failed run becomes an issue proposal; raised after the save, because the Coder agent reads this run
+        if (run.Status == AgentRunStatus.Failed && agent.Key != CoderAgent.Key) context.Signal(CoderAgent.AgentFailed);
         return run;
     }
 

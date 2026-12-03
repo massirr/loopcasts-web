@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Services;
@@ -20,6 +21,7 @@ public class Finance
         (db, stripe, new Uri(config["App:BaseUrl"] is { Length: > 0 } url ? url : "http://localhost:5180").Authority);
 
     public const string SyncAction = "finance.sync";
+    public const string SyncFailed = "Stripe didn't answer: nothing changed. The next sync tries again.";
     public bool StripeOn => _stripe.Enabled;
 
     public static long Cents(decimal euro) => (long)Math.Round(euro * 100m, MidpointRounding.AwayFromZero);
@@ -36,7 +38,7 @@ public class Finance
         {
             Audit.Add(_db, actor, SyncAction, "stripe", "failed");
             await _db.SaveChangesAsync();
-            return "Stripe didn't answer: nothing changed. The next sync tries again.";
+            return SyncFailed;
         }
         // a refund is ours only when it gives back one of our payments (stored before, or in this answer)
         var ours = (await _db.StripeTransactions.Where(t => t.Kind == StripeTransaction.Payment && t.PaymentIntent != null)
@@ -344,7 +346,7 @@ public class Finance
 }
 
 /// #97: the daily finance sync (like ExpireAccountsService). On F1 the app sleeps: it runs at start and then every 24 h.
-public class FinanceSyncService(IServiceScopeFactory scopes, ILogger<FinanceSyncService> logger) : BackgroundService
+public class FinanceSyncService(IServiceScopeFactory scopes, AgentRunner agents, ILogger<FinanceSyncService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -355,7 +357,10 @@ public class FinanceSyncService(IServiceScopeFactory scopes, ILogger<FinanceSync
             {
                 using var scope = scopes.CreateScope();
                 var finance = scope.ServiceProvider.GetRequiredService<Finance>();
-                if (finance.StripeOn) logger.LogInformation("Finance sync: {Result}", await finance.SyncAsync("system"));
+                if (!finance.StripeOn) continue;
+                var result = await finance.SyncAsync("system");
+                logger.LogInformation("Finance sync: {Result}", result);
+                if (result == Finance.SyncFailed) _ = agents.Raise(CoderAgent.StripeSyncFailed);   // #106: an issue for Marieke
             }
             catch (Exception ex) { logger.LogWarning("Finance sync failed ({Error})", ex.GetType().Name); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));

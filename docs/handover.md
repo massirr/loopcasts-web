@@ -16,13 +16,11 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
   (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
 - Done: **#89**, **#88**, **#90** staff roles + Admin › People, **#91** audit + approvals (ADR 0006: agents only
-  propose; new action = catalogue entry in `Services/Approvals.cs` + test), **#104** agents (`Services/Agents/`).
-- Done: **#92** `/Admin` dashboard (`Services/Dashboard.cs`), side nav (`StaffService.Navigation`): a new admin page =
-  PageDepartments + one Navigation line (a test checks).
+  propose; new action = catalogue entry in `Services/Approvals.cs` + test), **#104** agents (`Services/Agents/`),
+  **#92** `/Admin` dashboard; a new admin page = PageDepartments + one `StaffService.Navigation` line (a test checks).
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
   `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
-- Done: **#94** Admin › Customers: Disable / Enable / Erase (`CustomerRemoval.cs`); Disable also as proposal, Erase never.
-- Done: **#95** Offboard/Onboard in Admin › People (`Services/StaffChanges.cs`) → report `/Admin/StaffChange?id=`;
+- Done: **#94** Customers Disable/Enable/Erase (`CustomerRemoval.cs`). **#95** Offboard/Onboard (`StaffChanges.cs`):
   leaver's MCP keys refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" (n8n.md §1 if the volume resets).
 - Done: **#96** tickets: `/Contact` + chat "Ask a person" → Admin › Tickets (Support) → reply mailed via n8n,
   customer answers on /My (`Services/Tickets.cs`). **#97** Admin › Finance (`Services/Finance.cs`): daily Stripe sync
@@ -34,14 +32,16 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   `order.markpaid` proposals, last week on Admin › Finance + mailed once a week (n8n `agent.report`, `ReportAsync`).
   **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
   **#123** Office floor = CC-BY model (`wwwroot/models/`, 3 MB; not pre-compressed: the csproj line awaits Koze's OK),
-  voxel figures, rooms placed in office.js `AREA` (a test). Next: #106 (needs `GitHub:Token`), #87, #102.
+  voxel figures, rooms in office.js `AREA`. **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
+  issue proposals, board tidy (Done, duplicates, stale; never #103 items); no token = log only. Next: **#87**, **#102**.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
   "$(openssl rand -hex 24)"` (same for finance, `customer_service`, …); Azure `Mcp__Clients__content__Key`.
 - n8n `.env` (#95, not a site secret): `LOOPCASTS_N8N_API_KEY` (n8n › Settings › n8n API) and
   `LOOPCASTS_N8N_TRANSFER_PROJECT` (project id that gets a leaver's workflows); then `docker compose up -d n8n`.
-- `GitHub:Token` (#106, Azure `GitHub__Token`), optional `Anthropic:ApiKey` (agent text polish,
+- `GitHub:Token` (#106, Azure `GitHub__Token`): classic token with `public_repo` + `project` (a fine-grained one may
+  not read a user's board: the run log then says "board couldn't be read"). Optional `Anthropic:ApiKey` (agent text polish,
   Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
   confirm the real call works (only tested against a fake so far). Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
