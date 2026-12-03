@@ -148,4 +148,103 @@ public class OfficeTests
         // <!script>: a plain <script type="importmap"> is .NET's import-map tag helper, which drops the type (the add-ons then fail)
         Assert.Contains("""<!script type="importmap">{ "imports": { "three": "/lib/three/three.module.js" } }</!script>""", page);
     }
+
+    // ---- #129: the swimlane board ---------------------------------------------------------------------------------
+
+    private static Office.Card C(string key, string column, bool failed = false, string detail = "") => new(key, key, column, failed, detail, null);
+
+    [Fact]   // #129 criteria 1, 2, 3, 8: one card per item, open work wins, red stays, running agent, at most 8 a cell
+    public void Board_MergesCardsPerItem()
+    {
+        List<(string, Office.Card)> cards =
+        [
+            ("support", C("ticket:1", "done")), ("support", C("ticket:1", "todo")),                  // answered, but asked again
+            ("support", C("ticket:2", "done")), ("support", C("ticket:2", "waiting")),
+            ("finance", C("order:5", "todo")), ("finance", C("order:5", "done", true, "follow-up failed")),
+            .. Enumerable.Range(1, 10).Select(i => ("content", C($"course:{i}", "todo", i == 10))),
+        ];
+        List<(string, Office.Light)> lights = [("support", new("customer-service", "Customer service agent", "running")),
+            ("content", new("content", "Content agent", "idle")), ("finance", new("finance", "Finance agent", "failing"))];
+
+        var lanes = Office.Board(cards, lights, page => page == "/Admin/Tickets" ? page : null);
+        Office.Lane Lane(string key) => lanes.Single(l => l.Key == key);
+
+        Assert.Equal(["support", "content", "marketing", "finance", "approvals", "it"], lanes.Select(l => l.Key));
+        Assert.Equal([("ticket:1", "working"), ("ticket:2", "waiting")],   // the lane's agent runs: its To do is being worked on
+            Lane("support").Cards.Select(c => (c.Key, c.Column)).OrderBy(c => c.Key));
+        Assert.Equal(("todo", true, "follow-up failed"), (Lane("finance").Cards[0].Column, Lane("finance").Cards[0].Failed, Lane("finance").Cards[0].Detail));
+        Assert.Equal((8, 2), (Lane("content").Cards.Count, Lane("content").More["todo"]));
+        Assert.Equal("course:10", Lane("content").Cards[0].Key);   // a red card is never behind "2 more"
+        Assert.Equal(["failing"], Lane("finance").Agents.Select(a => a.State));   // only "running" makes To do "Agent working"
+        Assert.Equal(["idle"], Lane("content").Agents.Select(a => a.State));
+        Assert.Equal(("/Admin/Tickets", (string?)null), (Lane("support").Link, Lane("content").Link));
+        Assert.Empty(Lane("marketing").Cards);
+    }
+
+    [Fact]   // #129 criteria 1, 2, 3, 8: real data in rows and columns, references only, links by role
+    public async Task Load_BuildsTheBoardFromRealData()
+    {
+        var sp = await SeedAsync();
+        var db = sp.GetRequiredService<AppDbContext>();
+        var pieter = (await sp.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("pieter@loopcasts.example"))!;
+        db.Tickets.AddRange(
+            new Ticket { Email = "bo@example.com", Name = "Bo Peeters", Subject = "This is unacceptable", Status = TicketStatus.New, CreatedAt = Now, WaitingSince = Now },
+            new Ticket { Email = "cas@example.com", Name = "Cas", Subject = "Login", Status = TicketStatus.Answered, CreatedAt = Now.AddDays(-1),
+                WaitingSince = Now.AddDays(-1), Messages = [new TicketMessage { FromStaff = true, Author = "Lotte", Body = "Fixed", At = Now.AddHours(-1) }] });
+        Proposal P(string type, string target, string department, ProposalStatus status) => new()
+        {
+            Type = type, Target = target, Payload = "", Reason = "r", Department = department, ProposedBy = "agent: x", CreatedAt = Now.AddHours(-2),
+            Status = status, DecidedAt = status == ProposalStatus.Pending ? null : Now.AddHours(-1),
+        };
+        var markPaid = P("order.markpaid", "1", StaffService.Finance, ProposalStatus.Approved);
+        var moved = P(CoderAgent.DoneAction, "42", StaffService.IT, ProposalStatus.Approved);
+        var offboard = P("staff.offboard", pieter.Id, StaffService.Admin, ProposalStatus.Pending);
+        var yesterday = P("course.publish", "3", StaffService.Content, ProposalStatus.Approved);
+        yesterday.DecidedAt = Now.AddDays(-1);   // not today
+        db.Proposals.AddRange(markPaid, moved, offboard,
+            P("customer.disable", "some-login-id", StaffService.Support, ProposalStatus.Failed),
+            P(MarketingAgent.SendAction, "2026-12", StaffService.Marketing, ProposalStatus.Approved),
+            P("ticket.reply", "1", StaffService.Support, ProposalStatus.Rejected), yesterday);
+        db.SentNewsletters.Add(new SentNewsletter { Subject = "s", Text = "t", SentAt = Now.AddMinutes(-30), SentBy = "x", Recipients = 2 });
+        db.StripeTransactions.AddRange(new StripeTransaction { StripeId = "cs_1", AmountCents = 14900, CreatedAt = Now.AddDays(-1) },
+            new StripeTransaction { StripeId = "re_1", Kind = StripeTransaction.Refund, AmountCents = 1000, CreatedAt = Now.AddDays(-1) });
+        db.Orders.Single().PaymentId = "cs_1";   // Stripe has the payment, the order is still unpaid
+        db.AuditEntries.Add(new AuditEntry { At = Now.AddHours(-3), Actor = "system", Action = Finance.SyncAction, Target = "stripe", Result = "ok" });
+        await db.SaveChangesAsync();
+        db.AuditEntries.AddRange(new AuditEntry { At = Now.AddMinutes(-50), Actor = "system", Action = "proposal.failed", Target = $"proposal {markPaid.Id}", Result = "x" },
+            new AuditEntry { At = Now.AddMinutes(-40), Actor = "system", Action = "proposal.failed", Target = $"proposal {moved.Id}", Result = "x" });
+        await db.SaveChangesAsync();
+
+        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
+        Office.Lane Lane(string key) => view.Lanes.Single(l => l.Key == key);
+        Office.Card Card(string lane, string key) => Lane(lane).Cards.Single(c => c.Key == key);
+
+        Assert.Equal(["todo", "working", "waiting", "done"], view.Columns.Select(c => c.Key));
+        Assert.Equal(("T-2", "waiting", "Needs a person: the tone is angry", "/Admin/Ticket?id=2"),
+            (Card("support", "ticket:2").Label, Card("support", "ticket:2").Column, Card("support", "ticket:2").Detail, Card("support", "ticket:2").Link));
+        Assert.Equal(("done", "Answered today"), (Card("support", "ticket:3").Column, Card("support", "ticket:3").Detail));
+        Assert.NotEqual("done", Card("support", "ticket:1").Column);   // a rejected reply: the question is still open
+        Assert.Equal(("Disable a customer", "waiting", true, "/Admin/Approvals"),
+            (Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Label, Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Column,
+             Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Failed, Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Link));
+
+        Assert.Equal(("Empty one", "waiting", (string?)null), (Card("content", "course:1").Label, Card("content", "course:1").Column, Card("content", "course:1").Link));
+        Assert.Equal("todo", Card("content", "course:2").Column);
+        Assert.DoesNotContain(Lane("content").Cards, c => c.Key == "course:3");   // decided yesterday, has lessons
+
+        Assert.Equal(("Order 1", "todo", true), (Card("finance", "order:1").Label, Card("finance", "order:1").Column, Card("finance", "order:1").Failed));
+        Assert.Equal("Refund without credit note", Assert.Single(Lane("finance").Cards, c => c.Key.StartsWith("mismatch:")).Label);
+        Assert.Equal("done", Assert.Single(Lane("marketing").Cards).Column);   // the approved draft and the sent mail: one card
+        Assert.Equal(("An employee", "waiting", (string?)null), (Card("approvals", $"proposal:{offboard.Id}").Label,
+            Card("approvals", $"proposal:{offboard.Id}").Column, Card("approvals", $"proposal:{offboard.Id}").Link));   // only an Admin decides
+        Assert.Equal(("done", true), (Card("it", "issue:42").Column, Card("it", "issue:42").Failed));   // approved, the follow-up failed
+        var admin = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now);
+        Assert.Equal(("Pieter Claes", "/Admin/Approvals"), (admin.Lanes.Single(l => l.Key == "approvals").Cards[0].Label,
+            admin.Lanes.Single(l => l.Key == "approvals").Cards[0].Link));   // the one who decides sees the name
+
+        Assert.Equal(["security", "coder"], Lane("it").Agents.Select(a => a.Key));   // the coder's light sits in IT
+        Assert.Equal(["customer-service"], Lane("support").Agents.Select(a => a.Key));
+        var json = JsonSerializer.Serialize(view.Lanes);
+        Assert.All(new[] { "@", "Bo Peeters", "Ann", "unacceptable", "149", "some-login-id", "Pieter", pieter.Id }, s => Assert.DoesNotContain(s, json));
+    }
 }

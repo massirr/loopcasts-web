@@ -5,18 +5,18 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
 - **Live:** https://loopcasts-koze.azurewebsites.net (F1, `belgiumcentral`); green CI on `main` deploys (deploy-azure.md).
-- **Payments live (test mode):** `Stripe__SecretKey` on Azure, webhook `/webhooks/stripe` (ADR 0004).
-- **Login e-mail live (#64):** `Smtp__*` → Mailtrap sandbox (50 mails/month, resets the 20th); test with Mailpit.
+- **Live:** Stripe test mode (`Stripe__SecretKey`, webhook `/webhooks/stripe`, ADR 0004); login e-mail (#64) `Smtp__*` →
+  Mailtrap sandbox (50 mails/month, resets the 20th): test with Mailpit, never a live test mail.
 - **n8n:** on the laptop, live site reaches it via **Tailscale Funnel** (#80, ADR 0005, n8n.md §6); `caffeinate -dis`.
-- **MCP server** at `/mcp` (#84, #93, docs/mcp.md): one key per client (`Mcp:Clients:<scope>:Key`), each client only
-  its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set locally yet; old `Mcp:Key` = content key.
-  A `-` in a scope becomes `_` in the setting name (Azure allows no `-`): `Mcp:Clients:customer_service:Key`.
+- **MCP server** `/mcp` (#84, #93, docs/mcp.md): one key per client (`Mcp:Clients:<scope>:Key`; a `-` becomes `_`:
+  `customer_service`), only its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set yet; `Mcp:Key` = content.
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
-- **Build order + decisions: pinned issue #103.** Teacher: the website is done, run the business in the app
-  (in-app agents as code, MCP, visual admin, 3D office). Take the first unchecked item there.
-- Done: **#89**, **#88**, **#90** staff roles, **#91** audit + approvals (ADR 0006; new action = catalogue entry in
-  `Services/Approvals.cs` + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
+- **Pinned issue #103 is complete.** Now **#129**: Admin › Office becomes a live swimlane board, 4 PRs (spec in
+  `docs/specs/`). Step 1 (data: `Office.Board` + `CardsAsync`, JSON `columns` + `lanes`) is in its PR; **Koze OKs the
+  data shape** first, then step 2 (list by row/column), 3 (static 3D board, drop the glb), 4 (robot arm).
+- Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
+  + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
   `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
 - Done: **#94** Customers Disable/Enable/Erase (`CustomerRemoval.cs`). **#95** Offboard/Onboard (`StaffChanges.cs`):
@@ -34,7 +34,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   voxel figures, rooms in office.js `AREA`. **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
   issue proposals, board tidy; no token = log only. **#87** newsletter (double opt-in, Admin › Newsletter). **#102**
   Marketing agent (`MarketingAgent.cs`): monthly draft `newsletter.send`, edit via `/Admin/Newsletter?draft=<id>`,
-  report a week later; MCP `propose_newsletter`, `newsletter_stats`. **Roadmap #103 is complete**: Koze picks next.
+  report a week later; MCP `propose_newsletter`, `newsletter_stats`.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
