@@ -11,16 +11,14 @@
     </header>
 
     <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")">
-        <div class="office-view">
-            <div class="office-stage" id="office-stage" aria-hidden="true">
-                <p class="small muted office-loading" id="office-loading">Loading the board…</p>
-                <div class="office-labels" id="office-labels"></div>
-            </div>
+        <div class="office-stage" id="office-stage" aria-hidden="true">
+            <p class="small muted office-loading" id="office-loading">Loading the board…</p>
+            <div class="office-labels" id="office-labels"></div>
         </div>
         <aside class="office-side">
             <section class="card card-tight office-panel" id="office-panel" aria-live="polite" aria-labelledby="panel-title">
                 <h2 id="panel-title" class="small muted">Details</h2>
-                <p class="muted">Click a card, a row or an agent (here or in the board below).</p>
+                <p class="muted">Click a card, a row or an agent on the board to see its details here.</p>
             </section>
         </aside>
         @* #129: the board as a table, rows = departments, columns = stages: the accessible version of the 3D board *@
