@@ -31,6 +31,7 @@
     </header>
 
     <div class="lesson">
+        <div class="lesson-main">
         <section class="card lesson-stage" aria-label="Lesson player" data-player data-duration="@duration">
             @* Illustrated presenter: drawn in SVG, clearly not a real person. Nothing is streamed or stored. *@
             <div class="presenter-box">
@@ -70,6 +71,29 @@
                 <p class="generating"><span class="orb" aria-hidden="true"></span> Being generated…</p>
             }
         </section>
+
+        @if (live && Model.Lesson.Text.Length > 0)
+        {
+            @* #138: written by the content agent; paragraphs are "Heading\nText" (ContentAgent.Script) *@
+            <section class="card lesson-text" aria-labelledby="text-title">
+                <h2 id="text-title">In this lesson</h2>
+                <p class="muted small">A summary of this lesson, written by our content agent.</p>
+                @foreach (var part in Model.Lesson.Text.Split("\n\n"))
+                {
+                    var lines = part.Split('\n', 2);
+                    if (lines.Length == 2)
+                    {
+                        <h3>@lines[0]</h3>
+                        <p>@lines[1]</p>
+                    }
+                    else
+                    {
+                        <p>@part</p>
+                    }
+                }
+            </section>
+        }
+        </div>
 
         <aside class="lesson-side">
             <section class="card" aria-labelledby="chapters-title">

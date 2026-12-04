@@ -12,8 +12,9 @@ namespace LoopCastsWeb.Services.Agents;
 public record AgentDef(string Key, string Name, string Department, string Owner, string Instructions,
     AgentTrigger Trigger, string[] Actions, Func<AgentContext, Task> Run);
 
-/// When an agent runs: every day at a Brussels time, and/or when the site raises one of its app events (AgentRunner.Raise).
-public record AgentTrigger(TimeOnly? DailyAt = null, string[]? OnEvents = null)
+/// When an agent runs: every day at a Brussels time, and/or when the site raises one of its app events (AgentRunner.Raise),
+/// and/or (#138) every minute as long as WhileWork finds work for it.
+public record AgentTrigger(TimeOnly? DailyAt = null, string[]? OnEvents = null, Func<AppDbContext, Task<bool>>? WhileWork = null)
 {
     public bool Listens(string appEvent) => OnEvents?.Contains(appEvent) == true;
 
@@ -21,6 +22,7 @@ public record AgentTrigger(TimeOnly? DailyAt = null, string[]? OnEvents = null)
     {
         DailyAt is { } at ? $"daily {at:HH:mm}" : null,
         OnEvents is { Length: > 0 } e ? $"on {string.Join(", ", e)}" : null,
+        WhileWork is not null ? "every minute while work waits" : null,
     }.Where(t => t is not null));
 }
 

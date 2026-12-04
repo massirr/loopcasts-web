@@ -27,7 +27,9 @@ public class AgentsModel : PageModel
     public async Task OnGetAsync()
     {
         Agents = await _runner.StatusAsync(_db, DateTime.UtcNow);
-        Runs = await _db.AgentRuns.AsNoTracking().OrderByDescending(r => r.Id).Take(30).ToListAsync();
+        // #138: a lesson a minute would push every other run out of the 30; those runs are in the audit log (lesson.written)
+        Runs = await _db.AgentRuns.AsNoTracking().Where(r => r.Trigger != AgentRunner.WorkTrigger || r.Status == AgentRunStatus.Failed)
+            .OrderByDescending(r => r.Id).Take(30).ToListAsync();
     }
 
     public async Task<IActionResult> OnGetStatusAsync() =>

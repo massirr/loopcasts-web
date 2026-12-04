@@ -12,6 +12,8 @@ public class Video
     public int DurationSeconds { get; set; }
     public string Chapters { get; set; } = "";     // "mm:ss Title" per line, checked by CourseCatalogue.CheckChapters
     public VideoStatus Status { get; set; }
+    public string Text { get; set; } = "";         // #138: the lesson text the content agent wrote ("" = none)
+    public bool FromOutline { get; set; }          // #138: added by an approved outline: the content agent writes it
 }
 
 public enum VideoStatus

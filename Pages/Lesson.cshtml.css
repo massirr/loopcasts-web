@@ -1,6 +1,9 @@
 /* Lesson page (#62): player on the left, chapters + lessons on the right; stacked under 720px */
 .lesson { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.lesson-side { display: grid; gap: 20px; min-width: 0; }
+.lesson-side, .lesson-main { display: grid; gap: 20px; min-width: 0; }
+.lesson-text { gap: 8px; }
+.lesson-text h3 { margin: 8px 0 0; font-size: 1rem; }
+.lesson-text p { margin: 0; max-width: 65ch; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .lesson { grid-template-columns: minmax(0, 1fr); } }
 
 .presenter-box { background: var(--thumb); border-radius: var(--r-thumb); display: grid; place-items: center; padding: 24px 12px 0; overflow: hidden; }

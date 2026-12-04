@@ -153,6 +153,13 @@ public class Office
 
         foreach (var c in await CourseCatalogue.WithoutLessons(_db.Courses).Select(c => new { c.Id, c.Title }).ToListAsync())
             Add("content", $"course:{c.Id}", c.Title, "todo", "No lessons yet", $"/Admin/Course?id={c.Id}");
+        // #138: approved outlines the content agent writes, a lesson a minute: the course it is on = working, the rest wait
+        var paused = await _db.AgentSettings.AnyAsync(s => s.Agent == ContentAgent.Definition.Key && s.Paused);
+        var writing = await ContentAgent.ToWrite(_db).Select(c => new { c.Id, c.Title, All = c.Videos.Count,
+            Written = c.Videos.Count(v => v.Status == VideoStatus.Live) }).ToListAsync();
+        foreach (var (c, i) in writing.Select((c, i) => (c, i)))
+            Add("content", $"course:{c.Id}", c.Title, i == 0 && !paused ? "working" : "todo", $"{c.Written} of {c.All} lessons written",
+                $"/Admin/Course?id={c.Id}");
 
         // Finance: a Stripe payment without invoice is its order (#99); the other mismatches have no order, their text
         // (amounts, invoice numbers) stays on Admin › Finance and only gives the card a stable key

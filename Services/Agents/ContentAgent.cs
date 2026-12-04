@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using Microsoft.EntityFrameworkCore;
 using static LoopCastsWeb.Services.CourseCatalogue;
@@ -10,6 +12,8 @@ namespace LoopCastsWeb.Services.Agents;
 /// and proposes to publish them (#91: Pieter or Marieke approves in Admin › Approvals). It never publishes itself.
 /// #100: it also proposes a lesson outline for courses without lessons (template from the catalogue data), at most
 /// PerRun courses a day, live ones first (customers can buy those). Approved lessons are "being generated".
+/// #138: it then writes them itself, one a minute (WhileWork), and sets each live: approving the outline was the
+/// approval (Koze, 04/12). Publishing a draft course still asks.
 /// </summary>
 public static class ContentAgent
 {
@@ -19,9 +23,11 @@ public static class ContentAgent
         Department: StaffService.Content,
         Owner: "Pieter Claes",
         Instructions: "Every morning and whenever a course changes, find draft courses that already have all their lessons and ask Pieter whether they "
-            + "can go live, and draft a lesson outline for courses without lessons. Write one short, friendly and factual "
+            + "can go live, and draft a lesson outline for courses without lessons. While an approved outline has lessons left, "
+            + "write one a minute and set it live. Write one short, friendly and factual "
             + "sentence: the title, the number of lessons and the total length. No marketing words.",
-        Trigger: new(DailyAt: new TimeOnly(8, 0), OnEvents: [CourseChanged]),   // #136: and at once when a course changes
+        // #136: and at once when a course changes; #138: every minute while an approved outline has lessons to write
+        Trigger: new(DailyAt: new TimeOnly(8, 0), OnEvents: [CourseChanged], WhileWork: db => ToWrite(db).AnyAsync()),
         Actions: ["course.publish", "course.lessons"],
         Run: RunAsync);
 
@@ -32,6 +38,7 @@ public static class ContentAgent
 
     private static async Task RunAsync(AgentContext ctx)
     {
+        await WriteLessonAsync(ctx);   // first: the last lesson of a draft gets its "publish?" in the same run
         await ProposePublishAsync(ctx);
         await ProposeLessonsAsync(ctx);
     }
@@ -83,6 +90,115 @@ public static class ContentAgent
         }
         if (todo.Count > Math.Max(0, left)) ctx.Log($"{todo.Count - Math.Max(0, left)} more course(s) without lessons wait for the next run.");
         if (empty.Count == 0) ctx.Log("Every course has lessons.");
+    }
+
+    /// #138: courses with a lesson to write, in the order the agent writes them (live first: customers have those).
+    /// Only a lesson an approved outline added (FromOutline) and that has no text yet: one added by hand, or set back to
+    /// "being generated" to re-record it, waits for a person (Mark live). Admin › Office shows the same order.
+    public static IQueryable<Course> ToWrite(AppDbContext db) =>
+        db.Courses.Where(c => c.Videos.Any(v => v.FromOutline && v.Status == VideoStatus.BeingGenerated && v.Text == ""))
+            .OrderBy(c => c.Status == "live" ? 0 : 1).ThenBy(c => c.Id);
+
+    /// #138: one lesson a run (the runner comes back every minute while one waits): the template text, then live.
+    private static async Task WriteLessonAsync(AgentContext ctx)
+    {
+        if (await ToWrite(ctx.Db).Include(c => c.Videos).FirstOrDefaultAsync() is not { } course) return;
+        var lesson = course.Videos.Where(v => v.FromOutline && v.Status == VideoStatus.BeingGenerated && v.Text == "")
+            .OrderBy(v => v.Position).First();
+        var where = $"lesson {lesson.Position} \"{lesson.Title}\" of \"{course.Title}\"";
+        ctx.Handled++;
+        if (ctx.DryRun)
+        {
+            ctx.Log($"Dry run, would write {where}.");
+            return;
+        }
+        (lesson.Text, lesson.Status) = (Script(course, lesson), VideoStatus.Live);
+        Audit.Add(ctx.Db, ctx.ProposedBy, "lesson.written", $"video {lesson.Id}", where);
+        await ctx.Db.SaveChangesAsync();
+        var left = course.Videos.Count(v => v.FromOutline && v.Status == VideoStatus.BeingGenerated && v.Text == "");
+        ctx.Log($"Wrote {where}: live. " + (left > 0 ? $"{left} more to write." : "Every lesson of this course is written."));
+    }
+
+    // #138: what a lesson covers, an exercise and the one thing to remember, per outline topic (template, no AI)
+    private static readonly Dictionary<string, (string Covers, string Exercise, string Remember)> Lines = new()
+    {
+        ["The idea in plain words"] = ("what an automation is: a trigger starts it, steps do the work and the result lands where you need it.",
+            "Write down one task you do by hand every week, and mark what starts it and what the result is.", "Every automation is a trigger, a few steps and a result."),
+        ["Your first workflow"] = ("building a small workflow from start to finish and running it once by hand.",
+            "Build the same workflow with your own data and run it twice.", "Start small: one trigger, one step, one result."),
+        ["Triggers and steps"] = ("the difference between what starts a workflow (a form, a schedule, a new e-mail) and the steps after it.",
+            "Swap the trigger of your first workflow for a schedule and check that the steps still work.", "Pick the trigger that matches when the work really starts."),
+        ["Working with data"] = ("how data moves from one step to the next, and how to pick, rename and combine fields.",
+            "Map three fields from the trigger into the last step and check the output.", "Look at the data after every step before you build the next one."),
+        ["When something goes wrong"] = ("reading an error, finding the step that failed and running it again.",
+            "Break one step on purpose, read the error and fix it.", "An error message names the step: start there."),
+        ["Letting it run on its own"] = ("turning a workflow on so it runs without you, and checking that it did.",
+            "Turn your workflow on and check its run history the next day.", "A workflow that runs alone needs a place where you see its runs."),
+        ["A real example"] = ("one complete workflow from a small business, from the first trigger to the last message.",
+            "Adapt the example to one task of your own.", "Real workflows are small parts put together."),
+        ["Tidy up and share"] = ("naming steps, adding notes and sharing a workflow so a colleague understands it.",
+            "Rename every step of your workflow so someone else can follow it.", "Clear names save more time than clever steps."),
+        ["Planning the workflow"] = ("drawing the workflow first: inputs, decisions, outputs and who needs to know.",
+            "Sketch your next workflow on one page before you open the editor.", "Ten minutes of planning saves an hour of rebuilding."),
+        ["Data in and out"] = ("getting data from forms, spreadsheets and APIs, and sending it back in the right shape.",
+            "Read rows from a spreadsheet and write a summary back to it.", "Check the shape of the data where it enters and leaves your workflow."),
+        ["Branches and conditions"] = ("sending items down different paths with if/else and switch steps.",
+            "Add a branch that handles one special case differently.", "Every branch needs a clear rule and a default path."),
+        ["Errors and retries"] = ("retrying a step that fails for a moment, and catching the errors that need a person.",
+            "Add a retry to a step that calls an outside service.", "Retry what fails for a moment; alert a person for the rest."),
+        ["Reusable parts"] = ("turning steps you repeat into one sub-workflow you call from several places.",
+            "Move a part you used twice into its own sub-workflow.", "Build a part once and reuse it."),
+        ["Testing before it goes live"] = ("test data, a test run and a short checklist before a workflow touches real customers.",
+            "Write three test cases for your workflow and run them.", "Test with data that looks like the real thing."),
+        ["Schedules and monitoring"] = ("running workflows on a schedule and being told when a run fails.",
+            "Schedule your workflow and set up an alert for a failed run.", "A schedule without monitoring fails in silence."),
+        ["How the solution fits together"] = ("the parts of a larger automation and how they hand work to each other.",
+            "Draw the parts of your solution and the data that passes between them.", "Know which part owns which data."),
+        ["Batches and queues"] = ("handling many items without hitting limits, with batches and queues.",
+            "Process a list of 500 items in batches of 50.", "Batches keep you inside the limits of the services you call."),
+        ["Robust error handling"] = ("error workflows, lists of failed items and making a run safe to repeat.",
+            "Make one step safe to run twice without doing the work twice.", "A step that can run twice safely makes every retry easy."),
+        ["Secrets and access"] = ("keeping keys and passwords out of workflows, and giving each part only the access it needs.",
+            "Move one key into the credential store and remove it from the workflow.", "Store a secret once, never inside a step."),
+        ["Logging and monitoring"] = ("what to log, where to look and which numbers tell you a workflow is healthy.",
+            "Add a log line at the start and the end of your workflow.", "Log what you need to answer \"what happened?\" later."),
+        ["Speed and cost"] = ("finding the slow or expensive steps and doing less work per run.",
+            "Time each step of one run and improve the slowest one.", "Measure before you optimise."),
+        ["Edge cases"] = ("empty lists, duplicates, time zones and other inputs that break a workflow.",
+            "Feed your workflow an empty list and a duplicate, and fix what breaks.", "Test the strange inputs before a customer sends them."),
+        ["A full case study"] = ("a complete automation in production, with the choices that were made and why.",
+            "Compare the case study with your own solution and note one change.", "Good automations are a series of small, explained choices."),
+    };
+
+    private static readonly Dictionary<CourseLevel, string> ShowAndTell = new()
+    {
+        [CourseLevel.Beginner] = "In the video we build it together, one step at a time, and run it to see the result.",
+        [CourseLevel.Intermediate] = "In the video we build it and stop at each choice: why this step, and what the alternatives are.",
+        [CourseLevel.Advanced] = "In the video we walk through a working build and explain the trade-offs behind each part.",
+    };
+
+    /// #138: the lesson text, from the course and the lesson's outline title. Paragraphs are "Heading\nText" (the
+    /// lesson page shows the heading), the same three parts as the lesson's chapters.
+    public static string Script(Course course, Video lesson)
+    {
+        var count = course.Videos.Count;
+        var topic = Regex.Replace(lesson.Title, @" \(part \d+\)$", "");
+        var (covers, exercise, remember) = lesson.Position == 1
+            ? ($"what {course.Title} is about, how the {count} lessons build on each other and what you need to follow along.",
+               "Open the automation tool you use and check that you can log in and create a new workflow.",
+               "Follow the lessons in order: each one builds on the last.")
+            : lesson.Position == count
+            ? ($"what you built in {course.Title}, the most important choices and where to go next.",
+               "Pick one workflow from this course and use it in your own work this week.",
+               "Keep workflows small and give every step a clear name.")
+            : Lines.TryGetValue(topic, out var line) ? line
+            : ($"{topic.ToLowerInvariant()}, step by step.", "Rebuild what you saw with your own data.", "Small steps, tested one at a time.");
+        var part = topic == lesson.Title ? "" : " This part goes one step further than the first, with a bigger example.";
+        return string.Join("\n\n",
+            $"Introduction\nThis lesson covers {covers}{part}",
+            $"Show and tell\n{ShowAndTell.GetValueOrDefault(course.Level, ShowAndTell[CourseLevel.Beginner])}",
+            $"Try it yourself\n{exercise}",
+            $"Remember\n{remember}");
     }
 
     private static readonly Dictionary<CourseLevel, string[]> Topics = new()
