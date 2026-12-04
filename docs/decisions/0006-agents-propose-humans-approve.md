@@ -23,9 +23,13 @@ language model decides what happens. LoopCasts is small (five people) and must s
    Code: `Services/Agents/` (`AgentRunner` runs them, every run stored). **Add an agent** = one file like
    `ContentAgent.cs` (an `AgentDef`), one line in `AgentRunner.All`, and tests. Agents may read MCP servers that are
    allowlisted in config (read tools only).
-2. **Agents only read and propose.** A change is a `Proposal` (`Services/Approvals.cs`): an action from the fixed
+2. **Agents only read and propose** (one follow-up, #138, below). A change is a `Proposal` (`Services/Approvals.cs`): an action from the fixed
    catalogue, a target, a payload and a reason. The **catalogue** says which department approves it, how the site
    checks it, and how it runs. The department comes from the catalogue, never from the agent.
+   One follow-up (#138, decided by Koze 04/12): once a person approves a lesson outline (`course.lessons`), the
+   content agent writes those lessons itself and sets them live, one a minute; that approval covers them. Only lessons
+   that outline added (`Video.FromOutline`), never one a person added or re-records. Publishing the course is still a
+   proposal. Never money or access.
 3. **A person approves** in Admin › Approvals (their own department; Admin sees all) or rejects with a note.
    Pending for more than 7 days = expired. On approval the site **checks again** and runs the action with its normal
    rules, in one save with the status change, so it runs at most once.
@@ -39,5 +43,7 @@ language model decides what happens. LoopCasts is small (five people) and must s
 ## Consequences
 - No agent ever moves money or changes access by itself; the worst a broken agent can do is fill an inbox (and the
   same pending proposal is never made twice).
+- Since #138 the content agent also sets lessons of an approved outline live with a template text: the worst it can
+  do there is a weak lesson text on a course a person approved (audit `lesson.written`), never money or access.
 - Every new agent action is a catalogue entry with a check and a test, reviewed like any other code.
 - Approving is one more click for the employee; that click is the point.

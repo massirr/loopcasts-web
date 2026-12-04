@@ -49,22 +49,27 @@ public class AgentRunner : BackgroundService
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    /// Starts every daily agent whose time has come and that hasn't run for it yet (one after the other).
+    /// Starts every daily agent whose time has come and that hasn't run for it yet, and (#138) every agent that has
+    /// work waiting (one after the other).
     public async Task RunDueAsync(IEnumerable<AgentDef> agents, DateTime nowUtc)
     {
-        List<AgentDef> due = [];
+        List<(AgentDef, string)> due = [];
         using (var scope = _scopes.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            foreach (var agent in agents.Where(a => a.Trigger.DailyAt is not null))
+            foreach (var agent in agents)
             {
-                var last = await db.AgentRuns.Where(r => r.Agent == agent.Key && r.Trigger == "schedule")
-                    .MaxAsync(r => (DateTime?)r.StartedAt);
-                if (Schedule.Due(agent.Trigger.DailyAt!.Value, last, nowUtc)) due.Add(agent);
+                var last = agent.Trigger.DailyAt is null ? null : await db.AgentRuns
+                    .Where(r => r.Agent == agent.Key && r.Trigger == "schedule").MaxAsync(r => (DateTime?)r.StartedAt);
+                if (agent.Trigger.DailyAt is { } at && Schedule.Due(at, last, nowUtc)) due.Add((agent, "schedule"));
+                else if (agent.Trigger.WhileWork is { } work && !IsRunning(agent.Key) && await work(db)) due.Add((agent, WorkTrigger));
             }
         }
-        foreach (var agent in due) await RunOnceAsync(agent, "schedule");
+        foreach (var (agent, trigger) in due) await RunOnceAsync(agent, trigger);
     }
+
+    /// #138: the trigger of a run because work waits (WhileWork), once a minute.
+    public const string WorkTrigger = "work waiting";
 
     /// An app event (e.g. "TicketCreated"): the agents that listen run in the background, each in its own scope, so
     /// the caller doesn't wait (`_ = runner.Raise(...)`). The issue that adds a listening agent raises its event.

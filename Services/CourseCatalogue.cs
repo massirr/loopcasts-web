@@ -208,7 +208,7 @@ public static partial class CourseCatalogue
             course.Videos.Add(new Video
             {
                 Title = drafts[i].Title.Trim(), Position = i + 1, DurationSeconds = ParseDuration(drafts[i].Duration)!.Value,
-                Chapters = CleanChapters(drafts[i].Chapters), Status = VideoStatus.BeingGenerated,
+                Chapters = CleanChapters(drafts[i].Chapters), Status = VideoStatus.BeingGenerated, FromOutline = true,
             });
         Recalculate(course);
         course.EditedInAdmin = true;   // #78: the start-up CSV import leaves it alone
