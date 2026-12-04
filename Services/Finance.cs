@@ -22,6 +22,8 @@ public class Finance
 
     public const string SyncAction = "finance.sync";
     public const string SyncFailed = "Stripe didn't answer: nothing changed. The next sync tries again.";
+    private const string SyncedText = "Synced with Stripe:";
+    public static bool Synced(string result) => result.StartsWith(SyncedText);
     public bool StripeOn => _stripe.Enabled;
 
     public static long Cents(decimal euro) => (long)Math.Round(euro * 100m, MidpointRounding.AwayFromZero);
@@ -52,7 +54,7 @@ public class Finance
         Audit.Add(_db, actor, SyncAction, "stripe", $"ok: {added.Count} new");
         try { await _db.SaveChangesAsync(); }
         catch (DbUpdateException) { return "Another sync ran at the same moment: nothing is lost, the list below is up to date."; }   // unique StripeId
-        return $"Synced with Stripe: {added.Count} new payment(s) or refund(s).";
+        return $"{SyncedText} {added.Count} new payment(s) or refund(s).";
     }
 
     public static Task<DateTime?> LastSyncAsync(AppDbContext db) => db.AuditEntries.AsNoTracking()
@@ -360,7 +362,8 @@ public class FinanceSyncService(IServiceScopeFactory scopes, AgentRunner agents,
                 if (!finance.StripeOn) continue;
                 var result = await finance.SyncAsync("system");
                 logger.LogInformation("Finance sync: {Result}", result);
-                if (result == Finance.SyncFailed) _ = agents.Raise(CoderAgent.StripeSyncFailed);   // #106: an issue for Marieke
+                if (result == Finance.SyncFailed) _ = agents.Raise(CoderAgent.StripeSyncFailed);       // #106: an issue for Marieke
+                else if (Finance.Synced(result)) _ = agents.Raise(FinanceAgent.StripeSynced);          // #136: explain what it found
             }
             catch (Exception ex) { logger.LogWarning("Finance sync failed ({Error})", ex.GetType().Name); }
         } while (await timer.WaitForNextTickAsync(stoppingToken));

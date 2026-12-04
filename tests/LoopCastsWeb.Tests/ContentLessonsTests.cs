@@ -64,7 +64,9 @@ public class ContentLessonsTests
         Assert.All(await db.Courses.AsNoTracking().ToListAsync(), c => Assert.Contains(c.Status, new[] { "draft", "live", "retired" }));
         Assert.Equal(4, await db.Courses.CountAsync(c => c.Status == "draft"));   // nothing published
 
-        var next = await runner.RunOnceAsync(ContentAgent.Definition, "test");   // next morning: the other 2, not the 5 again
+        foreach (var p in db.Proposals) p.CreatedAt = p.CreatedAt.AddDays(-1);   // next morning: the day's cap (#136) starts again
+        await db.SaveChangesAsync();
+        var next = await runner.RunOnceAsync(ContentAgent.Definition, "test");   // the other 2, not the 5 again
         Assert.Equal(2, next!.Proposals);
     }
 

@@ -104,6 +104,7 @@ public class SecurityAgentTests
         Assert.Empty(db.RevokedMcpKeys);
 
         await runner.RunOnceAsync(Definition, "schedule");   // later the same day
+        await runner.RunOnceAsync(Definition, "event " + SecurityAgent.StaffChanged);   // #136: a staff change after that
         Assert.Single(db.Proposals.AsNoTracking());
         Assert.Single(n8n.Requests, r => r.Body!.Contains("agent.report"));
 

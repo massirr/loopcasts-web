@@ -2,6 +2,7 @@ using System.Security.Claims;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -16,7 +17,9 @@ public class PeopleModel : PageModel
     private readonly StaffChanges _changes;
     private readonly AppDbContext _db;
 
-    public PeopleModel(StaffService staff, StaffChanges changes, AppDbContext db) => (_staff, _changes, _db) = (staff, changes, db);
+    private readonly AgentRunner? _agents;   // #136: null in a unit test
+    public PeopleModel(StaffService staff, StaffChanges changes, AppDbContext db, AgentRunner? agents = null) =>
+        (_staff, _changes, _db, _agents) = (staff, changes, db, agents);
 
     public List<StaffService.Person> People { get; set; } = [];
     public List<StaffChange> Recent { get; set; } = [];
@@ -43,7 +46,9 @@ public class PeopleModel : PageModel
     public async Task<IActionResult> OnPostOffboardAsync(string id)
     {
         var result = await _changes.OffboardAsync(id, User);
-        return result.Error is not null ? Done(new(result.Error), "") : RedirectToPage("/Admin/StaffChange", new { id = result.ChangeId });
+        if (result.Error is not null) return Done(new(result.Error), "");
+        _ = _agents?.Raise(SecurityAgent.StaffChanged);
+        return RedirectToPage("/Admin/StaffChange", new { id = result.ChangeId });
     }
 
     public async Task<IActionResult> OnPostRolesAsync(string id, string[]? roles) =>
@@ -53,9 +58,9 @@ public class PeopleModel : PageModel
         Done(await _staff.SetAccessAsync(id, on, User), on ? "Access is on again." : "Access is off. An open session ends within a minute.");
 
     public async Task<IActionResult> OnPostSetupLinkAsync(string id) =>
-        Done(await _staff.SetupCodeAsync(id, User), "New setup link made.");
+        Done(await _staff.SetupCodeAsync(id, User), "New setup link made.", staffChanged: false);
 
-    private IActionResult Done(StaffService.Result result, string ok)
+    private IActionResult Done(StaffService.Result result, string ok, bool staffChanged = true)
     {
         if (result.Error is not null)
         {
@@ -64,6 +69,7 @@ public class PeopleModel : PageModel
         else
         {
             Message = ok;
+            if (staffChanged) _ = _agents?.Raise(SecurityAgent.StaffChanged);   // #136: the security agent checks at once
             if (result.SetupCode is { } code)
                 SetupUrl = Url.Page("/Account/ResetPassword", null, new { area = "Identity", code }, Request.Scheme);
         }

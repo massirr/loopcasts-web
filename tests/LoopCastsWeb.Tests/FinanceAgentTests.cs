@@ -73,6 +73,9 @@ public class FinanceAgentTests
         Assert.Single(db.Proposals.AsNoTracking());
         Assert.Single(Mails(n8n));
         Assert.Contains("was mailed before", again.Log);
+        await sp.GetRequiredService<AgentRunner>().RunOnceAsync(FinanceAgent.Definition, "event " + FinanceAgent.StripeSynced);   // #136
+        Assert.Single(db.Proposals.AsNoTracking());
+        Assert.Single(Mails(n8n));
 
         Assert.Null((await sp.GetRequiredService<Approvals>().RejectAsync(p.Id, Marieke, "I'll check Stripe first.")).Error);
         await RunAsync(sp);                                            // a "no" isn't asked again the next day

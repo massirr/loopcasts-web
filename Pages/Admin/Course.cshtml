@@ -78,9 +78,17 @@
                                     else { <span class="status status-warn">Being generated</span> }
                                 </td>
                                 <td class="end">
-                                    <form method="post" asp-page-handler="Delete" asp-route-id="@c.Id" asp-route-videoId="@v.Id">
-                                        <button type="submit" class="btn-outline btn-small" aria-label="Delete lesson @v.Position @v.Title">Delete</button>
-                                    </form>
+                                    <div class="row-actions">
+                                        @if (v.Status != VideoStatus.Live)
+                                        {
+                                            <form method="post" asp-page-handler="Live" asp-route-id="@c.Id" asp-route-videoId="@v.Id">
+                                                <button type="submit" class="btn-ink btn-small" aria-label="Mark lesson @v.Position @v.Title live">Mark live</button>
+                                            </form>
+                                        }
+                                        <form method="post" asp-page-handler="Delete" asp-route-id="@c.Id" asp-route-videoId="@v.Id">
+                                            <button type="submit" class="btn-outline btn-small" aria-label="Delete lesson @v.Position @v.Title">Delete</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         }

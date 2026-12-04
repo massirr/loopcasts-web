@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -11,7 +12,8 @@ namespace LoopCastsWeb.Pages.Admin;
 public class FinanceModel : PageModel
 {
     private readonly Finance _finance;
-    public FinanceModel(Finance finance) => _finance = finance;
+    private readonly AgentRunner? _agents;   // #136: null in a unit test
+    public FinanceModel(Finance finance, AgentRunner? agents = null) => (_finance, _agents) = (finance, agents);
 
     public Finance.View View { get; set; } = null!;
     [TempData] public string? Message { get; set; }
@@ -21,6 +23,7 @@ public class FinanceModel : PageModel
     public async Task<IActionResult> OnPostSyncAsync()
     {
         Message = await _finance.SyncAsync(Audit.Who(User));
+        if (Finance.Synced(Message)) _ = _agents?.Raise(FinanceAgent.StripeSynced);   // #136: explain what it found, now
         return RedirectToPage();
     }
 

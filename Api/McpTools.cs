@@ -37,9 +37,11 @@ public static class McpTools
     [Description("Adds a new course as a draft (not on the site until staff publish it in Admin → Courses).")]
     public static async Task<string> AddCourse(AppDbContext db,
         [Description("Course title, max 120 characters, must be new")] string title,
-        [Description("Beginner, Intermediate or Advanced")] string level)
+        [Description("Beginner, Intermediate or Advanced")] string level,
+        AgentRunner? agents = null)   // #136: a DI service, so not in the tool's schema; null in a unit test
     {
         var (course, problems) = await CourseCatalogue.AddCourseAsync(db, title, ParseLevel(level), "draft");
+        if (course is not null) _ = agents?.Raise(ContentAgent.CourseChanged);
         return course is null
             ? NotAdded(problems)
             : $"Added course id {course.Id}: {course.Title} ({course.Level}, draft). Add lessons with add_video; publish it in Admin → Courses.";
@@ -53,7 +55,8 @@ public static class McpTools
         [Description("Duration like 05:30 or 1:02:03")] string duration,
         [Description("Optional chapters, one per line: '00:00 Introduction'")] string? chapters = null,
         [Description("Optional position (1 = first); default: after the last lesson")] int? position = null,
-        [Description("true when the video is still being generated; default false (live)")] bool beingGenerated = false)
+        [Description("true when the video is still being generated; default false (live)")] bool beingGenerated = false,
+        AgentRunner? agents = null)   // #136: as in add_course
     {
         var course = await db.Courses.Include(c => c.Videos).FirstOrDefaultAsync(c => c.Id == courseId);
         if (course is null) return $"Not added: there is no course with id {courseId}. Use list_courses.";
@@ -61,6 +64,7 @@ public static class McpTools
         var input = new CourseCatalogue.LessonInput(title, position ?? CourseCatalogue.NextPosition(course), duration, chapters,
             beingGenerated ? VideoStatus.BeingGenerated : VideoStatus.Live);
         var (video, problems) = await CourseCatalogue.AddLessonAsync(db, course, input);
+        if (video is not null) _ = agents?.Raise(ContentAgent.CourseChanged);
         return video is null
             ? NotAdded(problems)
             : $"Added lesson {video.Position} \"{video.Title}\" ({CourseCatalogue.FormatDuration(video.DurationSeconds)}) to {course.Title}. " +

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -9,10 +10,12 @@ using Microsoft.EntityFrameworkCore;
 namespace LoopCastsWeb.Pages.Admin;
 
 // /Admin/Course?id=… (#63) — one course and its lessons. Adding or deleting a lesson recalculates the course totals.
+// #136: every change here wakes the content agent (Changed), like a ViewModel raising an event after a command.
 public class CourseModel : PageModel
 {
     private readonly AppDbContext _db;
-    public CourseModel(AppDbContext db) => _db = db;
+    private readonly AgentRunner? _agents;   // null in a unit test: no agent runs in its background
+    public CourseModel(AppDbContext db, AgentRunner? agents = null) => (_db, _agents) = (db, agents);
 
     public Course Course { get; set; } = null!;
 
@@ -69,8 +72,7 @@ public class CourseModel : PageModel
             foreach (var p in problems) ModelState.AddModelError($"Input.{p.Field}", p.Message);
             return Page();
         }
-        Message = $"Lesson \"{video.Title}\" added.";
-        return RedirectToPage(new { id });
+        return Changed(id, $"Lesson \"{video.Title}\" added.");
     }
 
     // #78: level + status (draft → live → retired). Handler parameters, not Input: that is the lesson form.
@@ -90,8 +92,7 @@ public class CourseModel : PageModel
 
         (Course.Level, Course.Status, Course.EditedInAdmin) = (level!.Value, status!, true);
         await _db.SaveChangesAsync();
-        Message = status == "live" ? "Saved. The course is on the site now." : $"Saved. Status: {status}, not on the site.";
-        return RedirectToPage(new { id });
+        return Changed(id, status == "live" ? "Saved. The course is on the site now." : $"Saved. Status: {status}, not on the site.");
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(int id, int videoId)
@@ -105,7 +106,29 @@ public class CourseModel : PageModel
         Course.EditedInAdmin = true;
         CourseCatalogue.Recalculate(Course);   // last lesson gone → totals unknown (null); the admin manages this course now
         await _db.SaveChangesAsync();
-        Message = $"Lesson \"{video.Title}\" deleted.";
+        return Changed(id, $"Lesson \"{video.Title}\" deleted.");
+    }
+
+    // #136: the video of a "being generated" lesson is recorded. When it was the last one of a draft course, the
+    // content agent proposes to publish it within seconds.
+    public async Task<IActionResult> OnPostLiveAsync(int id, int videoId)
+    {
+        if (!await LoadAsync(id)) return NotFound();
+        var video = Course.Videos.FirstOrDefault(v => v.Id == videoId);   // only a lesson of THIS course
+        if (video is null) return NotFound();
+        if (video.Status == VideoStatus.Live) return Changed(id, $"Lesson \"{video.Title}\" was live already.", raise: false);
+
+        (video.Status, Course.EditedInAdmin) = (VideoStatus.Live, true);
+        await _db.SaveChangesAsync();
+        var waiting = Course.Videos.Count(v => v.Status != VideoStatus.Live);
+        return Changed(id, $"Lesson \"{video.Title}\" is live. " + (waiting > 0 ? $"{waiting} still being generated."
+            : Course.Status == "draft" ? "Every lesson is live: the content agent checks if the course can be published." : "Every lesson is live."));
+    }
+
+    private IActionResult Changed(int id, string message, bool raise = true)
+    {
+        if (raise) _ = _agents?.Raise(ContentAgent.CourseChanged);
+        Message = message;
         return RedirectToPage(new { id });
     }
 }

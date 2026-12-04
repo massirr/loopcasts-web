@@ -1,3 +1,5 @@
 /* #78: level + status + Save on one line (wraps on phones). On a div: tag-helper forms get no scope attribute. */
 .details { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; }
 .details .field { flex: 0 1 220px; }
+/* #136: Mark live + Delete side by side at the end of a lesson row (wrap on phones). A div: forms get no scope. */
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }

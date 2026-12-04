@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,8 @@ namespace LoopCastsWeb.Pages.Admin;
 public class CoursesModel : PageModel
 {
     private readonly AppDbContext _db;
-    public CoursesModel(AppDbContext db) => _db = db;
+    private readonly AgentRunner? _agents;   // #136: null in a unit test (no agent runs in its background)
+    public CoursesModel(AppDbContext db, AgentRunner? agents = null) => (_db, _agents) = (db, agents);
 
     public List<Course> Courses { get; set; } = [];
     public Dictionary<int, int> LessonCounts { get; set; } = [];
@@ -69,6 +71,7 @@ public class CoursesModel : PageModel
         }
 
         var course = (await CourseCatalogue.AddCourseAsync(_db, Input.Title, Input.Level, Input.Status)).Course!;
+        _ = _agents?.Raise(ContentAgent.CourseChanged);   // #136: no lessons yet → the content agent looks at once
         Message = $"Course \"{course.Title}\" added. Add its lessons below.";
         return RedirectToPage("/Admin/Course", new { id = course.Id });
     }

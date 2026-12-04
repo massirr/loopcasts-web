@@ -14,12 +14,15 @@ public static class FinanceAgent
         Name: "Finance agent",
         Department: StaffService.Finance,
         Owner: "Marieke De Smet",
-        Instructions: "Every morning, explain each difference between Stripe and the invoices in plain words, and propose "
+        Instructions: "Every morning and after each Stripe sync, explain each difference between Stripe and the invoices in plain words, and propose "
             + "the fix where the site has one. On Monday, send Marieke a short summary of last week. Friendly, short and "
             + "factual; never promise or move money.",
-        Trigger: new(DailyAt: new TimeOnly(8, 0)),   // the summary goes out with the first run after a week ended (Monday)
+        Trigger: new(DailyAt: new TimeOnly(8, 0), OnEvents: [StripeSynced]),   // the summary: first run after a week ended
         Actions: ["order.markpaid"],
         Run: RunAsync);
+
+    /// #136: a Stripe sync finished (Sync now, or the background sync): new mismatches get explained at once.
+    public const string StripeSynced = "StripeSynced";
 
     private static async Task RunAsync(AgentContext ctx)
     {
