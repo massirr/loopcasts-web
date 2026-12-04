@@ -219,6 +219,7 @@ const LIGHT = { running: '#2f8a5b', failing: '#c0392b', paused: '#d4d9d2', idle:
 const L1 = 7.2, L2 = 6.6, GRIP = 0.86, LIFT = 1.2;   // upper arm, forearm, wrist to a gripped card's bottom, carry height
 const QUEUE = 4;                                       // more moves at once (a long pause): the rest just slide
 const REVIEW_FIRST = 6, REVIEW_EVERY = 60, REVIEW_HOLD = 3.5;   // #134: seconds; the first look soon after the page opens
+const FLASH = 1.2;                                      // #136: seconds an agent's light pulses after a run
 const short = name => name.replace(/ agent$/, '');
 
 async function start3d(first) {
@@ -320,14 +321,22 @@ async function start3d(first) {
                 p.e.replaceChildren(...shown.flatMap((n, i) => [i ? ' ' : '', chip(n), ' ', firstName(n)]), rest > 0 ? ` +${rest}` : '');
             }
         }
+        // #136: a run takes milliseconds, a poll comes every 4 s: an agent that started a run since the last poll (or
+        // was working then) and is idle now "just ran". Its light flashes until the next poll.
+        const before = new Map((prev?.agents ?? []).map(a => [a.key, a]));
+        const ran = new Set(!prev ? [] : next.agents.filter(a => a.state === 'idle' && a.lastRunAt
+            && (a.lastRunAt !== before.get(a.key)?.lastRunAt || before.get(a.key)?.state === 'running')).map(a => a.key));
         for (const lane of next.lanes)
             lane.agents.forEach((a, i) => {
-                const l = lights[a.key] ??= makeLight(lane.key, i, a.key);
+                const l = lights[a.key] ??= makeLight(lane.key, i, a.key), just = ran.has(a.key);
                 l.state = a.state;
-                l.mesh.material = mat(LIGHT[a.state] ?? LIGHT.idle);
-                l.label.e.className = `lbl lbl-agent state-${a.state}`;
-                l.label.e.textContent = `${short(a.name)}: ${WORDS[a.state] ?? a.state}`;
+                l.flash = just ? FLASH : 0;
+                l.mesh.material = mat(just ? LIGHT.running : LIGHT[a.state] ?? LIGHT.idle);
+                l.label.e.className = `lbl lbl-agent state-${just ? 'running' : a.state}`;
+                l.label.e.textContent = `${short(a.name)}: ${just ? 'just ran' : WORDS[a.state] ?? a.state}`;
             });
+        // its new cards come out of its light (the run made them); other new cards pop in where they belong
+        const origin = lane => { const a = lane.agents.find(x => ran.has(x.key)); return a && lights[a.key].mesh.position; };
         // a real change of column (not the first draw, not a reflow): the arm carries it; until it picks the card up,
         // the card keeps its old place and the others in that cell leave it free (no overlap)
         for (const lane of next.lanes)
@@ -346,7 +355,7 @@ async function start3d(first) {
                 lane.cards.filter(c => c.column === col.key).forEach(c => {
                     while (taken.has(`${lane.key} ${col.key} ${i}`)) i++;
                     const id = cardId(lane, c), place = `${lane.key} ${col.key} ${i}`, at = slot(lane.key, col.key, i++);
-                    const e = cards.get(id) ?? cards.set(id, makeCard(lane.key, id, at)).get(id);
+                    const e = cards.get(id) ?? cards.set(id, makeCard(lane.key, id, origin(lane) ?? at)).get(id);
                     e.data = c;
                     e.target.copy(at);
                     e.to = place;
@@ -552,8 +561,11 @@ async function start3d(first) {
             }
         }
         animateArm(dt);
-        for (const l of Object.values(lights))   // a working agent's light breathes
-            l.mesh.scale.y = l.state === 'running' ? 1 + 0.4 * (0.5 + 0.5 * Math.sin(t * 5)) : 1;
+        for (const l of Object.values(lights)) {   // a working agent's light breathes; one that just ran pulses, then rests
+            l.flash = Math.max(0, (l.flash ?? 0) - dt);
+            l.mesh.scale.y = l.state === 'running' ? 1 + 0.4 * (0.5 + 0.5 * Math.sin(t * 5))
+                : l.flash > 0 ? 1 + 0.9 * Math.sin(Math.PI * (1 - l.flash / FLASH)) : 1;
+        }
         const w = stage.clientWidth, h = stage.clientHeight;
         for (const l of labels) {
             if (l.follow) l.follow.getWorldPosition(v).setY(v.y + CARD[1]); else v.copy(l.pos);

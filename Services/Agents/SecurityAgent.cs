@@ -19,12 +19,15 @@ public static class SecurityAgent
         Name: "Security agent",
         Department: StaffService.IT,
         Owner: "Tom Verhaeghe",
-        Instructions: "Every morning, check who has access to the site and what happened in the audit log. Tell Tom and "
+        Instructions: "Every morning and whenever staff access changes, check who has access to the site and what happened in the audit log. Tell Tom and "
             + "Marieke about forgotten access, odd logins and old keys, one short line each with how serious it is. "
             + "Propose an offboarding only for access that sits unused. Calm and plain, no alarm words.",
-        Trigger: new(DailyAt: new TimeOnly(7, 30)),   // before the office opens
+        Trigger: new(DailyAt: new TimeOnly(7, 30), OnEvents: [StaffChanged]),   // before the office opens; #136: and at once
         Actions: ["staff.offboard"],
         Run: RunAsync);
+
+    /// #136: an Admin changed staff in Admin › People (invite, departments, access, offboard). Still one mail a day.
+    public const string StaffChanged = "StaffChanged";
 
     public const int UnusedDays = 30, KeyDays = 90, ReminderDays = 14;
     public static readonly TimeOnly OfficeOpens = new(8, 0), OfficeCloses = new(18, 0);   // Monday to Friday, Brussels

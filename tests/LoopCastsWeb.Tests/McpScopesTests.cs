@@ -73,6 +73,8 @@ public class McpScopesTests : IAsyncLifetime
 
         await using var content = await Client("content-key-not-real");
         Assert.Equal(McpScopes.Tools["content"].Order(), (await content.ListToolsAsync()).Select(t => t.Name).Order());
+        // #136: add_course/add_video take the agent runner from DI: a client never sees it as an argument
+        Assert.All(await content.ListToolsAsync(), t => Assert.DoesNotContain("agents", t.JsonSchema.GetRawText()));
 
         await Assert.ThrowsAnyAsync<Exception>(() => Client("wrong-key"));   // 401
     }

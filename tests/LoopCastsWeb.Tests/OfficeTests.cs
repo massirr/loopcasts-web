@@ -143,6 +143,16 @@ public class OfficeTests
         Assert.Contains("c.setAttribute('aria-hidden', 'true')", js);   // the chip; the name is written next to it
     }
 
+    [Fact]   // #136 criterion 5: an agent that ran between two polls flashes "just ran"; its new cards come out of its light
+    public void Board_ShowsAnAgentThatJustRan()
+    {
+        var update = Body(File.ReadAllText(Web("js", "office.js")), "function update(prev, next)");
+        Assert.Contains("const ran = new Set(!prev ? [] : next.agents.filter(a => a.state === 'idle'", update);   // not on the first draw
+        Assert.Contains("a.lastRunAt !== before.get(a.key)?.lastRunAt", update);   // a run started since the last poll
+        Assert.Contains("'just ran'", update);
+        Assert.Contains("makeCard(lane.key, id, origin(lane) ?? at)", update);    // a new card starts at the light, then slides
+    }
+
     // ---- #129: the swimlane board ---------------------------------------------------------------------------------
 
     private static Office.Card C(string key, string column, bool failed = false, string detail = "") => new(key, key, column, failed, detail, null);
