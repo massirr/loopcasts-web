@@ -54,6 +54,7 @@ public static class AdminSeeder
             }
 
             var user = await users.FindByEmailAsync(email);
+            var created = user is null;
             if (user is null)
             {
                 user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
@@ -69,6 +70,33 @@ public static class AdminSeeder
             else
             {
                 logger.LogInformation("Admin account {Email} already exists", email);
+            }
+
+            // #141: a seeded login of a handbook person (marieke@loopcasts.test) IS that person: their handbook login
+            // goes into it, and it works in their department. Only creation and the merge set the department, so a
+            // later change in People sticks. The handbook Admin and any other seeded login stay Admin at every start
+            // (the live admin, SeedAdmins:0, is never locked out).
+            if (StaffService.HandbookPerson(email) is { } handbook)
+            {
+                var twin = await users.FindByEmailAsync(handbook.Email);
+                if (twin is not null && twin.Id != user.Id)
+                {
+                    try
+                    {
+                        await services.GetRequiredService<StaffService>().MergeAsync(twin, user, handbook.Role);
+                        logger.LogInformation("Merged the handbook login of {Name} into its seeded login", handbook.Name);
+                    }
+                    catch (Exception ex)   // rolled back: both logins stay, the site still starts, the next start retries
+                    {
+                        logger.LogWarning(ex, "Could not merge the handbook login of {Name}", handbook.Name);
+                    }
+                }
+                else if (created)
+                {
+                    await users.AddToRoleAsync(user, handbook.Role);
+                    await services.GetRequiredService<MemberService>().SetNameAsync(user, handbook.Name);
+                }
+                if (handbook.Role != AdminRole) continue;
             }
 
             if (!await users.IsInRoleAsync(user, AdminRole))
