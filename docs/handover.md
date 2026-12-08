@@ -1,6 +1,6 @@
 # Handover: current state
 
-Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **04/12/2026**.
+Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **09/12/2026**.
 
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
@@ -8,8 +8,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Live:** Stripe test mode (`Stripe__SecretKey`, webhook `/webhooks/stripe`, ADR 0004); login e-mail (#64) `Smtp__*` →
   Mailtrap sandbox (50 mails/month, resets the 20th): test with Mailpit, never a live test mail.
 - **n8n:** on the laptop, live site reaches it via **Tailscale Funnel** (#80, ADR 0005, n8n.md §6); `caffeinate -dis`.
-- **MCP server** `/mcp` (#84, #93, docs/mcp.md): one key per client (`Mcp:Clients:<scope>:Key`; a `-` becomes `_`:
-  `customer_service`), only its own tools (`Api/McpScopes.cs`), changes = proposals. No keys set yet; `Mcp:Key` = content.
+- **MCP server** `/mcp` (#84, #93, docs/mcp.md): a key per client (`Mcp:Clients:<scope>:Key`, `-` → `_`), own tools
+  only, changes = proposals. Only `content` has a key (local + Azure); Claude Desktop: `loopcasts-local` / `-live`.
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **#103, #129, #134, #136, #138 done**, no open story. Agents also wake on events (#136); the content agent writes the
@@ -37,16 +37,16 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   report a week later; MCP `propose_newsletter`, `newsletter_stats`.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
-- MCP client keys, one per client you connect (docs/mcp.md): `dotnet user-secrets set "Mcp:Clients:content:Key"
-  "$(openssl rand -hex 24)"` (same for finance, `customer_service`, …); Azure `Mcp__Clients__content__Key`.
-- n8n `.env` (#95, not a site secret): `LOOPCASTS_N8N_API_KEY` (n8n › Settings › n8n API) and
-  `LOOPCASTS_N8N_TRANSFER_PROJECT` (project id that gets a leaver's workflows); then `docker compose up -d n8n`.
+- Done 09/12: MCP `content` key (local + Azure); n8n `.env` (#95) `LOOPCASTS_N8N_API_KEY` (API answers 200) and
+  `LOOPCASTS_N8N_TRANSFER_PROJECT` (Koze's Personal project). Other MCP keys only for a client you connect (docs/mcp.md).
 - `GitHub:Token` (#106, Azure `GitHub__Token`): classic token with `public_repo` + `project` (a fine-grained one may
   not read a user's board: the run log then says "board couldn't be read"). Optional `Anthropic:ApiKey` (agent text polish,
   Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
   confirm the real call works (only tested against a fake so far). Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
+- Live data (09/12, via MCP): 29 of 54 live courses have no lessons (old CSV had totals only; content agent, 5/day →
+  approve). Course 61 "jhbjhb" live, 0 lessons: no "live needs a lesson" rule, course edits not audited. Retire it.
 - `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
 - Agents: F1 sleeps (daily runs at the first visit after their time); #136: an offboard approved in Approvals raises no event; #138: lessons are written only while the site is awake. A new n8n event needs the workflow re-imported
   (n8n.md §1), else n8n says OK and drops it; "LoopCasts e-mails" was re-imported locally on 03/12 (`newsletter.mail`).
