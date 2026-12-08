@@ -62,6 +62,24 @@ Then ask: *"Which courses have no lessons yet? Propose publishing course 12, it 
 Check: http://localhost:5180/Admin/Approvals shows the proposal, proposed by `mcp: content`.
 Live: same command with `https://loopcasts-koze.azurewebsites.net/mcp` and the Azure key.
 
+## Connect Claude Desktop
+Claude Desktop only starts local programs, so `mcp-remote` is the bridge: it forwards to `/mcp` and adds the header.
+In `~/Library/Application Support/Claude/claude_desktop_config.json` (on the laptop, never in the repo; `chmod 600`):
+```json
+"mcpServers": {
+  "loopcasts-local": {
+    "command": "/usr/local/bin/npx",
+    "args": ["-y", "mcp-remote", "http://localhost:5180/mcp", "--header", "X-LoopCasts-Mcp-Key:${LOOPCASTS_MCP_KEY}"],
+    "env": { "LOOPCASTS_MCP_KEY": "<local content key>", "PATH": "/usr/local/bin:/usr/bin:/bin" }
+  }
+}
+```
+`loopcasts-live` is the same with `https://loopcasts-koze.azurewebsites.net/mcp` and the Azure key (a different key per
+side). `PATH`: an app started from the Dock has no `/usr/local/bin`, and `npx` needs `node`. Start `dotnet watch`
+before Claude Desktop; after a config change quit it with ⌘Q. Ask: *"Using loopcasts-local, add a draft course
+'n8n for beginners', level Beginner."* → Admin › Office, Content row. A new App Service setting restarts the site:
+expect 401 for about a minute.
+
 ## Connect n8n (MCP Client Tool)
 In an AI Agent node: add the tool **MCP Client Tool** → Endpoint `https://loopcasts-koze.azurewebsites.net/mcp`
 (or the local URL through Tailscale, docs/n8n.md), Server Transport **HTTP Streamable**, Authentication **Header
