@@ -12,9 +12,11 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   only, changes = proposals. Only `content` has a key (local + Azure); Claude Desktop: `loopcasts-local` / `-live`.
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
-- **#103, #129, #134, #136, #138 done**, no open story. Agents also wake on events (#136); the content agent writes the
-  lessons of an approved outline itself, one a minute (#138, `WhileWork`). Demo: just open Admin › Office: a course in
-  Agent working ("n of N lessons written"), drafts finish → "publish?" in Waiting; approve → the arm carries it.
+- **Review feedback 09/12** (Koze tested the app; checklist on #103): #141-#148, built in order. Done: **#141** one
+  login per handbook person (a SeedAdmins login with the same mailbox name at a loopcasts domain IS that person:
+  `StaffService.MergeAsync` at start-up, audit `staff.merged`; only Marieke Admin). Next: #142.
+- #103 phases done (#129, #134, #136, #138 last). Demo: Admin › Office: a course in Agent working ("n of N lessons
+  written"), drafts finish → "publish?" in Waiting; approve → the arm carries it.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
@@ -25,13 +27,10 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   customer answers on /My (`Services/Tickets.cs`). **#97** Admin › Finance (`Services/Finance.cs`): daily Stripe sync
   (only this site's sessions: `success_url` = `App:BaseUrl`), mismatches + dashboard item, charts, month CSV.
   **#100** Content agent: lesson outlines for empty courses (`course.lessons`, 5/day), **Dry run** for every agent.
-  **#105** Admin › Office (`Services/Office.cs`, `wwwroot/js/office.js`, three.js 0.187 in `wwwroot/lib/three/`);
-  ~40 queries per 4 s poll, pauses after 15 min idle. **#98** Customer service agent (Lotte): ticket reply drafts
-  (`ticket.reply`, `CustomerServiceAgent.Assess`), event `TicketNew`. **#99** Finance agent (Marieke): mismatch causes,
-  `order.markpaid` proposals, last week on Admin › Finance + mailed once a week (n8n `agent.report`, `ReportAsync`).
-  **#101** Security agent (Tom): six rules, `staff.offboard` only, daily mail; password lockout (`LoginLockout.cs`).
-  **#123** office model (removed again in #129). **#129** the board: `Office.CardsAsync` + `Office.Board`
-  (rows = departments, columns = stages), table = accessible version, 3D board + robot arm drawn in `office.js`. **#106** Coder agent (Tom, `CoderAgent.cs`, `GitHub.cs`): app problems →
+  **#105/#129** Admin › Office board (`Services/Office.cs`, `wwwroot/js/office.js`, three.js in `wwwroot/lib/three/`;
+  4 s poll, pauses after 15 min idle). **#98** Customer service agent (Lotte): `ticket.reply` drafts. **#99** Finance
+  agent (Marieke): mismatch causes, `order.markpaid`, weekly mail (n8n `agent.report`). **#101** Security agent (Tom):
+  six rules, `staff.offboard` only; password lockout. **#106** Coder agent (Tom, `CoderAgent.cs`): app problems →
   issue proposals, board tidy; no token = log only. **#87** newsletter (double opt-in, Admin › Newsletter). **#102**
   Marketing agent (`MarketingAgent.cs`): monthly draft `newsletter.send`, edit via `/Admin/Newsletter?draft=<id>`,
   report a week later; MCP `propose_newsletter`, `newsletter_stats`.
@@ -57,4 +56,5 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 
 ## Team (handbook)
 Marieke De Smet (founder, Admin, finance), Lotte Janssens (orders, accounts, support), Pieter Claes (content),
-Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe (IT/security, demo leaver).
+Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe (IT/security, demo leaver). Their login = the SeedAdmins
+one with their mailbox name (live: Marieke's), else the `.example` one (#141).

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using LoopCastsWeb.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Services;
 
@@ -71,6 +72,16 @@ public class StaffService
         ("Yasmine El Amrani", "yasmine@loopcasts.example", Marketing),
         ("Tom Verhaeghe", "tom@loopcasts.example", IT),
     ];
+
+    /// #141: the handbook person a seeded login belongs to: the same mailbox name at a loopcasts domain
+    /// (marieke@loopcasts.test or @loopcasts.admin = Marieke). Any other address: null.
+    public static (string Name, string Email, string Role)? HandbookPerson(string email)
+    {
+        var at = email.IndexOf('@');
+        if (at < 1 || !email[(at + 1)..].StartsWith("loopcasts.", StringComparison.OrdinalIgnoreCase)) return null;
+        var i = Array.FindIndex(Team, p => p.Email.StartsWith(email[..(at + 1)], StringComparison.OrdinalIgnoreCase));
+        return i < 0 ? null : Team[i];
+    }
 
     public const string LastLoginClaim = "last_login";
 
@@ -191,6 +202,65 @@ public class StaffService
         if (await _users.HasPasswordAsync(user)) return new("They already chose a password. They can use \"Forgot password\".");
         await Audit.WriteAsync(_db, Audit.Who(actor), "staff.setup-link", user.Email!);   // never the code itself
         return new(null, await _members.PasswordSetupCodeAsync(user));
+    }
+
+    /// #141: one login per person. The handbook login (`from`, seeded by #90 without password) goes into the seeded
+    /// login that can sign in (`into`): its departments, name, later last login and every row that names it move over,
+    /// then it is deleted. The audit keeps the old entries (append-only) plus one staff.merged line naming both.
+    /// A switched-off (offboarded) twin switches `into` off too, except for the handbook Admin: `into` is then the
+    /// configured admin login, which is never locked out. Admin also stays when no other active Admin exists.
+    /// All in one transaction: a failure leaves both logins as they were (the seeder logs it and the site starts).
+    public async Task MergeAsync(IdentityUser from, IdentityUser into, string handbookRole)
+    {
+        try { await MergeInTransactionAsync(from, into, handbookRole); }
+        catch
+        {
+            _db.ChangeTracker.Clear();   // rolled back: no half-done change may be saved later by another call
+            throw;
+        }
+    }
+
+    private async Task MergeInTransactionAsync(IdentityUser from, IdentityUser into, string handbookRole)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync();   // UserManager saves through this same context
+        var roles = (await _users.GetRolesAsync(from)).Where(Roles.Contains).ToList();
+        var current = (await _users.GetRolesAsync(into)).Where(Roles.Contains).ToList();
+        var otherAdmins = (await _users.GetUsersInRoleAsync(Admin)).Any(u => u.Id != from.Id && u.Id != into.Id && !IsLockedOut(u));
+        if (handbookRole == Admin || (current.Contains(Admin) && !otherAdmins)) roles = roles.Union([Admin]).ToList();
+        Check(await _users.RemoveFromRolesAsync(into, current.Except(roles)));
+        Check(await _users.AddToRolesAsync(into, roles.Except(current)));
+        if (IsLockedOut(from) && !roles.Contains(Admin))
+        {
+            Check(await _users.SetLockoutEnabledAsync(into, true));
+            Check(await _users.SetLockoutEndDateAsync(into, from.LockoutEnd));
+        }
+
+        var claims = await _users.GetClaimsAsync(from);
+        if (claims.FirstOrDefault(c => c.Type == MemberService.NameClaim)?.Value is { } name)
+            await _members.SetNameAsync(into, name);
+        var last = claims.FirstOrDefault(c => c.Type == LastLoginClaim)?.Value;
+        var mine = (await _users.GetClaimsAsync(into)).FirstOrDefault(c => c.Type == LastLoginClaim)?.Value;
+        if (last is not null && string.CompareOrdinal(last, mine) > 0)   // ISO "O" strings sort like the times
+            await MemberService.SetClaimAsync(_users, into, LastLoginClaim, last);
+
+        string old = from.Email!, now = into.Email!;
+        await _db.Proposals.Where(p => p.DecidedBy == old).ExecuteUpdateAsync(s => s.SetProperty(p => p.DecidedBy, now));
+        await _db.Proposals.Where(p => p.Type == "staff.offboard" && p.Target == from.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Target, into.Id));
+        await _db.StaffChanges.Where(c => c.UserId == from.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UserId, into.Id).SetProperty(c => c.Email, now));
+        await _db.StaffChanges.Where(c => c.By == old).ExecuteUpdateAsync(s => s.SetProperty(c => c.By, now));
+        await _db.SentNewsletters.Where(n => n.SentBy == old).ExecuteUpdateAsync(s => s.SetProperty(n => n.SentBy, now));
+        await CustomerData.MoveToEmailAsync(_db, old, now);   // orders, accounts, tickets (none expected for staff)
+
+        Check(await _users.DeleteAsync(from));
+        await Audit.WriteAsync(_db, "seed", "staff.merged", $"{old} → {now}", "same person, one login (#141)");
+        await tx.CommitAsync();
+    }
+
+    private static void Check(IdentityResult result)
+    {
+        if (!result.Succeeded) throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
     }
 
     /// Cookie event after a successful login: staff get "last login" stored for Admin › People. Customers: nothing.
