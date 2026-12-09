@@ -1,0 +1,5 @@
+/* #147: the last visitors, newest first, as a quiet log */
+.sim-log { list-style: none; margin: 0; padding: 16px; gap: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* the pace choice, quiet like the departments on People */
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 8px; }

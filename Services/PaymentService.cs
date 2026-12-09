@@ -95,7 +95,8 @@ public class PaymentService
         var invoice = new Invoice
         {
             OrderId = order.Id,
-            Number = await NextInvoiceNumberAsync(today.Year),
+            // #147: a simulated customer never takes a number from the real sequence (ADR 0007)
+            Number = await NextInvoiceNumberAsync((Simulation.IsSimulated(order.Email) ? Simulation.InvoicePrefix : "") + $"{today.Year}-"),
             IssuedOn = today,
             Description = order.ProductName,   // "Single course: <title>" or the plan name
             BillingName = order.Name,
@@ -129,11 +130,10 @@ public class PaymentService
         return invoice;
     }
 
-    /// "2026-0001", "2026-0002", ... The database has a UNIQUE index on Number,
+    /// "2026-0001", "2026-0002", ... (simulated: "SIM-2026-0001"). The database has a UNIQUE index on Number,
     /// so two invoices can never get the same number (no more 2026-0029 twice).
-    private async Task<string> NextInvoiceNumberAsync(int year)
+    private async Task<string> NextInvoiceNumberAsync(string prefix)
     {
-        var prefix = $"{year}-";
         var last = await _db.Invoices
             .Where(i => i.Number.StartsWith(prefix))
             .OrderByDescending(i => i.Number)

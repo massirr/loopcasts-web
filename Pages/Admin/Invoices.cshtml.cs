@@ -35,7 +35,7 @@ public class InvoicesModel : PageModel
         var next = month.AddMonths(1);
         var like = $"%{Q}%";
 
-        var thisMonth = await _db.Invoices.AsNoTracking().Where(i => i.IssuedOn >= month && i.IssuedOn < next).Select(i => i.AmountExclVat).ToListAsync();
+        var thisMonth = await Simulation.Real(_db.Invoices.AsNoTracking()).Where(i => i.IssuedOn >= month && i.IssuedOn < next).Select(i => i.AmountExclVat).ToListAsync();   // #147: real income
         (MonthRevenue, MonthInvoices) = (thisMonth.Sum(), thisMonth.Count);   // summed in C#: SQLite can't SUM decimals
 
         var invoices = _db.Invoices.AsNoTracking();

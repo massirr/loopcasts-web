@@ -28,6 +28,7 @@ public class ConfirmEmailChangeModel : PageModel
     public async Task<IActionResult> OnGetAsync(string? userId, string? email, string? code)
     {
         if (userId is null || email is null || code is null) return RedirectToPage("/Index", new { area = "" });
+        if (Simulation.IsSimulated(email)) return NotFound();   // #147: a real login never moves onto the simulation's domain
         var user = await _users.FindByIdAsync(userId);
         if (user is null) return NotFound();
 

@@ -14,7 +14,7 @@ namespace LoopCastsWeb.Services;
 /// </summary>
 public class Dashboard
 {
-    private static readonly TimeZoneInfo Brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
+    public static readonly TimeZoneInfo Brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
     public const int Months = 6;
 
     private readonly AppDbContext _db;
@@ -53,7 +53,7 @@ public class Dashboard
     public async Task<List<Point>> IncomeAsync(DateTime nowUtc)
     {
         var (_, _, first, next) = Window(nowUtc);
-        var invoices = await _db.Invoices.AsNoTracking().Where(i => i.IssuedOn >= first && i.IssuedOn < next)
+        var invoices = await Simulation.Real(_db.Invoices.AsNoTracking()).Where(i => i.IssuedOn >= first && i.IssuedOn < next)   // #147
             .Select(i => new { i.IssuedOn, i.AmountExclVat }).ToListAsync();
         var income = new decimal[Months];
         foreach (var i in invoices) income[Index(first, i.IssuedOn)] += i.AmountExclVat;
@@ -74,7 +74,7 @@ public class Dashboard
             tiles.Add(new("/Admin/Invoices", "Income this month", Euro(income[^1].Value),
                 $"excl. VAT, last month {Euro(income[^2].Value)}", income, Money: true));
 
-            var active = await CustomerData.FilterAccounts(_db.Accounts.AsNoTracking(), "active", null, today)
+            var active = await CustomerData.FilterAccounts(Simulation.Real(_db.Accounts.AsNoTracking()), "active", null, today)
                 .Select(a => a.StartsOn).ToListAsync();
             tiles.Add(new("/Admin/Invoices", "Active members", $"{active.Count}",
                 $"{active.Count(s => s >= month)} new this month"));

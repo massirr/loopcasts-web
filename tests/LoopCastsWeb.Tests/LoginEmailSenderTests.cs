@@ -17,7 +17,7 @@ public class LoginEmailSenderTests
     private const string IdentityReset = "Please reset your password by <a href='https://shop.test/reset?code=abc'>clicking here</a>.";
 
     private static (LoginEmailSender Sender, HttpContext Http, ITempDataDictionaryFactory TempData) Sender(int port,
-        bool loggedIn = false, string? host = "localhost")
+        bool loggedIn = false, string? host = "localhost", string? user = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -25,6 +25,7 @@ public class LoginEmailSenderTests
             ["Smtp:Port"] = port.ToString(),
             ["Smtp:From"] = "LoopCasts <support@loopcasts.example>",
             ["Seller:SupportEmail"] = "support@loopcasts.example",
+            ["Smtp:User"] = user,
         }).Build();
         var http = new DefaultHttpContext();
         if (loggedIn) http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ann")], "test"));
@@ -73,6 +74,28 @@ public class LoginEmailSenderTests
         await sender.SendEmailAsync("ann@example.com", "Reset your password", IdentityReset);   // must not throw
 
         Assert.Equal(flagged, tempData.GetTempData(http).ContainsKey(LoginEmailSender.NotSentKey));
+    }
+
+    [Fact]   // #147: locally (Mailpit: a local host, no login) a simulated customer's mail is caught like any other
+    public async Task SimulatedAddress_Mailpit_Sent()
+    {
+        using var smtp = new FakeSmtp();
+
+        await Sender(smtp.Port).Sender.SendEmailAsync("ann.peeters.1234@simulated.invalid", "Reset your password", IdentityReset);
+
+        Assert.Contains("RCPT TO:<ann.peeters.1234@simulated.invalid>", await smtp.Received);
+    }
+
+    [Fact]   // #147: a mail service with a login (Mailtrap on live, 50 a month) is never even tried for a simulated address
+    public async Task SimulatedAddress_LiveMailService_NeverTried()
+    {
+        var (sender, http, tempData) = Sender(UnusedPort(), loggedIn: true, user: "sandbox-user");
+
+        await sender.SendEmailAsync("ann.peeters.1234@simulated.invalid", "Reset your password", IdentityReset);
+        Assert.False(tempData.GetTempData(http).ContainsKey(LoginEmailSender.NotSentKey));   // not tried, so nothing failed
+
+        await sender.SendEmailAsync("ann@example.com", "Reset your password", IdentityReset);
+        Assert.True(tempData.GetTempData(http).ContainsKey(LoginEmailSender.NotSentKey));    // a real address is tried (and fails here)
     }
 
     [Fact]

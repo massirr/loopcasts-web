@@ -189,13 +189,13 @@ public class Finance
     private static async Task<Books> BooksAsync(AppDbContext db, DateOnly today)
     {
         var from = new[] { new DateOnly(today.Year - 1, 1, 1), LastWeek(today).AddDays(-YearOfWeeks) }.Min();
-        var invoices = (await db.Invoices.AsNoTracking().Where(i => i.IssuedOn >= from)
+        var invoices = (await Simulation.Real(db.Invoices.AsNoTracking()).Where(i => i.IssuedOn >= from)   // #147: real books only
             .Select(i => new { i.IssuedOn, i.Total, i.AmountExclVat, i.VatAmount }).ToListAsync())
             .Select(i => new InvoiceLine(i.IssuedOn, i.Total, i.AmountExclVat, i.VatAmount)).ToList();
         var refunds = await db.StripeTransactions.AsNoTracking().Where(t => t.Kind == StripeTransaction.Refund).ToListAsync();
-        var paidOrders = (await db.Orders.AsNoTracking().Where(o => o.IsPaid && o.PaidAt != null).Select(o => new { o.Email, o.PaidAt }).ToListAsync())
+        var paidOrders = (await Simulation.Real(db.Orders.AsNoTracking()).Where(o => o.IsPaid && o.PaidAt != null).Select(o => new { o.Email, o.PaidAt }).ToListAsync())
             .Select(o => (o.Email, Dashboard.Today(o.PaidAt!.Value))).ToList();
-        var accounts = (await db.Accounts.AsNoTracking().Select(a => new { a.Email, a.EndsOn }).ToListAsync())
+        var accounts = (await Simulation.Real(db.Accounts.AsNoTracking()).Select(a => new { a.Email, a.EndsOn }).ToListAsync())
             .Select(a => (a.Email, a.EndsOn)).ToList();
         return new(invoices, refunds, paidOrders, accounts);
     }
@@ -235,7 +235,7 @@ public class Finance
     {
         var monday = LastWeek(today);
         var sunday = monday.AddDays(7);
-        var invoices = (await db.Invoices.AsNoTracking().Where(i => i.IssuedOn >= monday && i.IssuedOn < sunday)
+        var invoices = (await Simulation.Real(db.Invoices.AsNoTracking()).Where(i => i.IssuedOn >= monday && i.IssuedOn < sunday)
             .Select(i => new { i.Number, i.BillingCountry, i.BillingVatNumber, i.VatCheckResult }).ToListAsync())
             .Select(i => new InvoiceCheck(i.Number, i.BillingCountry,
                 !string.IsNullOrEmpty(i.BillingVatNumber) && i.VatCheckResult == VatCheck.NotVerified)).ToList();
@@ -326,7 +326,7 @@ public class Finance
     public async Task<string> CsvAsync(DateOnly month)
     {
         var next = month.AddMonths(1);
-        var rows = await _db.Invoices.AsNoTracking().Where(i => i.IssuedOn >= month && i.IssuedOn < next).ToListAsync();
+        var rows = await Simulation.Real(_db.Invoices.AsNoTracking()).Where(i => i.IssuedOn >= month && i.IssuedOn < next).ToListAsync();
         rows = rows.OrderBy(i => i.Number, StringComparer.Ordinal).ToList();
         string Amount(decimal d) => d.ToString("0.00", CultureInfo.InvariantCulture);
         var csv = new StringBuilder("Invoice;Date;Customer;Company;VAT number;Country;Excl. VAT;VAT rate;VAT;Total;Reverse charge\r\n");

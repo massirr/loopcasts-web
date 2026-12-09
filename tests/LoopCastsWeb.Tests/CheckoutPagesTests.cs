@@ -95,6 +95,17 @@ public class CheckoutPagesTests
         Assert.Equal(59.29m, without.CoursePrices[course.Id.ToString()].Incl);   // the script's list
     }
 
+    [Fact]   // #147: the simulation's address is not for real customers (its invoices stay out of the books)
+    public async Task SimulatedAddress_Refused()
+    {
+        var page = OrderPage(Form("monthly", email: "ann@simulated.invalid"));
+        page.ModelState.MarkFieldValid("Order.Email");   // [EmailAddress] passed in model binding, like a real POST
+
+        Assert.IsType<PageResult>(await page.OnPostAsync());
+        Assert.False(page.ModelState.IsValid);
+        Assert.Empty(Db.Orders);
+    }
+
     [Fact]
     public async Task Subscription_KeepsThePlanPrice()
     {
