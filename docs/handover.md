@@ -7,7 +7,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Live:** https://loopcasts-koze.azurewebsites.net (F1, `belgiumcentral`); green CI on `main` deploys (deploy-azure.md).
 - **Live:** Stripe test mode (`Stripe__SecretKey`, webhook `/webhooks/stripe`, ADR 0004); login e-mail (#64) `Smtp__*` →
   Mailtrap sandbox (50 mails/month, resets the 20th): test with Mailpit, never a live test mail.
-- **n8n:** on the laptop, live site reaches it via **Tailscale Funnel** (#80, ADR 0005, n8n.md §6); `caffeinate -dis`.
+- **n8n + Mailpit (production):** Docker on the Hermes VM behind Caddy (#158, ADR 0009, n8n.md §6; only `/webhook/*`
+  public; editor + Mailpit via SSH tunnel). RAM 09/12: 6.0 GiB of 7.7 free with everything on. Laptop = development.
 - **MCP server** `/mcp` (#84, #93, docs/mcp.md): a key per client (`Mcp:Clients:<scope>:Key`, `-` → `_`), own tools
   only, changes = proposals. Only `content` has a key (local + Azure); Claude Desktop: `loopcasts-local` / `-live`.
 
@@ -15,7 +16,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 → #160 → #161 → #162 → #163 → #164 → #165 → #166. Hermes agents act through the site's MCP; Marieke approves only
 refunds, discounts and promises. Freeze 27/12. Done: **#167** sign-up page AdminOnly (own `RegisterModel`; HTTP tests
 via `AppHost` = the real app in memory; start-up warning counts unlocked logins without a role; live: 0). **#157**
-staff = `<firstname>@loopcasts.admin`, one login each (`TidyTeamAsync` at start; password only to create).
+staff = `<firstname>@loopcasts.admin`, one login each (`TidyTeamAsync` at start; password only to create). **#158** n8n on
+the VM (above).
 - Done before (#103, 02-09/12): #141-#148 (one login per person, Office online, Simulation ADR 0007, `CheckGoLive`).
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.

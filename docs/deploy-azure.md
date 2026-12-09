@@ -17,7 +17,7 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   "ASPNETCORE_FORWARDEDHEADERS_ENABLED=true" "WEBSITE_RUN_FROM_PACKAGE=1" \
   "SeedAdmins__0__Email=<you@…>" "SeedAdmins__0__Password=<strong password>"
 # later: Stripe__SecretKey (+ webhook https://$APP.azurewebsites.net/webhooks/stripe in the Stripe dashboard)
-# n8n on the laptop through Tailscale Funnel (#80): N8n__WebhookUrl, N8n__Secret, Chat__Url → docs/n8n.md §6
+# n8n on the Hermes VM (#158, ADR 0009): N8n__WebhookUrl, N8n__Secret, Chat__Url → docs/n8n.md §6
 
 # Login e-mails (#64): Mailtrap Email Testing sandbox = a hosted Mailpit, nothing reaches a real inbox.
 # Values: Mailtrap → Sandboxes → your inbox → Integration → SMTP. A user name switches on login + TLS (STARTTLS).

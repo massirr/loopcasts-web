@@ -1,6 +1,6 @@
 # 0005: The live site uses the laptop's n8n through Tailscale Funnel
 
-Date: 29/11/2026 · Status: accepted · Issue: #80
+Date: 29/11/2026 · Status: superseded by [ADR 0009](0009-n8n-and-agents-on-the-hermes-vm.md) (09/12/2026) · Issue: #80
 
 ## Context
 The live site (Azure App Service F1, free) needs n8n for the invoice e-mail, the daily renewal reminder and the chat

@@ -1,8 +1,8 @@
 # Local automation stack (#21, docs/n8n.md): n8n + Mailpit.
 #   Start: docker compose up -d      Stop: docker compose down      (data stays in the n8n_data volume)
 # Mailpit is the ONLY mail server: every e-mail n8n and the site send ends up in http://localhost:8025, never in a real inbox.
-# Live mode (#80, ADR 0005): the live site reaches this n8n through Tailscale Funnel (only /webhook/ is public).
-#   Switch = set LOOPCASTS_SITE_URL + LOOPCASTS_PUBLIC_URL in .env to the live address, then docker compose up -d.
+# Production (#158, ADR 0009): the same file runs on the Hermes VM with docker-compose.vm.yml on top (Caddy, HTTPS,
+#   only /webhook/ public). This laptop copy is for development (docs/n8n.md §6).
 name: loopcasts
 
 services:

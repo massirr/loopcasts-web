@@ -10,6 +10,7 @@ services:
     environment:
       WEBHOOK_URL: https://${LOOPCASTS_N8N_HOST:?Set LOOPCASTS_N8N_HOST in .env}/   # the public address n8n shows
       N8N_PROXY_HOPS: "1"                                                          # behind Caddy: trust one X-Forwarded-For
+      # N8N_SECURE_COOKIE stays "false" (docker-compose.yml): the editor is only reached as http://localhost (SSH tunnel)
   mailpit:
     restart: unless-stopped
   caddy:
