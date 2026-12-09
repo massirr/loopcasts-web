@@ -84,8 +84,8 @@ public class SecurityAgentTests
         Assert.Equal(found.OrderBy(f => f.Severity), found);                                   // the most serious first
     }
 
-    [Fact]   // criteria 2, 3, 5: one proposal (only offboarding), one mail a day, nothing about access changed by the agent
-    public async Task Run_ProposesOffboarding_MailsOnce_NeverChangesAccess()
+    [Fact]   // criteria 2, 3, 5 (#159): one case for IT (only offboarding), one mail a day, nothing about access changed by the agent
+    public async Task Run_OffboardingCaseForIT_MailsOnce_NeverChangesAccess()
     {
         var (sp, db, n8n, u) = await SeedAsync();
         var roles = db.UserRoles.Count();
@@ -93,26 +93,27 @@ public class SecurityAgentTests
 
         var run = (await runner.RunOnceAsync(Definition, "schedule"))!;
 
-        var p = Assert.Single(db.Proposals.AsNoTracking());
-        Assert.Equal(("staff.offboard", u["pieter"].Id, StaffService.Admin), (p.Type, p.Target, p.Department));
+        var c = Assert.Single(db.Cases.AsNoTracking());   // #159: a case for IT, not a proposal
+        Assert.Equal(($"staff.offboard {u["pieter"].Id}", StaffService.IT, CaseStage.WithDepartment), (c.About, c.Department, c.Stage));
+        Assert.Empty(db.Proposals);
         Assert.Contains("[High] lea@loopcasts.example was offboarded", run.Log);
         var mail = Assert.Single(n8n.Requests.Select(r => JsonNode.Parse(r.Body!)!), j => (string?)j["event"] == "agent.report");
         Assert.Contains("marieke@loopcasts.example", (string?)mail["to"]);
         Assert.DoesNotContain("tom@loopcasts.example", (string?)mail["to"]);   // access off: no mail
-        Assert.Contains("(Proposed: offboard; an Admin decides in Approvals.)", (string?)mail["text"]);
+        Assert.Contains("(On the board for IT; an offboarding stays Marieke's, in People.)", (string?)mail["text"]);
         Assert.Equal(roles, db.UserRoles.Count());
         Assert.Empty(db.RevokedMcpKeys);
 
         await runner.RunOnceAsync(Definition, "schedule");   // later the same day
         await runner.RunOnceAsync(Definition, "event " + SecurityAgent.StaffChanged);   // #136: a staff change after that
-        Assert.Single(db.Proposals.AsNoTracking());
+        Assert.Single(db.Cases.AsNoTracking());
         Assert.Single(n8n.Requests, r => r.Body!.Contains("agent.report"));
 
         // scope: any other action is refused, whatever its code would try
         Assert.Equal(["staff.offboard"], Definition.Actions);
         var ctx = new AgentContext(Definition, "", db, sp.GetRequiredService<Approvals>(), sp.GetRequiredService<TextPolish>(),
             sp.GetRequiredService<McpReader>(), sp.GetRequiredService<N8nNotifier>(), DateTime.UtcNow);
-        Assert.Equal("Not one of this agent's allowed actions.", (await ctx.ProposeAsync("customer.disable", u["pieter"].Id, "", "test")).Error);
+        Assert.Equal("Not one of this agent's allowed actions.", (await ctx.OpenCaseAsync("customer.disable", u["pieter"].Id, "", "test")).Error);
     }
 
     [Fact]   // criteria 1, 4: all clear; an MCP key's age comes from the key record (fingerprints only)
@@ -130,17 +131,17 @@ public class SecurityAgentTests
         Assert.Contains(AllClear, Assert.Single(n8n.Requests).Body!);
 
         var keys = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            { ["Mcp:Clients:finance:Key"] = "finance-key-not-real", ["Mcp:Clients:security:Key"] = "security-key-not-real" }).Build();
+            { ["Mcp:Clients:agent_finance:Key"] = "finance-key-not-real", ["Mcp:Clients:agent_it:Key"] = "security-key-not-real" }).Build();
         await McpScopes.RecordKeysAsync(db, keys);
         await McpScopes.RecordKeysAsync(db, keys);   // the same keys: no second entry
         var entry = Assert.Single(db.AuditEntries, a => a.Action == McpScopes.KeysAction);
         Assert.DoesNotContain("not-real", entry.Result);   // never the key itself
-        db.RevokedMcpKeys.Add(new RevokedMcpKey { Scope = "security", Fingerprint = McpScopes.Fingerprint("security-key-not-real"), At = DateTime.UtcNow, Reason = "offboarding" });
+        db.RevokedMcpKeys.Add(new RevokedMcpKey { Scope = "agent-it", Fingerprint = McpScopes.Fingerprint("security-key-not-real"), At = DateTime.UtcNow, Reason = "offboarding" });
         await db.SaveChangesAsync();
 
         var later = await FindAsync(db, DateTime.UtcNow.AddDays(100));
-        Assert.Contains(later, f => f is { Severity: Severity.Medium } && f.Text == "The MCP key of \"finance\" is 100 days old: time for a new one (docs/mcp.md).");
-        Assert.Contains(later, f => f is { Severity: Severity.Low } && f.Text.StartsWith("The MCP key of \"security\" was refused"));
+        Assert.Contains(later, f => f is { Severity: Severity.Medium } && f.Text == "The MCP key of \"agent-finance\" is 100 days old: time for a new one (docs/mcp.md).");
+        Assert.Contains(later, f => f is { Severity: Severity.Low } && f.Text.StartsWith("The MCP key of \"agent-it\" was refused"));
     }
 
     [Fact]   // criteria 1, 7: rule 6 per person, staff only, at fixed times (30/11/2026 is a Monday, Brussels = UTC+1)
@@ -167,10 +168,11 @@ public class SecurityAgentTests
 
         var run = (await sp.GetRequiredService<AgentRunner>().RunOnceAsync(Definition, AgentRunner.DryRunTrigger, dryRun: true))!;
 
-        Assert.Contains("Dry run, would propose staff.offboard", run.Log);
-        Assert.Contains("(Dry run: an offboarding would be proposed.)", run.Log);
+        Assert.Contains("Dry run, would open a case for IT", run.Log);
+        Assert.Contains("(Dry run: a case for IT would be opened.)", run.Log);
         Assert.Contains("Dry run, would mail", run.Log);
         Assert.Empty(db.Proposals);
+        Assert.Empty(db.Cases);
         Assert.Empty(n8n.Requests);
         Assert.DoesNotContain(db.AuditEntries, a => a.Action == AgentContext.ReportAction);
     }

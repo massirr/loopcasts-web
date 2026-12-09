@@ -14,28 +14,32 @@ namespace LoopCastsWeb.Api;
 /// actions. Keys live only in settings: Mcp:Clients:&lt;scope&gt;:Key (user-secrets locally, Mcp__Clients__finance__Key
 /// on Azure); a new key = a settings change. The key decides the scope on the server; the client never says who it is.
 /// A client sees only its tools; another tool is refused ("Forbidden") and audit-logged. Every call is audit-logged.
-/// Writing goes through proposals (#91): a person of the right department approves.
+/// #159 (ADR 0008): one key per AI agent (agent-*), with the board tools and its department's own actions; the site's
+/// checks decide every action, a paused agent or one over its daily limit is refused. Only the gate waits for Marieke.
 /// </summary>
 public static class McpScopes
 {
+    /// The work-board tools every department agent has (#159).
+    private static readonly string[] Board = ["my_work", "case_details", "take", "accept_suggestion", "hand_off", "ask_marieke", "close"];
+
     /// Scope → its tools. ONE map: docs/mcp.md shows it as a table (DocsTests keeps them in sync).
-    /// Tools whose data doesn't exist yet come with their issue (tickets #96, reconciliation #97, newsletter #87, …).
     public static readonly Dictionary<string, string[]> Tools = new()
     {
-        ["customer-service"] = ["list_courses", "list_members", "propose_disable_customer", "propose_ticket_reply"],
-        ["finance"] = ["list_courses", "income_summary"],
-        ["content"] = ["list_courses", "courses_without_lessons", "propose_publish_course", "add_course", "add_video"],
-        ["marketing"] = ["list_courses", "propose_newsletter", "newsletter_stats"],
-        ["security"] = ["list_courses", "propose_offboard_staff"],
-        ["coder"] = ["list_courses"],
+        // Marieke's own assistant (Claude Desktop, #84): she is the human, so she publishes herself
+        ["content"] = ["list_courses", "courses_without_lessons", "add_course", "add_video", "publish_course"],
+        // #159: the AI agents. The orchestrator only triages; the others work their department's cases
+        [Cases.Orchestrator] = ["my_work", "case_details", "hand_off"],
+        ["agent-support"] = [.. Board, "customer_account", "reply_to_ticket"],
+        ["agent-finance"] = [.. Board, "customer_account", "mark_order_paid", "income_summary"],
+        ["agent-content"] = [.. Board, "list_courses", "courses_without_lessons", "add_video", "publish_course"],
+        ["agent-marketing"] = [.. Board, "list_courses", "newsletter_stats", "send_newsletter"],
+        ["agent-it"] = [.. Board, "security_signals"],
     };
 
     /// #95: the department that uses each client. When someone of it leaves, they knew the key: offboarding revokes it.
-    public static readonly Dictionary<string, string> Department = new()
-    {
-        ["customer-service"] = StaffService.Support, ["finance"] = StaffService.Finance, ["content"] = StaffService.Content,
-        ["marketing"] = StaffService.Marketing, ["security"] = StaffService.IT, ["coder"] = StaffService.IT,
-    };
+    /// An agent key belongs to its agent's department (the orchestrator's: Admin).
+    public static readonly Dictionary<string, string> Department = Tools.Keys.ToDictionary(s => s,
+        s => s == "content" ? StaffService.Content : Cases.Agent(s)?.Department ?? StaffService.Admin);
 
     /// The clients whose keys these departments could know (an Admin: all of them).
     public static List<string> ScopesKnownTo(IEnumerable<string> departments)
@@ -71,7 +75,7 @@ public static class McpScopes
 
     /// Tools whose arguments may name a customer (an e-mail, a search, a reason): the audit log keeps only the argument
     /// names, because it is append-only and an erased customer must not stay in it (#94).
-    private static readonly string[] PersonalTools = ["list_members", "propose_disable_customer", "propose_ticket_reply"];
+    private static readonly string[] PersonalTools = ["reply_to_ticket", "hand_off", "ask_marieke", "close"];
 
     /// The scope whose key was sent (constant-time compare), or null = 401. Mcp:Key from #84 still works as the
     /// content key, so a client connected before #93 keeps working.
@@ -124,6 +128,11 @@ public static class McpScopes
                             Content = [new TextContentBlock { Text = $"Forbidden: {tool} is not one of this client's tools." }],
                         };
                     }
+                    if (Cases.Agent(scope) is not null && await BrakeAsync(db, scope!, context.Services!) is { } brake)   // #159
+                    {
+                        await Audit.WriteAsync(db, Actor(scope), "mcp.refused", tool, $"{args} → {brake}");
+                        return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = brake }] };
+                    }
                     var result = await next(context, cancel);
                     // never the answer itself: list_members returns e-mails, and those don't belong in the audit log
                     await Audit.WriteAsync(db, Actor(scope), "mcp.call", tool, $"{args} → {(result.IsError == true ? "error" : "ok")}");
@@ -132,18 +141,46 @@ public static class McpScopes
             });
     }
 
+    /// #159: why an AI agent may not act now (null = it may): Marieke paused it (or all agents), or it reached its daily
+    /// limit (the runaway guard). The refusal says what to do, so the agent stops instead of retrying.
+    private static async Task<string?> BrakeAsync(AppDbContext db, string scope, IServiceProvider services)
+    {
+        if (await Cases.PausedAsync(db, scope)) return "Paused: Marieke paused this agent. Do nothing now; your cases wait until she switches you on.";
+        var limit = Cases.DailyLimit(services.GetRequiredService<IConfiguration>());
+        return await Cases.CallsTodayAsync(db, scope, DateTime.UtcNow) >= limit
+            ? $"Daily limit reached ({limit} actions today). Stop now; your cases wait until tomorrow." : null;
+    }
+
     /// /mcp: the key header decides the scope; no, a wrong or a revoked key (#95, a leaver knew it) = 401.
-    public static void MapLoopCastsMcp(this WebApplication app) =>
+    /// #159: /api/agents/inbox = "anything for me?" for an agent key: the count only, and the check-in is noted.
+    public static void MapLoopCastsMcp(this WebApplication app)
+    {
         app.MapMcp("/mcp").AddEndpointFilter(async (context, next) =>
         {
-            var key = context.HttpContext.Request.Headers[McpTools.KeyHeader].ToString();
-            if (ScopeFor(key, app.Configuration) is not { } scope) return Results.Unauthorized();
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-            var fingerprint = Fingerprint(key);
-            if (await db.RevokedMcpKeys.AnyAsync(k => k.Fingerprint == fingerprint)) return Results.Unauthorized();
+            if (await ScopeOfAsync(context.HttpContext, app.Configuration, db) is not { } scope) return Results.Unauthorized();
             context.HttpContext.User = Principal(scope);
             return await next(context);
         });
+        // the agents ask every minute (a cron check in Hermes that skips the LLM at 0): one key check and one COUNT
+        app.MapGet("/api/agents/inbox", async (HttpContext http, AppDbContext db) =>
+        {
+            if (await ScopeOfAsync(http, app.Configuration, db) is not { } scope || Cases.Agent(scope) is not { } agent)
+                return Results.Unauthorized();
+            var now = DateTime.UtcNow;
+            Cases.CheckedIn(scope, now);
+            return await Cases.PausedAsync(db, scope) ? Results.Ok(new { count = 0, paused = true })
+                : Results.Ok(new { count = await Cases.Inbox(db, agent, now).CountAsync(), paused = false });
+        });
+    }
+
+    private static async Task<string?> ScopeOfAsync(HttpContext http, IConfiguration config, AppDbContext db)
+    {
+        var key = http.Request.Headers[McpTools.KeyHeader].ToString();
+        if (ScopeFor(key, config) is not { } scope) return null;
+        var fingerprint = Fingerprint(key);
+        return await db.RevokedMcpKeys.AnyAsync(k => k.Fingerprint == fingerprint) ? null : scope;
+    }
 
     // The arguments for the audit log, short. The key is a header, never an argument.
     private static string Arguments(IDictionary<string, JsonElement>? args, bool namesOnly)

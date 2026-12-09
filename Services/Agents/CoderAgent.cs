@@ -94,7 +94,7 @@ public static partial class CoderAgent
         {
             if (asked[type].Contains(target)) { ctx.Log($"{type} {target}: asked before (waiting, or declined this week)."); continue; }
             if (sent++ == PerRun) { ctx.Log($"More to propose: the next run goes on ({PerRun} a run)."); break; }
-            if (github.CanWrite) await ctx.ProposeAsync(type, target, payload, reason);
+            if (github.CanWrite) await ctx.OpenCaseAsync(type, target, payload, reason);
             else ctx.Log($"Would propose {type} {target}: {reason}");
         }
         if (todo.Count == 0) ctx.Log("Nothing to do: no new problems, and the board is tidy.");
@@ -272,7 +272,7 @@ public static partial class CoderAgent
             services.GetRequiredService<ILogger<Approvals>>().LogError(ex, "Proposal {Id} ({Type}) failed on GitHub", p.Id, p.Type);
             var db = services.GetRequiredService<AppDbContext>();
             db.ChangeTracker.Clear();
-            await Audit.WriteAsync(db, "system", "proposal.failed", $"proposal {p.Id}", "GitHub answered something unexpected: nothing more done. The details are in the site log.");
+            await Audit.WriteAsync(db, "system", "proposal.failed", Approvals.Ref(p), "GitHub answered something unexpected: nothing more done. The details are in the site log.");
         }
     }
 
@@ -284,7 +284,7 @@ public static partial class CoderAgent
         else
         {
             services.GetRequiredService<ILogger<Approvals>>().LogWarning("Proposal {Id} ({Type}): {Problem}", p.Id, p.Type, problem);
-            await Audit.WriteAsync(db, "system", "proposal.failed", $"proposal {p.Id}", problem);
+            await Audit.WriteAsync(db, "system", "proposal.failed", Approvals.Ref(p), problem);
         }
     }
 

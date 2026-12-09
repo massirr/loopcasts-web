@@ -153,7 +153,7 @@ public class AgentRuntimeTests
         db.Courses.Add(new Course { Title = "Draft", Status = "draft" });
         await db.SaveChangesAsync();
         Approvals.Outcome? outcome = null;
-        var agent = TestAgent(async ctx => outcome = await ctx.ProposeAsync("course.publish", "1", "", "because"), actions: []);
+        var agent = TestAgent(async ctx => outcome = await ctx.OpenCaseAsync("course.publish", "1", "", "because"), actions: []);
 
         await runner.RunOnceAsync(agent, "test");
 
@@ -303,17 +303,17 @@ public class AgentRuntimeTests
         var first = await runner.RunOnceAsync(ContentAgent.Definition, "test");
         var second = await runner.RunOnceAsync(ContentAgent.Definition, "test");
 
-        var proposal = await db.Proposals.AsNoTracking().SingleAsync(p => p.Type == "course.publish");
-        Assert.Equal((ready.Id.ToString(), StaffService.Content, "agent: Content agent"), (proposal.Target, proposal.Department, proposal.ProposedBy));
-        Assert.Contains("2 lessons (12 min)", proposal.Reason);   // template text: no AI key in tests
+        var c = await db.Cases.AsNoTracking().Include(c => c.Events).SingleAsync(c => c.About.StartsWith("course.publish "));   // #159
+        Assert.Equal(($"course.publish {ready.Id}", StaffService.Content), (c.About, c.Department));
+        Assert.Contains("2 lessons (12 min)", c.Events.Single().Text);   // template text: no AI key in tests
         Assert.Equal((AgentRunStatus.Ok, 2), (first!.Status, first.Proposals));   // + lessons for "Empty draft" (#100)
         Assert.Equal((AgentRunStatus.NothingToDo, 0), (second!.Status, second.Proposals));   // already waiting: not twice
         Assert.Equal("draft", (await db.Courses.AsNoTracking().SingleAsync(c => c.Id == ready.Id)).Status);   // never publishes itself
 
-        // Pieter says no: the agent doesn't ask again the next morning
-        Assert.Null((await RejectByPieter(db, proposal.Id)).Error);
+        // the Content agent says "not yet" and closes it: not opened again the next morning
+        await Cases.CloseAsync(db, Cases.Agent("agent-content")!, c.Id, "Lesson 3 is missing");
         Assert.Equal(0, (await runner.RunOnceAsync(ContentAgent.Definition, "test"))!.Proposals);
-        Assert.Equal(2, db.Proposals.Count());
+        Assert.Equal(2, db.Cases.Count());
     }
 
     private static Task<Approvals.Outcome> RejectByPieter(AppDbContext db, int id) =>

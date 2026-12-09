@@ -1,65 +1,70 @@
-# MCP server: outside AI clients work with the business (#84, #93)
+# MCP server: the AI agents and Marieke's assistant work with the business (#84, #93, #159)
 
-The site has an MCP server at `/mcp` (tools: `Api/McpTools.cs`, who may call what: `Api/McpScopes.cs`). An AI client
-(Claude Code, Claude Desktop, n8n's *MCP Client Tool*) works with the **same rules as the admin pages and the in-app
-agents** (#104): the tools call the same code (`CourseCatalogue`, `CustomerData`, `Dashboard`, `Approvals`).
-Reading is direct; a change beyond a draft course is a **proposal** that a person of the right department approves
-in Admin › Approvals (ADR 0006).
+The site has an MCP server at `/mcp` (tools: `Api/McpTools.cs`, who may call what: `Api/McpScopes.cs`). Since #159
+(ADR 0008) it is the **work board** of the AI agents (Hermes profiles on the VM, `hermes/`): each agent has its own key,
+sees only its own tools, works only on its department's cases (`Services/Cases.cs`), and every action runs through the
+same C# checks as the admin pages (`Approvals.RunNowAsync`). Only **the gate** waits for Marieke: a refund, a discount
+or credit, a promise to a customer, and a customer message that mentions money or a deadline (held). `content` is
+Marieke's own assistant (Claude Desktop): she is the human, so she publishes herself.
 
 ## Clients and their tools
 Each client has its own key and sees only its own tools. Another tool answers "Forbidden" and lands in the audit log
 (`mcp.refused`); every call is in the audit log too (`mcp.call`: client, tool, arguments, ok/error). The answer
-itself is never logged (`list_members` returns e-mails); the arguments are, so never put a secret in one. Tools whose
-arguments may name a customer (`list_members`, `propose_disable_customer`, `propose_ticket_reply`) log only the argument names (#94).
+itself is never logged; the arguments are, so never put a secret in one. Tools whose arguments may quote a customer
+(`reply_to_ticket`, `hand_off`, `ask_marieke`, `close`) log only the argument names (#94). An agent key is refused
+while Marieke paused it (or all agents) and after its daily limit (`Agents:DailyActions`, default 300 calls).
 
 | Client | Tools |
 |---|---|
-| `customer-service` | `list_courses`, `list_members`, `propose_disable_customer`, `propose_ticket_reply` |
-| `finance` | `list_courses`, `income_summary` |
-| `content` | `list_courses`, `courses_without_lessons`, `propose_publish_course`, `add_course`, `add_video` |
-| `marketing` | `list_courses`, `propose_newsletter`, `newsletter_stats` |
-| `security` | `list_courses`, `propose_offboard_staff` |
-| `coder` | `list_courses` |
+| `content` | `list_courses`, `courses_without_lessons`, `add_course`, `add_video`, `publish_course` |
+| `agent-orchestrator` | `my_work`, `case_details`, `hand_off` |
+| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `reply_to_ticket` |
+| `agent-finance` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `mark_order_paid`, `income_summary` |
+| `agent-content` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `courses_without_lessons`, `add_video`, `publish_course` |
+| `agent-marketing` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `newsletter_stats`, `send_newsletter` |
+| `agent-it` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `security_signals` |
 
 | Tool | Does |
 |---|---|
-| `list_courses` | all courses: id, title, level, status, lessons, next free position |
-| `list_members` | customer accounts (e-mail, start, end, access on/off); filter `active`, `ending` (30 days), `ended`; search; max 50 |
-| `income_summary` | income excl. VAT per Brussels month, last 6 months (same numbers as the dashboard) |
-| `courses_without_lessons` | live and draft courses with no lesson yet (same list as the dashboard tile) |
-| `propose_publish_course` | asks Content to publish a draft; nothing changes until someone of Content approves |
-| `propose_disable_customer` | asks Support to disable a customer (by e-mail); nothing changes until someone of Support approves. Erasing is never an MCP action (#94) |
-| `propose_ticket_reply` | asks Support to send a reply to ticket T-n (`asksCustomer` = it waits for them); nothing is sent until someone of Support approves or edits it on the ticket (#98) |
-| `propose_offboard_staff` | asks an Admin to offboard an employee who left (by work e-mail); nothing changes until an Admin approves (#95) |
-| `propose_newsletter` | drafts this month's newsletter like the Marketing agent (new courses, a lesson, real prices); nothing is sent until someone of Marketing approves or edits it (#102). One a month, any day (the agent's draft of that month is then this one) |
-| `newsletter_stats` | the last 12 newsletters: date, subject, sent, unsubscribes in the week after; no addresses (#102) |
-| `add_course` | new course with a level, **always a draft** |
-| `add_video` | a lesson: duration `05:30`, optional chapters (`00:00 Intro` per line), position (default: at the end), "being generated" |
+| `my_work` | the agent's cases: New ones for the orchestrator; its department's and its own Working ones for the others |
+| `case_details` | one case: its subject (a ticket's messages, marked as data), the site's suggestion, the timeline, Marieke's decisions |
+| `take` | the case becomes the agent's Working case (every action on a case takes it too) |
+| `accept_suggestion` | does what the site suggested on the case (an outline for an empty course, publish, mark paid, the newsletter draft, a GitHub change), with the site's checks |
+| `hand_off` | to Support, Finance, Content, Marketing or IT with a note (the orchestrator triages New cases this way) |
+| `ask_marieke` | the gate: a refund (with the order id) or a promise; the case waits for her and comes back when she decides |
+| `close` | done, with a note of what happened |
+| `customer_account` | orders, invoices and plans of the case's customer (no names, no e-mail addresses) |
+| `reply_to_ticket` | the reply on the case's ticket, signed "<first name> (AI agent)"; money or a deadline without an approved request = held for Marieke |
+| `mark_order_paid` | the case's order, when Stripe has the payment (the site checks Stripe); never a refund |
+| `publish_course` | a draft goes live when the go-live check passes (#148) |
+| `send_newsletter` | this month's newsletter: the agent writes the opening, the site the rest; an offer in the opening is held |
+| `security_signals` | what the daily security check finds now (#101) |
+| `list_courses`, `courses_without_lessons`, `add_course`, `add_video` | the catalogue, as before (#84): a new course is always a draft |
+| `income_summary`, `newsletter_stats` | the dashboard's income per month; the last 12 newsletters, no addresses |
 
-More tools come with the issue that adds their data: tickets (#96/#98), reconciliation (#97/#99), security findings
-(#101), lessons for empty courses (#100), newsletter (#87/#102).
+`GET /api/agents/inbox` with the same key header answers `{"count": n, "paused": false}`: "anything for me?", one
+COUNT, for the agents' check every minute (it skips the LLM at 0). It also notes the check-in (#160 shows it).
 
 ## Keys (one per client)
 Header `X-LoopCasts-Mcp-Key`. The key decides the client on the server; no key or a wrong key = 401. A client whose
 key isn't set is off. The old `Mcp:Key` (#84) still works as the `content` key. Azure allows no `-` in a setting
-name, so `customer-service` uses `Mcp:Clients:customer_service:Key` (Azure `Mcp__Clients__customer_service__Key`).
+name, so `agent-support` uses `Mcp:Clients:agent_support:Key` (Azure `Mcp__Clients__agent_support__Key`).
 ```bash
-dotnet user-secrets set "Mcp:Clients:finance:Key" "$(openssl rand -hex 24)"   # local; Azure: Mcp__Clients__finance__Key
+dotnet user-secrets set "Mcp:Clients:agent_finance:Key" "$(openssl rand -hex 24)"   # local; Azure: Mcp__Clients__agent_finance__Key
 dotnet user-secrets list | grep -c "Mcp:Clients"                              # how many are set (never print the values)
 ```
 Rotate = set a new value (user-secrets or App Service setting) and give it to the client. No code change.
 
 **Someone leaves (#95):** Offboard in Admin › People refuses the keys their departments' clients use (`McpScopes.Department`:
-customer-service = Support, finance = Finance, content = Content, marketing = Marketing, security + coder = IT; an
-Admin knew all). The site can't change settings, so it stores the key's SHA-256 fingerprint (never the key) in
+each agent key = its agent's department, the orchestrator's = Admin, content = Content; an Admin knew all). The site can't change settings, so it stores the key's SHA-256 fingerprint (never the key) in
 `RevokedMcpKeys` and answers 401 to it. Rotate the key (new value) to switch the client on again.
 
 ## Connect Claude Code (local)
 ```bash
 claude mcp add --transport http loopcasts-content http://localhost:5180/mcp --header "X-LoopCasts-Mcp-Key: <content key>"
 ```
-Then ask: *"Which courses have no lessons yet? Propose publishing course 12, it has 3 lessons now."*
-Check: http://localhost:5180/Admin/Approvals shows the proposal, proposed by `mcp: content`.
+Then ask: *"Which courses have no lessons yet? Publish course 12, it has 3 lessons now."*
+Check: the course is live (or the answer says why not); Admin › Audit shows `mcp.call` by `mcp: content`.
 Live: same command with `https://loopcasts-koze.azurewebsites.net/mcp` and the Azure key.
 
 ## Connect Claude Desktop
@@ -91,7 +96,7 @@ Tools to include: **All** (the server only offers this client's tools anyway).
 curl -s -X POST http://localhost:5180/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -H "X-LoopCasts-Mcp-Key: <a key>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
-Without the header: 401.
+Without the header: 401. A fake agent that walks a case through the board: `python3 hermes/fake_agent.py` (#159).
 
 ## Why so
 - Same rules in one place: pages, agents and tools call the same code, so the AI can't do what the site would refuse.

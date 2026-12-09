@@ -177,6 +177,25 @@ public class StripeService
         await _payments.MarkPaidAsync(orderId);   // idempotent: webhook + customer returning both arrive here
     }
 
+    /// #159: refunds a paid Checkout session in full, after Marieke approved it (the gate). Two calls: the session's
+    /// payment_intent, then POST /v1/refunds. The idempotency key per order makes a retry never refund twice.
+    /// False = Stripe off, not a Checkout session, or Stripe refused (the caller audits it; Finance uses the dashboard).
+    public async Task<bool> RefundAsync(Order order)
+    {
+        if (!Enabled || !IsSessionId(order.PaymentId)) return false;
+        using var session = await _http.GetAsync($"checkout/sessions/{order.PaymentId}");
+        if (!session.IsSuccessStatusCode) return false;
+        if ((string?)JsonNode.Parse(await session.Content.ReadAsStringAsync())!["payment_intent"] is not { } intent) return false;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "refunds")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["payment_intent"] = intent }),
+        };
+        request.Headers.Add("Idempotency-Key", $"loopcasts-refund-order-{order.Id}");
+        using var response = await _http.SendAsync(request);
+        if (!response.IsSuccessStatusCode) _logger.LogWarning("Stripe refused the refund of order {OrderId}: {Status}", order.Id, (int)response.StatusCode);
+        return response.IsSuccessStatusCode;
+    }
+
     private static bool IsSessionId(string? id) => id is not null && Regex.IsMatch(id, "^cs_(test|live)_[A-Za-z0-9]+$");
 
     /// The session id from a webhook event ({"data":{"object":{"id":"cs_..."}}}), or null. Nothing else is used.

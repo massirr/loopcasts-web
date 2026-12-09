@@ -42,22 +42,22 @@ public class AgentsRealTimeTests
         Assert.Contains("was live already", (await LiveAgain(course.Id, setup.Id)).Message);
 
         await Runner.RunOnceAsync(ContentAgent.Definition, Event(ContentAgent.CourseChanged));   // what the page raised
-        var proposal = await Db.Proposals.AsNoTracking().SingleAsync();
-        Assert.Equal(("course.publish", course.Id.ToString(), ProposalStatus.Pending), (proposal.Type, proposal.Target, proposal.Status));
+        var c = await Db.Cases.AsNoTracking().SingleAsync();   // #159: on the board for Content
+        Assert.Equal(($"course.publish {course.Id}", CaseStage.WithDepartment), (c.About, c.Stage));
     }
 
-    [Fact]   // criterion 2: events and the morning run share the day's 5 outlines; Run now does give 5 more
+    [Fact]   // criterion 2: events and the morning run share the day's cases; #159: at most MaxOpen open, also for Run now
     public async Task EventRuns_ShareTheDaysOutlines()
     {
         Db.Courses.AddRange(Enumerable.Range(1, 7).Select(i => new Course { Title = $"Empty {i}", Status = "live" }));
         await Db.SaveChangesAsync();
 
-        Assert.Equal(ContentAgent.PerRun, (await Runner.RunOnceAsync(ContentAgent.Definition, Event(ContentAgent.CourseChanged)))!.Proposals);
+        Assert.Equal(ContentAgent.MaxOpen, (await Runner.RunOnceAsync(ContentAgent.Definition, Event(ContentAgent.CourseChanged)))!.Proposals);
         var second = (await Runner.RunOnceAsync(ContentAgent.Definition, Event(ContentAgent.CourseChanged)))!;
         Assert.Equal(0, second.Proposals);
-        Assert.Contains("2 more course(s) without lessons wait", second.Log);
+        Assert.Contains("5 more course(s) without lessons wait", second.Log);
         Assert.Equal(0, (await Runner.RunOnceAsync(ContentAgent.Definition, "schedule"))!.Proposals);   // the morning run shares it too
-        Assert.Equal(2, (await Runner.RunOnceAsync(ContentAgent.Definition, "run now: pieter@loopcasts.example"))!.Proposals);
+        Assert.Equal(0, (await Runner.RunOnceAsync(ContentAgent.Definition, "run now: pieter@loopcasts.example"))!.Proposals);
     }
 
     [Fact]   // criteria 2-4: who listens to what, and where the site raises it (only pages of logged-in staff, and the sync)
@@ -66,7 +66,7 @@ public class AgentsRealTimeTests
         Assert.True(ContentAgent.Definition.Trigger.Listens(ContentAgent.CourseChanged));
         Assert.True(SecurityAgent.Definition.Trigger.Listens(SecurityAgent.StaffChanged));
         Assert.True(FinanceAgent.Definition.Trigger.Listens(FinanceAgent.StripeSynced));
-        Assert.True(CustomerServiceAgent.Definition.Trigger.Listens(CustomerServiceAgent.Event));   // #98, already live
+        Assert.DoesNotContain(AgentRunner.All, a => a.Key == "customer-service");   // #159: a ticket is a case; no drafts
         Assert.Null(MarketingAgent.Definition.Trigger.OnEvents);   // one newsletter a month: the daily check is enough
         Assert.All(new[] { ContentAgent.Definition, SecurityAgent.Definition, FinanceAgent.Definition },
             a => Assert.NotNull(a.Trigger.DailyAt));   // the daily run still catches what no event told
@@ -74,7 +74,7 @@ public class AgentsRealTimeTests
         static string Source(params string[] path) => File.ReadAllText(Path.Combine([PublicApiTests.RepoRoot(), .. path]));
         foreach (var file in new[] { Source("Pages", "Admin", "Course.cshtml.cs"), Source("Pages", "Admin", "Courses.cshtml.cs") })
             Assert.Contains("Raise(ContentAgent.CourseChanged)", file);
-        Assert.Equal(2, Source("Api", "McpTools.cs").Split("Raise(ContentAgent.CourseChanged)").Length - 1);   // add_course, add_video
+        Assert.Equal(4, Source("Api", "McpTools.cs").Split("Raise(ContentAgent.CourseChanged)").Length - 1);   // add_course, add_video, publish_course, accept_suggestion
         Assert.Equal(2, Source("Pages", "Admin", "People.cshtml.cs").Split("Raise(SecurityAgent.StaffChanged)").Length - 1);
         Assert.Contains("Raise(FinanceAgent.StripeSynced)", Source("Pages", "Admin", "Finance.cshtml.cs"));
         Assert.Contains("FinanceAgent.StripeSynced", Source("Services", "Finance.cs"));   // the background sync

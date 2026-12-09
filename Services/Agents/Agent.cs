@@ -58,8 +58,8 @@ public static class Schedule
 }
 
 /// <summary>
-/// What an agent's code gets for one run: the database to READ, and a few doors. ProposeAsync only for the agent's
-/// own actions, and only as a proposal (#91). TextAsync = template + optional AI polish. ReadMcpAsync = allowlisted
+/// What an agent's code gets for one run: the database to READ, and a few doors. OpenCaseAsync only for the agent's
+/// own actions, and only as a case for its department (#159). TextAsync = template + optional AI polish. ReadMcpAsync = allowlisted
 /// read tools. ReportAsync (#99) = a report by e-mail to the people who manage the agent: it changes nothing.
 /// ReadGitHubAsync (#106) = the repo and board, read only. Signal (#106) = an app event for the agents that listen.
 /// Everything it does ends up in the run's log or the audit log.
@@ -88,7 +88,7 @@ public class AgentContext
     /// What started the run: "schedule", "event TicketNew", "run now: …" (#106: an event run may do less).
     public string Trigger { get; init; } = "";
     public int Handled { get; set; }
-    public int Proposals { get; private set; }
+    public int Proposals { get; private set; }   // #159: cases opened (the run's column kept its name)
     public string ProposedBy => $"agent: {Agent.Name}";
     /// The site's public address, for links in texts that leave the site (a newsletter, #102).
     public string SiteUrl => _n8n.BaseUrl;
@@ -112,8 +112,11 @@ public class AgentContext
         }
     }
 
-    /// Ask for a change. Refused (and audit-logged) when the action isn't in this agent's list.
-    public async Task<Approvals.Outcome> ProposeAsync(string type, string target, string payload, string reason)
+    /// #159 (ADR 0008): an in-app agent no longer proposes; it is a SOURCE of work. It opens a case for its department,
+    /// once per subject ("course.lessons 61"), with its finding and suggestion as the first step; that department's AI
+    /// agent decides what to do. The site's check runs first: no case for work that can't be done. Refused (and
+    /// audit-logged) when the action isn't in this agent's list.
+    public async Task<Approvals.Outcome> OpenCaseAsync(string type, string target, string payload, string reason)
     {
         if (!Agent.Actions.Contains(type))
         {
@@ -122,32 +125,41 @@ public class AgentContext
             Log($"Refused {type} {target}: {problem}");
             return new(problem);
         }
-        if (DryRun)   // the same check as a real proposal, then only the log
+        if (await _approvals.ProblemAsync(type, target, payload, reason, ProposedBy) is { } refused)
         {
-            if (await _approvals.ProblemAsync(type, target, payload, reason, ProposedBy) is { } problem)
-            {
-                Log($"Dry run, would be refused {type} {target}: {problem}");
-                return new(problem);
-            }
-            var details = Approvals.Catalogue[type].Details?.Invoke(new Proposal { Type = type, Target = target, Payload = payload });
-            Log($"Dry run, would propose {type} {target}: {reason}" + (details is { Count: > 0 } ? $" [{string.Join("; ", details)}]" : ""));
-            return new(null, "Dry run: nothing proposed.");
+            Log($"{(DryRun ? "Dry run, no" : "No")} case for {type} {target}: {refused}");
+            return new(refused);
         }
-        var outcome = await _approvals.ProposeAsync(type, target, payload, reason, ProposedBy);
-        if (outcome.Created) Proposals++;
-        Log($"{type} {target}: {outcome.Error ?? outcome.Done}");
-        return outcome;
+        var action = Approvals.Catalogue[type];
+        var title = $"{action.Title}: {await action.Describe(Db, target)}";
+        var details = action.Details?.Invoke(new Proposal { Type = type, Target = target, Payload = payload }) ?? [];
+        if (DryRun)
+        {
+            Log($"Dry run, would open a case for {Agent.Department}: {title}" + (details.Count > 0 ? $" [{string.Join("; ", details)}]" : ""));
+            return new(null, "Dry run: no case opened.");
+        }
+        var about = $"{type} {target}";
+        if (await Db.Cases.AnyAsync(c => c.About == about && c.Stage != CaseStage.Done))
+        {
+            Log($"{title}: already on the board.");
+            return new(null, "Already on the board.");
+        }
+        await Cases.OpenAsync(Db, about, title, Agent.Department,
+            $"{Agent.Name}: {reason}" + (details.Count > 0 ? $" Suggestion: {string.Join("; ", details)}" : ""), Cases.Site, payload);
+        await Db.SaveChangesAsync();
+        Proposals++;
+        Log($"Opened a case for {Agent.Department}: {title}");
+        return new(null, "Case opened.", Created: true);
     }
 
-    /// Targets of this action that wait for a decision, or were declined (or expired) this week: not asked again, a "no"
-    /// isn't asked daily.
+    /// Targets of this action that are on the board, or were closed this week: not opened again (a "no" isn't asked daily).
     public async Task<List<string>> AskedAsync(string type)
     {
         var weekAgo = NowUtc.AddDays(-Approvals.DaysValid);
-        return await Db.Proposals
-            .Where(p => p.Type == type && (p.Status == ProposalStatus.Pending
-                || ((p.Status == ProposalStatus.Rejected || p.Status == ProposalStatus.Expired) && p.DecidedAt >= weekAgo)))
-            .Select(p => p.Target).ToListAsync();
+        var prefix = type + " ";
+        var abouts = await Db.Cases.Where(c => c.About.StartsWith(prefix) && (c.Stage != CaseStage.Done || c.ClosedAt >= weekAgo))
+            .Select(c => c.About).ToListAsync();
+        return abouts.Select(a => a[prefix.Length..]).ToList();
     }
 
     public const string ReportAction = "agent.report";

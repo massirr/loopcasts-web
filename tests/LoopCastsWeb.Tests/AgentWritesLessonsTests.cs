@@ -20,14 +20,15 @@ public class AgentWritesLessonsTests
     private static readonly ClaimsPrincipal Marieke = new(new ClaimsIdentity(
         [new Claim(ClaimTypes.Name, "marieke@loopcasts.example"), new Claim(ClaimTypes.Role, StaffService.Admin)], "test"));
 
-    /// Empty courses → the agent proposes outlines → Pieter approves them all (the real path, as on the site).
+    /// Empty courses → the agent opens cases → the Content agent adds the site's outline (the real path, #159).
     private async Task<Course[]> ApprovedAsync(params Course[] courses)
     {
         Db.Courses.AddRange(courses);
         await Db.SaveChangesAsync();
         await Runner.RunOnceAsync(ContentAgent.Definition, "run now: pieter@loopcasts.example");
-        foreach (var p in await Db.Proposals.AsNoTracking().Where(p => p.Type == "course.lessons" && p.Status == ProposalStatus.Pending).ToListAsync())
-            Assert.Null((await _sp.GetRequiredService<Approvals>().ApproveAsync(p.Id, Pieter)).Error);
+        foreach (var c in courses)   // #159: the Content agent takes the site's outline (add_outline) instead of Pieter approving it
+            Assert.Null((await _sp.GetRequiredService<Approvals>().RunNowAsync("course.lessons", c.Id.ToString(),
+                System.Text.Json.JsonSerializer.Serialize(ContentAgent.Outline(c)), "mcp: agent-content")).Error);
         return courses;
     }
 
@@ -65,8 +66,8 @@ public class AgentWritesLessonsTests
         Assert.False(await ContentAgent.ToWrite(Db).AnyAsync());
         Assert.Equal(5, await Db.AuditEntries.CountAsync(a => a.Action == "lesson.written"));
 
-        var publish = await Db.Proposals.AsNoTracking().SingleAsync(p => p.Type == "course.publish");   // same run as the last lesson
-        Assert.Equal((draft.Id.ToString(), ProposalStatus.Pending), (publish.Target, publish.Status));
+        var publish = await Db.Cases.AsNoTracking().SingleAsync(c => c.About.StartsWith("course.publish "));   // same run as the last lesson
+        Assert.Equal(($"course.publish {draft.Id}", CaseStage.WithDepartment), (publish.About, publish.Stage));
         Assert.Equal("draft", (await Db.Courses.AsNoTracking().SingleAsync(c => c.Id == draft.Id)).Status);   // never itself
     }
 
@@ -127,10 +128,7 @@ public class AgentWritesLessonsTests
         Assert.Equal("todo", cards[$"course:{a.Id}"].Column);   // paused: nobody is working on it
         Assert.Null((await Runner.SetPausedAsync(Db, "content", false, Pieter)).Error);
 
-        var draft = (await ApprovedAsync(new Course { Title = "Draft", Status = "draft", VideoCount = 1, DurationMinutes = 5 })).Single();
-        while (await ContentAgent.ToWrite(Db).AnyAsync()) await Runner.RunOnceAsync(ContentAgent.Definition, AgentRunner.WorkTrigger);
-        cards = (await _sp.GetRequiredService<Office>().LoadAsync(Marieke, DateTime.UtcNow)).Lanes.Single(l => l.Key == "content").Cards.ToDictionary(c => c.Key);
-        Assert.Equal("waiting", cards[$"course:{draft.Id}"].Column);   // its "publish?" waits for a person
+        // #159: a draft's "publish?" is a case on the work board now (#162 puts the cases in the Office)
 
         var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Lesson.cshtml"));
         Assert.Contains("Model.Lesson.Text.Split(\"\\n\\n\")", page);

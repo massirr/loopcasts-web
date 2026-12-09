@@ -15,7 +15,7 @@ namespace LoopCastsWeb.Services.Agents;
 public class AgentRunner : BackgroundService
 {
     /// Every agent of the site. Add a new one here (and its own file + tests).
-    public static readonly AgentDef[] All = [ContentAgent.Definition, CustomerServiceAgent.Definition, FinanceAgent.Definition,
+    public static readonly AgentDef[] All = [ContentAgent.Definition, FinanceAgent.Definition,
         SecurityAgent.Definition, CoderAgent.Definition, MarketingAgent.Definition];
 
     private readonly IServiceScopeFactory _scopes;
@@ -196,7 +196,7 @@ public class AgentRunner : BackgroundService
         AgentRunStatus.Failed => "The run failed. " + run.Log.Split('\n')[^1],
         AgentRunStatus.NothingToDo => "Nothing to do.",
         _ when run.Trigger.StartsWith(DryRunTrigger) => $"Dry run: {run.Handled} handled, nothing proposed. What it would propose is in its log under Recent runs.",
-        _ => $"Done: {run.Handled} handled, {run.Proposals} new proposal{(run.Proposals == 1 ? "" : "s")}.",
+        _ => $"Done: {run.Handled} handled, {run.Proposals} new case{(run.Proposals == 1 ? "" : "s")}.",
     };
 
     private static async Task<AgentSetting> SettingAsync(AppDbContext db, string key) =>

@@ -177,6 +177,9 @@ public class SimulationTests
         Assert.Equal("ann@example.com", (await Db.Accounts.SingleAsync()).Email);
         Assert.Equal(realTicket.Id, (await Db.Tickets.SingleAsync()).Id);
         Assert.Equal("real", (await Db.Proposals.SingleAsync()).Reason);
+        var realCase = await Db.Cases.SingleAsync();   // #159: the simulated cases went too
+        Assert.Equal($"ticket {realTicket.Id}", realCase.About);
+        Assert.All(await Db.CaseEvents.ToListAsync(), e => Assert.Equal(realCase.Id, e.CaseId));
         Assert.Equal("ann@example.com", (await Db.Users.SingleAsync()).Email);
         Assert.Empty(await Db.Set<TicketMessage>().Where(m => m.TicketId != realTicket.Id).ToListAsync());
     }

@@ -16,6 +16,7 @@ public class Proposal
     public string? DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string? Note { get; set; }              // reject note, or what running it did / why it failed
+    public int? CaseId { get; set; }               // #159: the case that asked (a gate request); the decision goes back to it
 }
 
 public enum ProposalStatus

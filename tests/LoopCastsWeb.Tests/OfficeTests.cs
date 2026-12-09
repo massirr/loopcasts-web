@@ -50,9 +50,9 @@ public class OfficeTests
         var sp = await SeedAsync();
         var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
 
-        Assert.Equal(["content", "customer-service", "finance", "security", "coder", "marketing"], view.Agents.Select(a => a.Key));
+        Assert.Equal(["content", "finance", "security", "coder", "marketing"], view.Agents.Select(a => a.Key));   // #159: no drafting agent
         Assert.Equal(Office.Rows.Select(r => r.Key), view.Lanes.Select(l => l.Key));
-        Assert.Equal([("support", "customer-service"), ("content", "content"), ("marketing", "marketing"), ("finance", "finance"),
+        Assert.Equal([("content", "content"), ("marketing", "marketing"), ("finance", "finance"),
                 ("it", "security"), ("it", "coder")],   // #106: the coder agent works for IT
             view.Lanes.SelectMany(l => l.Agents.Select(a => (l.Key, a.Key))));
         Assert.Equal(("/Admin/Tickets", (string?)null), (view.Lanes[0].Link, view.Lanes[1].Link));   // Lotte can't open Courses
@@ -248,7 +248,7 @@ public class OfficeTests
             admin.Lanes.Single(l => l.Key == "approvals").Cards[0].Link));   // the one who decides sees the name
 
         Assert.Equal(["security", "coder"], Lane("it").Agents.Select(a => a.Key));   // the coder's light sits in IT
-        Assert.Equal(["customer-service"], Lane("support").Agents.Select(a => a.Key));
+        Assert.Empty(Lane("support").Agents);   // #159: tickets are cases; the Support agent works from the board
         var json = JsonSerializer.Serialize(view.Lanes.SelectMany(l => l.Cards));   // the cards; staff in charge are named (#134)
         Assert.All(new[] { "@", "Bo Peeters", "Ann", "unacceptable", "149", "some-login-id", "Pieter", pieter.Id }, s => Assert.DoesNotContain(s, json));
         Assert.DoesNotContain("@", JsonSerializer.Serialize(view));

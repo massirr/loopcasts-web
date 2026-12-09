@@ -14,8 +14,8 @@ public static class FinanceAgent
         Name: "Finance agent",
         Department: StaffService.Finance,
         Owner: "Marieke De Smet",
-        Instructions: "Every morning and after each Stripe sync, explain each difference between Stripe and the invoices in plain words, and propose "
-            + "the fix where the site has one. On Monday, send Marieke a short summary of last week. Friendly, short and "
+        Instructions: "Every morning and after each Stripe sync, explain each difference between Stripe and the invoices in plain words, and put "
+            + "the ones the site can fix on the board for Finance. On Monday, send Marieke a short summary of last week. Friendly, short and "
             + "factual; never promise or move money.",
         Trigger: new(DailyAt: new TimeOnly(8, 0), OnEvents: [StripeSynced]),   // the summary: first run after a week ended
         Actions: ["order.markpaid"],
@@ -63,9 +63,10 @@ public static class FinanceAgent
             ctx.Log(line);
             if (fix is { } order)
             {
-                if (asked.Contains(order.ToString())) line += " (A fix waits in Approvals, or was declined this week.)";
-                else line += (await ctx.ProposeAsync("order.markpaid", order.ToString(), "", $"{m.Text} {cause}")).Error is { } refused
-                    ? $" (Not proposed: {refused})" : " (Proposed: mark it paid, in Admin › Approvals.)";
+                if (asked.Contains(order.ToString())) line += " (On the board for Finance, or closed this week.)";
+                else line += (await ctx.OpenCaseAsync("order.markpaid", order.ToString(), "", $"{m.Text} {cause}")).Error is { } refused
+                    ? $" (No case: {refused})" : ctx.DryRun ? " (Dry run: a case for Finance would be opened.)"
+                    : " (On the board for Finance: the Finance agent marks it paid.)";
             }
             lines.Add(line);
         }

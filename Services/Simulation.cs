@@ -262,8 +262,8 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
         finally { _gate.Release(); }
     }
 
-    /// Everything simulated, and only that, in one transaction: either all of it goes or nothing. The proposals about
-    /// it go too (they would point at nothing); the audit log keeps its lines (append-only).
+    /// Everything simulated, and only that, in one transaction: either all of it goes or nothing. The proposals and cases
+    /// about it go too (they would point at nothing); the audit log keeps its lines (append-only).
     public static async Task<Counts> RemoveAsync(AppDbContext db, UserManager<IdentityUser> users)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -271,9 +271,15 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
         var tickets = await db.Tickets.Where(t => t.Email.EndsWith(At)).Select(t => t.Id).ToListAsync();
         var logins = await db.Users.Where(u => u.Email!.EndsWith(At)).ToListAsync();
         var (orderKeys, ticketKeys, userKeys) = (orders.Select(Key).ToList(), tickets.Select(Key).ToList(), logins.Select(u => u.Id).ToList());
-        await db.Proposals.Where(p => (p.Type == "ticket.reply" && ticketKeys.Contains(p.Target))
-            || (p.Type == "order.markpaid" && orderKeys.Contains(p.Target))
-            || (p.Type == "customer.disable" && userKeys.Contains(p.Target))).ExecuteDeleteAsync();
+        // #159: their cases on the work board (and the requests to Marieke on them) go too
+        var abouts = tickets.Select(id => $"ticket {id}").Concat(orders.Select(id => $"order.markpaid {id}")).ToList();
+        var cases = await db.Cases.Where(c => abouts.Contains(c.About)).Select(c => c.Id).ToListAsync();
+        await db.Proposals.Where(p => ((p.Type == "ticket.reply" || p.Type == Approvals.HeldReply) && ticketKeys.Contains(p.Target))
+            || ((p.Type == "order.markpaid" || p.Type == "order.refund") && orderKeys.Contains(p.Target))
+            || (p.Type == "customer.disable" && userKeys.Contains(p.Target))
+            || (p.CaseId != null && cases.Contains(p.CaseId.Value))).ExecuteDeleteAsync();
+        await db.CaseEvents.Where(e => cases.Contains(e.CaseId)).ExecuteDeleteAsync();
+        await db.Cases.Where(c => cases.Contains(c.Id)).ExecuteDeleteAsync();
         var invoices = await db.Invoices.Where(i => orders.Contains(i.OrderId) || i.Number.StartsWith(InvoicePrefix)).ExecuteDeleteAsync();
         await db.Accounts.Where(a => a.Email.EndsWith(At) || (a.OrderId != null && orders.Contains(a.OrderId.Value))).ExecuteDeleteAsync();
         await db.Set<TicketMessage>().Where(m => tickets.Contains(m.TicketId)).ExecuteDeleteAsync();

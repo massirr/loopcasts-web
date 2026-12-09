@@ -49,8 +49,8 @@ public class FinanceAgentTests
     private static List<string> Mails(FakeApi n8n) => n8n.Requests.Select(r => JsonNode.Parse(r.Body!)!)
         .Where(j => (string?)j["event"] == "agent.report").Select(j => $"{j["to"]} | {j["subject"]} | {j["text"]}").ToList();
 
-    [Fact]   // criteria 1, 2, 3, 6: causes in words, one fix proposal, one summary mail; nothing proposed or mailed twice
-    public async Task Run_ExplainsProposesAndMailsOnce()
+    [Fact]   // criteria 1, 2, 3, 6: causes in words, one case for Finance (#159), one summary mail; nothing opened or mailed twice
+    public async Task Run_ExplainsOpensACaseAndMailsOnce()
     {
         var (sp, db, n8n, lost) = await SeedAsync();
 
@@ -59,38 +59,38 @@ public class FinanceAgentTests
         Assert.Equal(AgentRunStatus.Ok, run.Status);
         Assert.Contains("Stripe's confirmation never reached the site", run.Log);
         Assert.Contains("make one by hand for this refund", run.Log);   // explained, no fix: never a money move
-        var p = Assert.Single(db.Proposals.AsNoTracking());
-        Assert.Equal(("order.markpaid", lost.ToString(), StaffService.Finance), (p.Type, p.Target, p.Department));
+        var c = Assert.Single(db.Cases.AsNoTracking());   // #159: a case for Finance, not a proposal
+        Assert.Equal(($"order.markpaid {lost}", StaffService.Finance), (c.About, c.Department));
 
         var mail = Assert.Single(Mails(n8n));
         Assert.Contains("marieke@loopcasts.example", mail);           // Finance (and Admin) get it ...
         Assert.DoesNotContain("lotte@loopcasts.example", mail);       // ... Support doesn't
         Assert.Contains("Income excl. VAT: €149.00 (week before €0.00", mail);
-        Assert.Contains("(Proposed: mark it paid, in Admin › Approvals.)", mail);
+        Assert.Contains("(On the board for Finance: the Finance agent marks it paid.)", mail);
         Assert.DoesNotContain("ann@example.com", mail);               // amounts and numbers, no customers
 
         var again = (await RunAsync(sp))!;                             // the next morning
-        Assert.Single(db.Proposals.AsNoTracking());
+        Assert.Single(db.Cases.AsNoTracking());
         Assert.Single(Mails(n8n));
         Assert.Contains("was mailed before", again.Log);
         await sp.GetRequiredService<AgentRunner>().RunOnceAsync(FinanceAgent.Definition, "event " + FinanceAgent.StripeSynced);   // #136
-        Assert.Single(db.Proposals.AsNoTracking());
+        Assert.Single(db.Cases.AsNoTracking());
         Assert.Single(Mails(n8n));
 
-        Assert.Null((await sp.GetRequiredService<Approvals>().RejectAsync(p.Id, Marieke, "I'll check Stripe first.")).Error);
+        Assert.EndsWith("is done.", await Cases.CloseAsync(db, Cases.Agent("agent-finance")!, c.Id, "I'll check Stripe first."));
         await RunAsync(sp);                                            // a "no" isn't asked again the next day
-        Assert.Single(db.Proposals.AsNoTracking());
+        Assert.Single(db.Cases.AsNoTracking());
     }
 
-    [Fact]   // criterion 3: approve = the normal paid rules run once; the site checks again on approval
-    public async Task Approve_MarksPaid_ChecksAgain()
+    [Fact]   // criterion 3 (#159): the agent marks it paid = the normal paid rules run once; the site checks Stripe first
+    public async Task AgentMarksPaid_ChecksStripe()
     {
         var (sp, db, _, lost) = await SeedAsync();
         await RunAsync(sp);
         var approvals = sp.GetRequiredService<Approvals>();
-        var p = db.Proposals.AsNoTracking().Single();
+        Assert.Single(db.Cases.AsNoTracking());
 
-        var done = await approvals.ApproveAsync(p.Id, Marieke);
+        var done = await approvals.RunNowAsync("order.markpaid", lost.ToString(), "", "mcp: agent-finance");   // #159: the agent does it
 
         Assert.Null(done.Error);
         var order = db.Orders.AsNoTracking().Single(o => o.Id == lost);
@@ -116,7 +116,7 @@ public class FinanceAgentTests
         Assert.Equal("Stripe refunded this payment: check it in Stripe.", await approvals.ProblemAsync("order.markpaid", back.Id.ToString(), "", "fix", "test"));
         var run = (await RunAsync(sp))!;
         Assert.Contains($"Order #{back.Id} is still unpaid. Stripe refunded this payment", run.Log);
-        Assert.DoesNotContain(db.Proposals.AsNoTracking(), x => x.Target == back.Id.ToString() || x.Target == odd.Id.ToString());
+        Assert.DoesNotContain(db.Cases.AsNoTracking(), x => x.About == $"order.markpaid {back.Id}" || x.About == $"order.markpaid {odd.Id}");
         Assert.DoesNotContain(db.AuditEntries.AsNoTracking(), a => a.Action == "proposal.refused");   // nothing refused daily
     }
 
@@ -127,9 +127,10 @@ public class FinanceAgentTests
 
         var run = (await RunAsync(sp, dryRun: true))!;
 
-        Assert.Contains("Dry run, would propose order.markpaid", run.Log);
+        Assert.Contains("Dry run, would open a case for Finance", run.Log);
         Assert.Contains("Dry run, would mail", run.Log);
         Assert.Empty(db.Proposals);
+        Assert.Empty(db.Cases);
         Assert.Empty(Mails(n8n));
         var status = (await sp.GetRequiredService<AgentRunner>().StatusAsync(db, DateTime.UtcNow)).Single(s => s.Key == "finance");
         Assert.Equal(("Marieke De Smet", StaffService.Finance), (status.Owner, status.Department));
