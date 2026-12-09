@@ -15,7 +15,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Review feedback 09/12** (Koze tested the app; checklist on #103): #141-#148, built in order. Done: **#141** one
   login per handbook person (a SeedAdmins login with the same mailbox name at a loopcasts domain IS that person:
   `StaffService.MergeAsync` at start-up, audit `staff.merged`; only Marieke Admin); **#142** login "New here?" card
-  (plans, or `ForgotPassword?first=1` → "Set your LoopCasts password" mail). Next: #143.
+  (plans, or `ForgotPassword?first=1` → "Set your LoopCasts password" mail); **#143** n8n reports to the site named in
+  the event (`site`; one n8n for laptop + live), a line silent for a minute = failed. Next: #144.
 - #103 phases done (#138 last). Demo: Admin › Office: a course in Agent working, "publish?" in Waiting; approve it.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
@@ -47,8 +48,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - Live data (09/12, via MCP): 29 of 54 live courses have no lessons (old CSV had totals only; content agent, 5/day →
   approve). Course 61 "jhbjhb" live, 0 lessons: no "live needs a lesson" rule, course edits not audited. Retire it.
 - `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
-- Agents: F1 sleeps (daily runs at the first visit after their time); #136: an offboard approved in Approvals raises no event; #138: lessons are written only while the site is awake. A new n8n event needs the workflow re-imported
-  (n8n.md §1), else n8n says OK and drops it; "LoopCasts e-mails" was re-imported locally on 03/12 (`newsletter.mail`).
+- Agents: F1 sleeps (daily runs at the first visit, #138 lessons only while awake). New n8n event = re-import (n8n.md §1).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
 - #94/#95 Left: seats of a disabled buyer stay on; a disabled customer who pays again stays locked; a revoked MCP key

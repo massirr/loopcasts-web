@@ -17,6 +17,7 @@ public class StaffChangeModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(int id)
     {
+        await StaffChanges.SettleLateAsync(_db, DateTime.UtcNow);   // #143: a report n8n never sent shows as failed
         if (await StaffChanges.FindAsync(_db, id) is not { } change) return NotFound();
         Change = change;
         return Page();

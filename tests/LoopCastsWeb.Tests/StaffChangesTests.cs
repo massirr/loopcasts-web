@@ -24,6 +24,7 @@ public class StaffChangesTests
     {
         ["N8n:WebhookUrl"] = "https://n8n.test/webhook/x",
         ["N8n:Secret"] = "n8n-secret-not-real",
+        ["App:BaseUrl"] = "https://site.test",
         ["Mcp:Clients:security:Key"] = "security-key-not-real",
         ["Mcp:Clients:finance:Key"] = "finance-key-not-real",
     });
@@ -94,7 +95,7 @@ public class StaffChangesTests
         Assert.Empty(Db.StaffChanges);
     }
 
-    [Fact]   // criterion 2: n8n down = the site's part still happens, the n8n line says to do it by hand
+    [Fact]   // criterion 2: n8n down = the site's part still happens, the n8n line fails and says to do it by hand
     public async Task Offboard_N8nDown_ManualLine()
     {
         var sp = Services(new FakeApi(HttpStatusCode.InternalServerError, "{}"));
@@ -105,7 +106,7 @@ public class StaffChangesTests
         var db = sp.GetRequiredService<AppDbContext>();
         var n8n = db.StaffChanges.Include(c => c.Steps).Single().Steps.Single(s => s.System == "n8n");
         Assert.Null(result.Error);
-        Assert.Equal(StepStatus.Manual, n8n.Status);
+        Assert.Equal(StepStatus.Failed, n8n.Status);   // #143: failed with what to do, never silent
         Assert.StartsWith("n8n didn't answer", n8n.Detail);
     }
 
@@ -206,5 +207,58 @@ public class StaffChangesTests
         Assert.Equal(McpScopes.Tools.Keys.Order(), McpScopes.Department.Keys.Order());   // every client has a department
         Assert.Equal(["coder", "security"], McpScopes.ScopesKnownTo([StaffService.IT]).Order());
         Assert.Equal(McpScopes.Tools.Keys.Order(), McpScopes.ScopesKnownTo([StaffService.Admin]).Order());
+    }
+
+    [Fact]   // #143 criterion 3: the event names the site that sent it, so n8n reports back there (laptop or live)
+    public async Task Offboard_EventNamesItsSite()
+    {
+        var (marieke, tom) = await Team();
+
+        await Changes.OffboardAsync(tom.Id, As(marieke, StaffService.Admin));
+
+        Assert.Contains(_n8n.Requests, r => r.Body!.Contains("staff.offboarded") && r.Body.Contains("\"site\":\"https://site.test\""));
+    }
+
+    [Fact]   // #143 criterion 2: no report within a minute = failed with what to do; a late report still wins
+    public async Task N8nSilent_FailedAfterAMinute_LateReportWins()
+    {
+        var (marieke, tom) = await Team();
+        var id = (await Changes.OffboardAsync(tom.Id, As(marieke, StaffService.Admin))).ChangeId!.Value;
+        var sent = Step(Report(id), "n8n").At;
+
+        await StaffChanges.SettleLateAsync(Db, sent.AddSeconds(59));
+        Assert.Equal(StepStatus.Manual, Step(Report(id), "n8n").Status);   // still waiting
+        await StaffChanges.SettleLateAsync(Db, sent.Add(StaffChanges.ReportWithin).AddSeconds(1));
+        var late = Step(Report(id), "n8n");
+        Assert.Equal(StepStatus.Failed, late.Status);
+        Assert.Contains("n8n didn't report back", late.Detail);
+        Assert.Contains("remove their user", late.Detail);
+
+        Assert.Null(await StaffChanges.ReportStepAsync(Db, id, "n8n", "done", "Not found in n8n: nothing to remove."));
+        Db.ChangeTracker.Clear();
+        Assert.Equal(StepStatus.Done, Step(Report(id), "n8n").Status);
+    }
+
+    [Fact]   // #143: the approved proposal wakes the security agent too (the #136 leftover)
+    public void Offboard_AsProposal_RaisesStaffChanged()
+    {
+        var source = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Services/Approvals.cs"));
+        Assert.Contains("Raise(SecurityAgent.StaffChanged)", source[source.IndexOf("AfterOffboardAsync")..]);
+    }
+
+    [Fact]   // #143 criterion 3: the workflow reports to the sending site, but only to a known address
+    public void Workflow_ReportsToTheSendingSite_OnlyKnownAddresses()
+    {
+        var json = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "n8n/workflows/staff-changes.json"));
+        Assert.Contains("{{ $json.site }}/api/automation/staff-changes/", json);
+        Assert.DoesNotContain("$env.LOOPCASTS_SITE_URL }}/api/automation/staff-changes", json);
+        Assert.Contains("http://host.docker.internal:5180", json);   // the laptop's site, as n8n in Docker sees it
+        Assert.Contains("known.includes(", json);                     // anything else falls back to LOOPCASTS_SITE_URL
+        var code = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("nodes").EnumerateArray()
+            .Where(n => n.GetProperty("name").GetString()!.EndsWith(" result"))
+            .Select(n => n.GetProperty("parameters").GetProperty("jsCode").GetString()!).ToList();
+        string Allowlist(string js) => js[js.IndexOf("// #143")..js.IndexOf("return [")];
+        Assert.Equal(2, code.Count);
+        Assert.Equal(Allowlist(code[0]), Allowlist(code[1]));        // offboard and onboard report the same way
     }
 }
