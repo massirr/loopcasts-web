@@ -65,18 +65,19 @@ public class StaffService
         Navigation.Select(g => (g.Group, g.Links.Where(l => MayOpen(user, l.Page)).ToArray()))
             .Where(g => g.Item2.Length > 0).ToList();
 
-    /// The handbook team, seeded once (AdminSeeder). Fictional e-mails on the reserved .example domain.
+    /// The handbook team, seeded once (AdminSeeder). #157: one address per person, <firstname>@loopcasts.admin (was
+    /// @loopcasts.example); older logins of the same person are merged and renamed at start-up (TidyTeamAsync).
     public static readonly (string Name, string Email, string Role)[] Team =
     [
-        ("Marieke De Smet", "marieke@loopcasts.example", Admin),
-        ("Lotte Janssens", "lotte@loopcasts.example", Support),
-        ("Pieter Claes", "pieter@loopcasts.example", Content),
-        ("Yasmine El Amrani", "yasmine@loopcasts.example", Marketing),
-        ("Tom Verhaeghe", "tom@loopcasts.example", IT),
+        ("Marieke De Smet", "marieke@loopcasts.admin", Admin),
+        ("Lotte Janssens", "lotte@loopcasts.admin", Support),
+        ("Pieter Claes", "pieter@loopcasts.admin", Content),
+        ("Yasmine El Amrani", "yasmine@loopcasts.admin", Marketing),
+        ("Tom Verhaeghe", "tom@loopcasts.admin", IT),
     ];
 
-    /// #141: the handbook person a seeded login belongs to: the same mailbox name at a loopcasts domain
-    /// (marieke@loopcasts.test or @loopcasts.admin = Marieke). Any other address: null.
+    /// #141: the handbook person a login belongs to: the same mailbox name at a loopcasts domain
+    /// (marieke@loopcasts.test, @loopcasts.example or @loopcasts.admin = Marieke). Any other address: null.
     public static (string Name, string Email, string Role)? HandbookPerson(string email)
     {
         var at = email.IndexOf('@');
@@ -280,17 +281,77 @@ public class StaffService
             await MemberService.SetClaimAsync(_users, into, LastLoginClaim, last);
 
         string old = from.Email!, now = into.Email!;
-        await _db.Proposals.Where(p => p.DecidedBy == old).ExecuteUpdateAsync(s => s.SetProperty(p => p.DecidedBy, now));
         await _db.Proposals.Where(p => p.Type == "staff.offboard" && p.Target == from.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Target, into.Id));
-        await _db.StaffChanges.Where(c => c.UserId == from.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UserId, into.Id).SetProperty(c => c.Email, now));
-        await _db.StaffChanges.Where(c => c.By == old).ExecuteUpdateAsync(s => s.SetProperty(c => c.By, now));
-        await _db.SentNewsletters.Where(n => n.SentBy == old).ExecuteUpdateAsync(s => s.SetProperty(n => n.SentBy, now));
-        await CustomerData.MoveToEmailAsync(_db, old, now);   // orders, accounts, tickets (none expected for staff)
+        await _db.StaffChanges.Where(c => c.UserId == from.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.UserId, into.Id));
+        await MoveNamedRowsAsync(into.Id, old, now);
 
         Check(await _users.DeleteAsync(from));
         await Audit.WriteAsync(_db, "seed", "staff.merged", $"{old} → {now}", "same person, one login (#141)");
+        await tx.CommitAsync();
+    }
+
+    /// Rows that name a staff member by e-mail follow them to their new address (the audit log keeps the old one).
+    private async Task MoveNamedRowsAsync(string userId, string old, string now)
+    {
+        await _db.Proposals.Where(p => p.DecidedBy == old).ExecuteUpdateAsync(s => s.SetProperty(p => p.DecidedBy, now));
+        await _db.StaffChanges.Where(c => c.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(c => c.Email, now));
+        await _db.StaffChanges.Where(c => c.By == old).ExecuteUpdateAsync(s => s.SetProperty(c => c.By, now));
+        await _db.SentNewsletters.Where(n => n.SentBy == old).ExecuteUpdateAsync(s => s.SetProperty(n => n.SentBy, now));
+        await CustomerData.MoveToEmailAsync(_db, old, now);   // orders, accounts, tickets (none expected for staff)
+    }
+
+    /// #157: each handbook person has ONE login, at their team address. Older logins of the same person (the #90 seed
+    /// at @loopcasts.example, a user-secrets login at @loopcasts.test) go into the one with a password (MergeAsync: it
+    /// takes the handbook department), and that login gets the team address. Every start; once tidy it changes nothing.
+    /// Access stays as an Admin set it (a switched-off person stays off). A person whose tidy fails is logged and retried
+    /// at the next start (each merge/rename is its own transaction).
+    /// Only these domains are ever staff logins (#90 seed, user-secrets, #157); a customer at another loopcasts.*
+    /// address is never merged.
+    private static readonly string[] StaffDomains = ["@loopcasts.example", "@loopcasts.test", "@loopcasts.admin"];
+
+    public async Task TidyTeamAsync(ILogger logger)
+    {
+        foreach (var person in Team)
+        {
+            try
+            {
+                var mailbox = person.Email[..(person.Email.IndexOf('@') + 1)].ToUpperInvariant();   // "MARIEKE@"
+                var logins = (await _db.Users.Where(u => u.NormalizedEmail!.StartsWith(mailbox)).ToListAsync())
+                    .Where(u => StaffDomains.Any(d => u.Email!.EndsWith(d, StringComparison.OrdinalIgnoreCase))).ToList();
+                if (logins.Count == 0) continue;
+                var keeper = logins.OrderByDescending(u => u.PasswordHash is not null)
+                    .ThenByDescending(u => string.Equals(u.Email, person.Email, StringComparison.OrdinalIgnoreCase)).First();
+                foreach (var other in logins.Where(u => u.Id != keeper.Id))
+                {
+                    await MergeAsync(other, keeper, person.Role);
+                    logger.LogInformation("Merged the login {Old} into {Keeper} (#157)", other.Email, keeper.Email);
+                }
+                if (!string.Equals(keeper.Email, person.Email, StringComparison.OrdinalIgnoreCase))
+                {
+                    var old = keeper.Email;
+                    await RenameAsync(keeper, person.Email);
+                    logger.LogInformation("Renamed the login {Old} to {New} (#157)", old, person.Email);
+                }
+            }
+            catch (Exception ex)
+            {
+                _db.ChangeTracker.Clear();
+                logger.LogWarning(ex, "Could not tidy the login of {Name} (#157); the next start retries", person.Name);
+            }
+        }
+    }
+
+    private async Task RenameAsync(IdentityUser user, string email)
+    {
+        var old = user.Email!;
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        Check(await _users.SetUserNameAsync(user, email));
+        Check(await _users.SetEmailAsync(user, email));   // new security stamp: an open session logs in again
+        user.EmailConfirmed = true;
+        Check(await _users.UpdateAsync(user));
+        await MoveNamedRowsAsync(user.Id, old, email);
+        await Audit.WriteAsync(_db, "seed", "staff.renamed", $"{old} → {email}", "one address per person (#157)");
         await tx.CommitAsync();
     }
 

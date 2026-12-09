@@ -184,7 +184,7 @@ public class AuditApprovalsTests
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         var staff = _sp.GetRequiredService<StaffService>();
         var tom = (await _sp.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>()
-            .FindByEmailAsync("tom@loopcasts.example"))!;
+            .FindByEmailAsync("tom@loopcasts.admin"))!;
         var marieke = Staff("marieke@loopcasts.example", StaffService.Admin);
 
         await staff.SetRolesAsync(tom.Id, [StaffService.IT, StaffService.Finance], marieke);
@@ -192,7 +192,7 @@ public class AuditApprovalsTests
 
         var entries = await Db.AuditEntries.AsNoTracking().Where(a => a.Actor == "marieke@loopcasts.example").ToListAsync();
         Assert.Equal(["staff.roles", "staff.access-off"], entries.Select(e => e.Action));
-        Assert.All(entries, e => Assert.Equal("tom@loopcasts.example", e.Target));
+        Assert.All(entries, e => Assert.Equal("tom@loopcasts.admin", e.Target));
         Assert.Equal(5, Db.AuditEntries.Count(a => a.Action == "staff.invite" && a.Actor == "seed"));
     }
 }

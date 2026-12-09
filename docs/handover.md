@@ -14,7 +14,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 ## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009 planned). Order: #167 → #157 → #158 → #159
 → #160 → #161 → #162 → #163 → #164 → #165 → #166. Hermes agents act through the site's MCP; Marieke approves only
 refunds, discounts and promises. Freeze 27/12. Done: **#167** sign-up page AdminOnly (own `RegisterModel`; HTTP tests
-via `AppHost` = the real app in memory; start-up warning counts unlocked logins without a role).
+via `AppHost` = the real app in memory; start-up warning counts unlocked logins without a role; live: 0). **#157**
+staff = `<firstname>@loopcasts.admin`, one login each (`TidyTeamAsync` at start; password only to create).
 - Done before (#103, 02-09/12): #141-#148 (one login per person, Office online, Simulation ADR 0007, `CheckGoLive`).
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
@@ -53,6 +54,5 @@ via `AppHost` = the real app in memory; start-up warning counts unlocked logins 
   switches that client off until a new key is set. #102: the approval card says "Approved" even if n8n then refuses.
 
 ## Team (handbook)
-Marieke De Smet (founder, Admin, finance), Lotte Janssens (orders, accounts, support), Pieter Claes (content),
-Yasmine El Amrani (marketing, newsletter), Tom Verhaeghe (IT/security, demo leaver). Their login = the SeedAdmins
-one with their mailbox name (live: Marieke's), else the `.example` one (#141).
+Marieke De Smet (founder, Admin, finance), Lotte Janssens (support), Pieter Claes (content), Yasmine El Amrani
+(marketing), Tom Verhaeghe (IT). One login each, `<firstname>@loopcasts.admin` (#157); only Marieke is Admin.
