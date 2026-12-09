@@ -17,13 +17,14 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   agents open cases for their department with a suggestion (`accept_suggestion`). Agents act themselves via MCP
   (`Approvals.RunNowAsync`, same checks); refunds/discounts/promises and a held customer text (guard: money, digits,
   deadlines) wait in Admin › Approvals (= the gate). Pause one/all + 300 calls/day per agent (`Cases.PausedAsync`,
-  `DailyLimit`). Test: `WorkBoardTests`, `python3 hermes/fake_agent.py` (keys from user-secrets).
+  `DailyLimit`). Test: `WorkBoardTests`, `python3 hermes/fake_agent.py` (keys from user-secrets). **#160**: People =
+  AI agents table + Pause all; Admin › Agent/<scope> (now, queue, with Marieke, steps, hand-offs, pause), Admin › Case/<id>.
 
 ## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009). Order: #167 → #157 → #158 → #159
-→ **#160 next** (a page per agent in Admin › People: now doing, queue, actions → timelines, pause switch, last
-check-in, actions today) → #161 → #162 → #163 → #164 → #165 → #166. Freeze 27/12. Done: **#167** sign-up page
+→ #160 → **#161 next** (Hermes profiles on the VM: `hermes/`, a minute check without the model when nothing waits,
+qwen vs Haiku test) → #162 → #163 → #164 → #165 → #166. Freeze 27/12. Done: **#167** sign-up page
 AdminOnly (`AppHost` = the real app in memory for HTTP tests). **#157** staff = `<firstname>@loopcasts.admin`, one
-login each (`TidyTeamAsync`). **#158** n8n on the VM. **#159** work board (above).
+login each (`TidyTeamAsync`). **#158** n8n on the VM. **#159** work board, **#160** agent pages (above).
 - Done before: #103 (#141-#148: Office online, Simulation ADR 0007, `CheckGoLive`). **#89**, **#88**, **#90** roles,
   **#91** audit + approvals (ADR 0006 → 0008; new action = `Approvals.Catalogue` entry + test), **#104** agents, **#92**
   dashboard; new admin page = PageDepartments + Navigation line.
@@ -39,16 +40,15 @@ login each (`TidyTeamAsync`). **#158** n8n on the VM. **#159** work board (above
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - Done 09/12: MCP `content` key + the six `agent_*` keys (Azure + VM env file, chmod 600); n8n `.env` (#95).
 - Koze: a monthly spend cap on the LLM key Hermes uses; the Groq key in the VM's n8n (Credentials → Groq).
-- `GitHub:Token` (#106, Azure `GitHub__Token`): classic token with `public_repo` + `project` (a fine-grained one may
-  not read a user's board: the run log then says "board couldn't be read"). Optional `Anthropic:ApiKey` (agent text polish,
-  Azure `Anthropic__ApiKey`; model `Anthropic:Model`, default `claude-opus-5-5`). After setting it: one Run now to
-  confirm the real call works (only tested against a fake so far). Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
+- `GitHub:Token` (#106, Azure `GitHub__Token`): classic token, `public_repo` + `project`. Optional `Anthropic:ApiKey`
+  (in-app text, model `Anthropic:Model`); then one Run now. Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
-- Live data (09/12, via MCP): 29 of 54 live courses have no lessons (old CSV had totals only; content agent, 5/day →
-  approve). They stay live (#148 guards only the step to live); the CSV seeder can still import a live one.
+- Live data (09/12): 29 of 54 live courses have no lessons (old CSV had totals only); Content opens lesson cases.
 - `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
 - F1 sleeps (in-app agents run at the first visit; Hermes' minute check keeps it awake: measure CPU min, #161).
+- The VM powers off at 22:00 UTC (Koze's root crontab `/sbin/poweroff`): n8n mails and agents stop at night until
+  the VM is started; a powered-off VM stays billed (only `az vm deallocate` stops that). Koze decides.
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
 - #94/#95 Left: seats of a disabled buyer stay on; a disabled customer who pays again stays locked; a revoked MCP key

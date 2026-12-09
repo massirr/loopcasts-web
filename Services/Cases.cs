@@ -300,6 +300,71 @@ public static partial class Cases
 
     public static DateTime? LastCheckIn(string scope) => CheckIns.TryGetValue(scope, out var at) ? at : null;
 
+    // ---- what Marieke sees (#160: People and a page per agent) ----
+
+    /// An agent at a glance: paused (itself or all agents), its last check-in, its MCP calls today (the daily limit
+    /// counts the same), what it works on now and what waits for it.
+    public record Status(AgentInfo Agent, bool Paused, bool AllPaused, DateTime? LastCheckIn, int CallsToday, int Working, int Queue,
+        int WithMarieke);
+
+    /// "Checking in" = asked "anything for me?" within the last 2 minutes (it asks every minute).
+    public static bool CheckingIn(DateTime? lastCheckIn, DateTime nowUtc) => lastCheckIn is { } at && nowUtc - at < TimeSpan.FromMinutes(2);
+
+    /// What waits for the agent: New cases (orchestrator) or its department's cases nobody took yet.
+    private static IQueryable<Case> Queue(AppDbContext db, AgentInfo agent) => agent.Department is null
+        ? db.Cases.Where(c => c.Stage == CaseStage.New)
+        : db.Cases.Where(c => c.Stage == CaseStage.WithDepartment && c.Department == agent.Department);
+
+    private static IQueryable<Case> Working(AppDbContext db, AgentInfo agent) =>
+        db.Cases.Where(c => c.Stage == CaseStage.Working && c.Holder == agent.Scope);
+
+    /// Its department's cases that wait for Marieke's decision (they come back to the department when she decides).
+    private static IQueryable<Case> WithMarieke(AppDbContext db, AgentInfo agent) =>
+        db.Cases.Where(c => c.Stage == CaseStage.WaitingForMarieke && agent.Department != null && c.Department == agent.Department);
+
+    public static async Task<Status> StatusAsync(AppDbContext db, AgentInfo agent, DateTime nowUtc)
+    {
+        var paused = await db.AgentSettings.Where(s => (s.Agent == agent.Scope || s.Agent == AllAgents) && s.Paused).Select(s => s.Agent).ToListAsync();
+        return new(agent, paused.Count > 0, paused.Contains(AllAgents), LastCheckIn(agent.Scope), await CallsTodayAsync(db, agent.Scope, nowUtc),
+            await Working(db, agent).CountAsync(), await Queue(db, agent).CountAsync(), await WithMarieke(db, agent).CountAsync());
+    }
+
+    /// A step with the case it belongs to (the timeline links to the case page).
+    public record Step(CaseEvent Event, Case Case);
+
+    /// One agent's page: now doing, queue, its recent steps, hand-offs to its department and the ones it made.
+    public record Page(Status Status, List<Case> Now, List<Case> Queue, List<Case> WithMarieke, List<Step> Recent, List<Step> In, List<Step> Out);
+
+    public static async Task<Page> PageAsync(AppDbContext db, AgentInfo agent, DateTime nowUtc)
+    {
+        var now = await Working(db, agent).AsNoTracking().OrderBy(c => c.Since).ToListAsync();
+        var queue = await Queue(db, agent).AsNoTracking().OrderBy(c => c.Since).Take(50).ToListAsync();
+        var withMarieke = await WithMarieke(db, agent).AsNoTracking().OrderBy(c => c.Since).Take(50).ToListAsync();
+        var recent = await db.CaseEvents.AsNoTracking().Where(e => e.Actor == agent.Scope).OrderByDescending(e => e.Id).Take(20).ToListAsync();
+        var handOffs = new[] { "triaged", "handed" };
+        var outs = await db.CaseEvents.AsNoTracking().Where(e => e.Actor == agent.Scope && handOffs.Contains(e.Kind))
+            .OrderByDescending(e => e.Id).Take(10).ToListAsync();
+        // a hand-off's text STARTS with "{from} → {to}:" (HandOffAsync writes it); the note after it is the agent's own
+        // words, so only the start counts (an agent can't make a note look like a hand-off to another department)
+        var prefixes = agent.Department is not { } dept ? [] : Departments.Prepend("New").Select(from => $"{from} → {dept}:").ToList();
+        var ins = prefixes.Count == 0 ? [] : await db.CaseEvents.AsNoTracking()
+            .Where(e => handOffs.Contains(e.Kind) && e.Actor != agent.Scope && prefixes.Any(p => e.Text.StartsWith(p)))
+            .OrderByDescending(e => e.Id).Take(10).ToListAsync();
+        var ids = recent.Concat(ins).Concat(outs).Select(e => e.CaseId).Distinct().ToList();
+        var cases = await db.Cases.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id);
+        List<Step> Steps(IEnumerable<CaseEvent> events) => events.Where(e => cases.ContainsKey(e.CaseId)).Select(e => new Step(e, cases[e.CaseId])).ToList();
+        return new(await StatusAsync(db, agent, nowUtc), now, queue, withMarieke, Steps(recent), Steps(ins), Steps(outs));
+    }
+
+    /// The case page: the case with its whole timeline, and its requests to Marieke.
+    public static async Task<(Case Case, List<Proposal> Requests)?> TimelineAsync(AppDbContext db, int id) =>
+        await db.Cases.AsNoTracking().Include(c => c.Events.OrderBy(e => e.At).ThenBy(e => e.Id)).FirstOrDefaultAsync(c => c.Id == id) is { } c
+            ? (c, await db.Proposals.AsNoTracking().Where(p => p.CaseId == id).OrderBy(p => p.Id).ToListAsync())
+            : null;
+
+    /// Who did a step, in words: an agent's name, "the site", or the person (Marieke's e-mail).
+    public static string ActorName(string actor) => actor == Site ? "the site" : Agent(actor)?.Name ?? actor;
+
     // ---- what an agent reads ----
 
     /// A case as the agent reads it: the subject's data, then the timeline. Customer text is marked as data.
@@ -361,6 +426,7 @@ public static partial class Cases
 
     private static string Plain(string text) => text.Replace('<', '‹').Replace('>', '›');
 
-    private static string Time(DateTime utc) =>
+    /// Brussels time "dd/MM HH:mm": what an agent reads and what Marieke's pages show (#160).
+    public static string Time(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Dashboard.Brussels).ToString("dd/MM HH:mm", CultureInfo.InvariantCulture);
 }

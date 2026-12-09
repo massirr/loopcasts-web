@@ -31,6 +31,36 @@
         <p class="flash flash-info"><span><a href="@Url.Page("/Admin/StaffChange", new { id = reportId })">Open the onboarding report</a> to see what n8n did.</span></p>
     }
 
+    <section class="section" aria-labelledby="agents-title">
+        <div class="section-head">
+            <h2 id="agents-title">AI agents</h2>
+            <form method="post" asp-page-handler="PauseAll" asp-route-paused="@(Model.AllPaused ? "false" : "true")">
+                <button class="@(Model.AllPaused ? "btn-ink" : "btn-quiet btn-danger-quiet") btn-small">@(Model.AllPaused ? "Resume all agents" : "Pause all agents")</button>
+            </form>
+        </div>
+        <p class="muted">Every employee but Marieke works as an AI agent: it checks the work board every minute and acts through the site's rules. Open one to see what it does or to pause it.</p>
+        <div class="table-scroll">
+            <table class="table table-dense">
+                <thead><tr><th>Agent</th><th>Department</th><th>Status</th><th>Last check-in</th><th>Now doing</th><th>Waiting</th><th>With Marieke</th><th>Actions today</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Agents)
+                    {
+                        <tr>
+                            <td><a href="@Url.Page("/Admin/Agent", new { scope = s.Agent.Scope })">@s.Agent.Name</a></td>
+                            <td>@(s.Agent.Department ?? "Triage")</td>
+                            <td><span class="status @(s.Paused ? "status-off" : "status-ok")">@(s.Paused ? "Paused" : "Active")</span></td>
+                            <td class="num">@(s.LastCheckIn is { } at ? Cases.Time(at) : "Not since the site started")</td>
+                            <td class="num">@s.Working</td>
+                            <td class="num">@s.Queue</td>
+                            <td class="num">@if (s.Agent.Department is null) { <span aria-hidden="true">–</span><span class="visually-hidden">not applicable</span> } else { @s.WithMarieke }</td>
+                            <td class="num">@s.CallsToday of @Model.Limit</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <section class="section" aria-labelledby="team-title">
         <h2 id="team-title">Team</h2>
         <div class="grid">
@@ -44,7 +74,15 @@
                     </div>
                     <dl class="facts">
                         <dt>E-mail</dt><dd>@p.User.Email</dd>
-                        <dt>Last login</dt><dd>@LastLogin(p)</dd>
+                        @if (Model.AgentOf(p) is { } agent)
+                        {
+                            <dt>Last check-in</dt><dd>@(agent.LastCheckIn is { } at ? Cases.Time(at) : "Not since the site started")</dd>
+                            <dt>Works as</dt><dd><a href="@Url.Page("/Admin/Agent", new { scope = agent.Agent.Scope })">an AI agent (@(agent.Paused ? "paused" : "active"))</a></dd>
+                        }
+                        else
+                        {
+                            <dt>Last login</dt><dd>@LastLogin(p)</dd>
+                        }
                     </dl>
                     <div class="card-foot stack">
                         <form method="post" asp-page-handler="Roles" asp-route-id="@id" class="stack">

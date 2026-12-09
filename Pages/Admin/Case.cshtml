@@ -1,0 +1,72 @@
+@page "{id:int}"
+@model LoopCastsWeb.Pages.Admin.CaseModel
+@{
+    var c = Model.Case;
+    ViewData["Title"] = c.Reference;
+}
+
+<div class="page admin">
+
+    <header class="page-head">
+        @if (Cases.Agents.FirstOrDefault(x => x.Department != null && x.Department == c.Department) is { } owner)
+        {
+            <p><a href="@Url.Page("/Admin/Agent", new { scope = owner.Scope })">@owner.Name</a></p>
+        }
+        else
+        {
+            <p><a href="@Url.Page("/Admin/People")">People</a></p>
+        }
+        <h1 class="wrap-any">@c.Reference @c.Title</h1>
+        <p>@Cases.Label(c.Stage)@(c.Department is { } d ? $", {d}" : "")@(c.Holder is { } h ? $", with {Cases.ActorName(h)}" : "")
+            since @Cases.Time(c.Since).</p>
+    </header>
+
+    <section class="card" aria-labelledby="about-title">
+        <h2 id="about-title" class="visually-hidden">About this case</h2>
+        <dl class="facts">
+            <dt>About</dt>
+            <dd>@if (Model.AboutLink is { } link) { <a href="@link">@c.About</a> } else { @c.About }</dd>
+            <dt>Opened</dt><dd>@Cases.Time(c.CreatedAt)</dd>
+            @if (c.ClosedAt is { } closed) { <dt>Closed</dt><dd>@Cases.Time(closed)</dd> }
+            @if (Model.Suggestion is { } s) { <dt>The site suggests</dt><dd>@s</dd> }
+        </dl>
+    </section>
+
+    <section class="section" aria-labelledby="timeline-title">
+        <h2 id="timeline-title">Timeline</h2>
+        <ol class="timeline">
+            @foreach (var e in c.Events)
+            {
+                <li>
+                    <p class="timeline-head"><span class="num">@Cases.Time(e.At)</span>
+                        @if (Cases.Agent(e.Actor) is { } agent)
+                        {
+                            <a href="@Url.Page("/Admin/Agent", new { scope = agent.Scope })">@agent.Name</a>
+                        }
+                        else
+                        {
+                            <span>@Cases.ActorName(e.Actor)</span>
+                        }
+                        <strong>@e.Kind</strong></p>
+                    <p class="wrap-any">@e.Text</p>
+                </li>
+            }
+        </ol>
+    </section>
+
+    @if (Model.Requests.Count > 0)
+    {
+        <section class="section" aria-labelledby="requests-title">
+            <h2 id="requests-title">Requests to Marieke</h2>
+            <ul class="plain-list">
+                @foreach (var p in Model.Requests)
+                {
+                    <li>Request @p.Id, @(Approvals.Catalogue.TryGetValue(p.Type, out var t) ? t.Title : p.Type):
+                        @if (p.Status == ProposalStatus.Pending) { <a href="@Url.Page("/Admin/Approvals")">waiting for you</a> }
+                        else { @p.Status.ToString().ToLowerInvariant()@(p.Note is { Length: > 0 } n ? $", \"{n}\"" : "") }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>

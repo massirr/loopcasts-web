@@ -30,7 +30,8 @@ public class Office
     /// #146: People = who is online now or when they were last seen (names only, as on the rows). Only for an Admin:
     /// when colleagues work is working-time data, the other departments see the rows without it.
     public record View(List<Agent> Agents, List<Column> Columns, List<Lane> Lanes, List<Presence> People);
-    public record Presence(string Name, bool Online, DateTime? LastSeen);
+    /// #160: a person who works as an AI agent shows its check-ins: Online = checking in now, LastSeen = the last one.
+    public record Presence(string Name, bool Online, DateTime? LastSeen, bool Agent = false);
 
     // #129: the swimlane board. A card is one item (a ticket, a course, an order...): its key stays the same while it
     // moves from To do to Done, so the page can animate the move. Labels are references only, never customer data.
@@ -115,8 +116,10 @@ public class Office
         // ponytail: the staff list costs ~20 small queries per poll; cache it for a minute if polls get heavy
         var staff = await _staff.ListAsync();   // with leavers: an offboarding card still finds its name
         var lights = statuses.Select(s => (RowOf(s.Department), new Light(s.Key, s.Name, s.State))).ToList();
-        var people = !user.IsInRole(StaffService.Admin) ? [] : staff.Where(p => !p.AccessOff).Select(p => new Presence(p.Name,
-            StaffService.IsOnline(p.LastSeen, nowUtc), p.LastSeen is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null)).ToList();
+        var people = !user.IsInRole(StaffService.Admin) ? [] : staff.Where(p => !p.AccessOff).Select(p =>
+            Cases.Agents.FirstOrDefault(a => a.Email.Equals(p.User.Email, StringComparison.OrdinalIgnoreCase)) is { } agent
+                ? new Presence(p.Name, Cases.CheckingIn(Cases.LastCheckIn(agent.Scope), nowUtc), Cases.LastCheckIn(agent.Scope), Agent: true)
+                : new Presence(p.Name, StaffService.IsOnline(p.LastSeen, nowUtc), p.LastSeen is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null)).ToList();
         return new(agents, Columns, Board(await CardsAsync(user, nowUtc, staff), lights, page => LinkFor(user, page),
             department => PeopleOf(department, staff)), people);
     }

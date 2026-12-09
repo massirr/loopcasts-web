@@ -1,0 +1,27 @@
+@* #160: steps on the work board (what an agent did, hand-offs): when, which case (link to its timeline), the step and
+   its words. The words are the site's or an agent's and may quote a customer: Razor encodes them. *@
+@model (List<Cases.Step> Steps, string Empty, bool ShowWho)
+@if (Model.Steps.Count == 0)
+{
+    <p class="muted">@Model.Empty</p>
+}
+else
+{
+    <div class="table-scroll">
+        <table class="table table-dense">
+            <thead><tr><th>When</th><th>Case</th>@if (Model.ShowWho) { <th>Who</th> }<th>Step</th><th>What</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Steps)
+                {
+                    <tr>
+                        <td class="num">@Cases.Time(s.Event.At)</td>
+                        <td><a href="@Url.Page("/Admin/Case", new { id = s.Case.Id })">@s.Case.Reference</a></td>
+                        @if (Model.ShowWho) { <td>@Cases.ActorName(s.Event.Actor)</td> }
+                        <td>@s.Event.Kind</td>
+                        <td class="wrap-any">@s.Event.Text</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

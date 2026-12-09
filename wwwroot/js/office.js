@@ -66,15 +66,16 @@ const time = iso => new Date(iso).toLocaleString('en-GB', { day: '2-digit', mont
 // #146 (Admins only: the server sends no people to others): online now (seen in the last 5 minutes, the server
 // decides) or the time they were last seen. A time, not "3 min ago": the words only change when someone comes or goes
 // (no redraw or announcement every minute). The 3D row label is narrow: "online", "seen 14:05", "seen 08/12".
+// #160: a person who works as an AI agent: "checking in" while it asks every minute, else its last check-in.
 const presence = name => state?.people?.find(x => x.name === name);
 const seenWords = (name, short = false) => {
     const p = presence(name);
     if (!p || (!p.online && !p.lastSeen)) return '';
-    if (p.online) return short ? 'online' : 'online now';
+    if (p.online) return p.agent ? 'checking in' : short ? 'online' : 'online now';
     const at = new Date(p.lastSeen), today = at.toDateString() === new Date().toDateString();
     const hm = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    return short ? `seen ${today ? hm : at.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}`
-        : `last seen ${today ? hm : time(p.lastSeen)}`;
+    return short ? `${p.agent ? 'in' : 'seen'} ${today ? hm : at.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}`
+        : `${p.agent ? 'last check-in' : 'last seen'} ${today ? hm : time(p.lastSeen)}`;
 };
 // a person: chip (green ring when online), name, and "(online now)" / "(last seen 14:05)" as text for everyone
 const person = (name, shown = name, short = false) => {
