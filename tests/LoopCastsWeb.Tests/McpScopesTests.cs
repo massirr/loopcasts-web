@@ -18,12 +18,13 @@ namespace LoopCastsWeb.Tests;
 /// #93: each outside AI client has its own key and tools; refusals and calls are audit-logged. #159: the agent keys. Runs the real MCP server (same setup as Program.cs) with a real MCP client.
 public class McpScopesTests : IAsyncLifetime
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    // a file, one connection per DbContext as in production: an MCP change raises an app event, and the agent run it
+    // starts in the background (Task.Run) must not share the test's connection (#160: that made a test flaky)
+    private readonly string _db = Path.Combine(Path.GetTempPath(), $"loopcasts-mcp-{Guid.NewGuid():N}.db");
     private WebApplication _server = null!;
 
     public async Task InitializeAsync()
     {
-        _connection.Open();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -32,7 +33,7 @@ public class McpScopesTests : IAsyncLifetime
             ["Mcp:Clients:content:Key"] = "content-key-not-real",
             ["Mcp:Clients:agent_support:Key"] = "support-key-not-real",   // no "-" in an Azure setting name
         });
-        builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
+        builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={_db}"));
         builder.Services.AddScoped<Approvals>();
         builder.Services.AddScoped<Dashboard>();
         builder.Services.AddSingleton<AgentRunner>();
@@ -47,7 +48,8 @@ public class McpScopesTests : IAsyncLifetime
     {
         await _server.StopAsync();
         await _server.DisposeAsync();
-        _connection.Dispose();
+        SqliteConnection.ClearAllPools();
+        foreach (var f in new[] { _db, _db + "-shm", _db + "-wal" }) File.Delete(f);
     }
 
     private Task<McpClient> Client(string key) => McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions

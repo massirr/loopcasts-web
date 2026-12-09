@@ -1,0 +1,80 @@
+@page "{scope}"
+@model LoopCastsWeb.Pages.Admin.AgentModel
+@{
+    var v = Model.View;
+    var st = v.Status;
+    var a = st.Agent;
+    ViewData["Title"] = a.Name;
+    var checking = Cases.CheckingIn(st.LastCheckIn, DateTime.UtcNow);
+}
+
+<div class="page admin">
+
+    <header class="page-head">
+        <p><a href="@Url.Page("/Admin/People")">People</a></p>
+        <h1 class="wrap-any">@a.Name</h1>
+        <p>@(a.Department is { } dept ? $"The AI agent for {dept}." : "The AI agent that triages new cases to a department.")
+            It checks the work board every minute and works only through the site's tools and rules.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+
+    <section class="card stack" aria-labelledby="status-title">
+        <div class="section-head">
+            <h2 id="status-title">Status</h2>
+            <p class="status @(st.Paused ? "status-off" : "status-ok")">@(st.Paused ? "Paused" : "Active")</p>
+        </div>
+        <dl class="facts">
+            <dt>Last check-in</dt>
+            <dd>@(st.LastCheckIn is { } at ? $"{Cases.Time(at)}{(checking ? ", checking in every minute" : "")}" : "Not since the site started")</dd>
+            <dt>Actions today</dt><dd>@st.CallsToday of @Model.Limit (then it stops until tomorrow)</dd>
+            <dt>Now doing</dt><dd>@(v.Now.Count == 1 ? "1 case" : $"{v.Now.Count} cases")</dd>
+            <dt>Waiting for it</dt><dd>@(st.Queue == 1 ? "1 case" : $"{st.Queue} cases")</dd>
+            @if (a.Department is not null) { <dt>With Marieke</dt><dd>@(st.WithMarieke == 1 ? "1 case" : $"{st.WithMarieke} cases")</dd> }
+            <dt>Its tools</dt><dd>@string.Join(", ", Model.Tools)</dd>
+        </dl>
+        @if (st.AllPaused)
+        {
+            <p class="muted">All agents are paused. <a href="@Url.Page("/Admin/People")">Resume them on People</a>.</p>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="Pause" asp-route-scope="@a.Scope" asp-route-paused="@(st.Paused ? "false" : "true")">
+                <button class="@(st.Paused ? "btn-ink" : "btn-quiet btn-danger-quiet") btn-small">@(st.Paused ? $"Resume {a.FirstName}" : $"Pause {a.FirstName}")</button>
+            </form>
+        }
+    </section>
+
+    <section class="section" aria-labelledby="now-title">
+        <h2 id="now-title">Now doing</h2>
+        @await Html.PartialAsync("_CaseList", (v.Now, a.Department is null ? "The orchestrator never holds a case: it only triages." : "Nothing right now."))
+    </section>
+
+    <section class="section" aria-labelledby="queue-title">
+        <h2 id="queue-title">@(a.Department is null ? "New cases to triage" : $"Waiting for {a.Department}")</h2>
+        @await Html.PartialAsync("_CaseList", (v.Queue, "Nothing waits."))
+    </section>
+
+    @if (a.Department is not null)
+    {
+        <section class="section" aria-labelledby="marieke-title">
+            <h2 id="marieke-title">Waiting for Marieke</h2>
+            @await Html.PartialAsync("_CaseList", (v.WithMarieke, "Nothing: no refund, promise or held message of " + a.Department + " waits for you."))
+        </section>
+    }
+
+    <section class="section" aria-labelledby="recent-title">
+        <h2 id="recent-title">Recent actions</h2>
+        @await Html.PartialAsync("_StepList", (v.Recent, "No steps yet.", false))
+    </section>
+
+    <section class="section" aria-labelledby="in-title">
+        <h2 id="in-title">Handed to @(a.Department ?? "it")</h2>
+        @await Html.PartialAsync("_StepList", (v.In, a.Department is null ? "New cases come from the site: tickets and the chat." : "No hand-offs yet.", true))
+    </section>
+
+    <section class="section" aria-labelledby="out-title">
+        <h2 id="out-title">Handed on by @a.FirstName</h2>
+        @await Html.PartialAsync("_StepList", (v.Out, "None yet.", false))
+    </section>
+</div>

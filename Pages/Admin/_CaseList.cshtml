@@ -1,0 +1,26 @@
+@* #160: a list of cases (an agent's work or queue): each one links to its timeline. Titles may quote a customer:
+   Razor encodes them like every other text. *@
+@model (List<Case> Cases, string Empty)
+@if (Model.Cases.Count == 0)
+{
+    <p class="muted">@Model.Empty</p>
+}
+else
+{
+    <div class="table-scroll">
+        <table class="table table-dense">
+            <thead><tr><th>Case</th><th>What</th><th>Stage</th><th>Since</th></tr></thead>
+            <tbody>
+                @foreach (var c in Model.Cases)
+                {
+                    <tr>
+                        <td><a href="@Url.Page("/Admin/Case", new { id = c.Id })">@c.Reference</a></td>
+                        <td class="wrap-any">@c.Title</td>
+                        <td>@Cases.Label(c.Stage)@(c.Department is { } d ? $", {d}" : "")</td>
+                        <td class="num">@Cases.Time(c.Since)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

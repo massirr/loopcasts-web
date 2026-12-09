@@ -74,7 +74,7 @@ public class Approvals
         ["case.promise"] = new("Allow a promise to a customer (a discount, credit or deadline)", StaffService.Admin, CheckPromiseAsync,
             RunPromiseAsync, CaseNameAsync, Details: p => [p.Payload], Gate: true),
         // an agent's reply that mentions money or a deadline without an approved refund or promise (Cases.NeedsMarieke)
-        [HeldReply] = new("Send a held reply (it mentions money or a deadline)", StaffService.Admin, CheckReplyAsync, RunReplyAsync,
+        [HeldReply] = new("Send a held reply (it mentions money, a deadline or a link)", StaffService.Admin, CheckReplyAsync, RunReplyAsync,
             TicketNameAsync, AfterReplyAsync, Preview: p => Tickets.ParseDraft(p.Payload)?.Reply, EditPage: p => $"/Admin/Ticket?id={p.Target}",
             Gate: true),
         [HeldNewsletter] = new("Send a held newsletter (it mentions an offer)", StaffService.Admin, MarketingAgent.CheckSendAsync,
