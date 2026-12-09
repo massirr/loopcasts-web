@@ -43,6 +43,8 @@ public class Order
     [BindNever] public DateTime CreatedAt { get; set; }
     [BindNever] public bool IsPaid { get; set; }
     [BindNever] public DateTime? PaidAt { get; set; }
+    // #159: set when Marieke approved a refund (the gate, ADR 0008); the order's accounts are switched off then
+    [BindNever] public DateTime? RefundedAt { get; set; }
 
     // Secret part of the /Pay and /OrderThanks URLs: ids are 1, 2, 3..., so without it anyone could open other orders
     [BindNever] public string AccessKey { get; set; } = "";

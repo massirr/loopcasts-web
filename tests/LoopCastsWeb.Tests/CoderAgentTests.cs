@@ -117,8 +117,15 @@ public class CoderAgentTests
     private static Task<AgentRun?> RunAsync(IServiceProvider sp, bool dryRun = false) =>
         sp.GetRequiredService<AgentRunner>().RunOnceAsync(CoderAgent.Definition, dryRun ? AgentRunner.DryRunTrigger : "schedule", dryRun);
 
-    private static Task<List<string>> ProposedAsync(AppDbContext db) =>
-        db.Proposals.AsNoTracking().OrderBy(p => p.Id).Select(p => p.Type + " " + p.Target).ToListAsync();
+    private static Task<List<string>> ProposedAsync(AppDbContext db) =>   // #159: cases for IT with the site's suggestion
+        db.Cases.AsNoTracking().OrderBy(c => c.Id).Select(c => c.About).ToListAsync();
+
+    /// #159: the IT agent accepts the suggestion on a case (what Tom approved before): the same checks and GitHub steps.
+    private static async Task<Approvals.Outcome> AcceptAsync(IServiceProvider sp, AppDbContext db, string about)
+    {
+        var s = Cases.Suggested(await db.Cases.AsNoTracking().SingleAsync(c => c.About == about))!.Value;
+        return await sp.GetRequiredService<Approvals>().RunNowAsync(s.Type, s.Target, s.Payload, "mcp: agent-it");
+    }
 
     [Fact]   // criteria 1, 6: each signal becomes a user story; no names, e-mails, ticket text or exception messages
     public async Task Problems_AreUserStoriesWithoutPersonalData()
@@ -163,15 +170,15 @@ public class CoderAgentTests
         Assert.Contains("agent-failed:content: already open as #20.", run.Log);   // the duplicate guard (hidden marker)
         Assert.Contains("More to propose", run.Log);
         Assert.Equal(new CoderAgent.Closing("duplicate", 30),
-            JsonSerializer.Deserialize<CoderAgent.Closing>(db.Proposals.Single(p => p.Target == "31").Payload));
+            JsonSerializer.Deserialize<CoderAgent.Closing>(db.Cases.Single(c => c.About == "github.close 31").Suggestion!));
         Assert.DoesNotContain(github.Requests, r => r.Method == HttpMethod.Patch || r.Path.EndsWith("/issues") && r.Method == HttpMethod.Post
             || r.Body?.Contains("mutation") == true);   // a run only reads GitHub
 
         await RunAsync(sp);   // the next run: what was asked waits; the one left over comes now; roadmap and epic never
         Assert.Equal("github.close 40", (await ProposedAsync(db)).Last());
-        Assert.Equal(6, db.Proposals.Count());
+        Assert.Equal(6, db.Cases.Count());
         await RunAsync(sp);
-        Assert.Equal(6, db.Proposals.Count());
+        Assert.Equal(6, db.Cases.Count());
     }
 
     [Fact]   // criteria 3, 7: no token = the public repo is still read, but proposals only go to the run's log
@@ -194,16 +201,14 @@ public class CoderAgentTests
     {
         var (sp, db, github, _) = await SeedAsync();
         await RunAsync(sp);
-        var stripe = db.Proposals.Single(p => p.Target == "stripe-sync:failed");
-
-        var outcome = await sp.GetRequiredService<Approvals>().ApproveAsync(stripe.Id, Tom);
+        var outcome = await AcceptAsync(sp, db, "github.issue stripe-sync:failed");
 
         Assert.Null(outcome.Error);
         var create = Assert.Single(github.Requests, r => r.Method == HttpMethod.Post && r.Path == "/repos/massirr/loopcasts-web/issues");
         Assert.Equal($"Bearer {Token}", create.Auth);
         Assert.Contains("Fix: the daily Stripe sync fails", create.Body);
         var created = db.AuditEntries.AsNoTracking().Single(a => a.Action == "github.created");
-        Assert.Equal(("tom@loopcasts.example", "https://github.com/massirr/loopcasts-web/issues/77"), (created.Actor, created.Result));
+        Assert.Equal(("mcp: agent-it", "https://github.com/massirr/loopcasts-web/issues/77"), (created.Actor, created.Result));
         Assert.DoesNotContain(db.AuditEntries.AsNoTracking().AsEnumerable(), a => $"{a.Target} {a.Result}".Contains(Token));
         Assert.DoesNotContain(db.AgentRuns.AsNoTracking().AsEnumerable(), r => r.Log.Contains(Token));
     }
@@ -217,8 +222,8 @@ public class CoderAgentTests
         github.Open.RemoveAll(i => (int)i["number"]! == 31);
         github.Others[31] = FakeGitHub.Issue(31, "Add a newsletter!", state: "closed");   // someone closed it meanwhile
 
-        await approvals.ApproveAsync(db.Proposals.Single(p => p.Target == "31").Id, Tom);
-        await approvals.ApproveAsync(db.Proposals.Single(p => p.Type == CoderAgent.DoneAction).Id, Tom);
+        await AcceptAsync(sp, db, "github.close 31");
+        await AcceptAsync(sp, db, (await ProposedAsync(db)).Single(a => a.StartsWith(CoderAgent.DoneAction)));
 
         Assert.Equal("Issue #31 is already closed.", db.AuditEntries.AsNoTracking().Single(a => a.Action == "proposal.failed").Result);
         Assert.DoesNotContain(github.Requests, r => r.Method == HttpMethod.Patch);
@@ -240,10 +245,10 @@ public class CoderAgentTests
         var approvals = sp.GetRequiredService<Approvals>();
         github.Open.Single(i => (int)i["number"]! == 40)["updated_at"] = DateTime.UtcNow.ToString("o");   // someone commented
 
-        await approvals.ApproveAsync(db.Proposals.Single(p => p.Target == "40").Id, Tom);
+        await AcceptAsync(sp, db, "github.close 40");
         Assert.Equal("Issue #40 changed since the proposal: not closed.", db.AuditEntries.AsNoTracking().Single(a => a.Action == "proposal.failed").Result);
 
-        await approvals.ApproveAsync(db.Proposals.Single(p => p.Target == "31").Id, Tom);   // #30 still open, same title
+        await AcceptAsync(sp, db, "github.close 31");   // #30 still open, same title
         var close = Assert.Single(github.Requests, r => r.Method == HttpMethod.Patch);
         Assert.Equal("/repos/massirr/loopcasts-web/issues/31", close.Path);
         Assert.Contains("not_planned", close.Body);
@@ -258,7 +263,7 @@ public class CoderAgentTests
         await RunAsync(sp);
         github.Open.Single(i => (int)i["number"]! == 30)["title"] = "Newsletter: monthly digest";
 
-        await sp.GetRequiredService<Approvals>().ApproveAsync(db.Proposals.Single(p => p.Target == "31").Id, Tom);
+        await AcceptAsync(sp, db, "github.close 31");
 
         Assert.StartsWith("#30 is closed, gone or has another title now", db.AuditEntries.AsNoTracking().Single(a => a.Action == "proposal.failed").Result);
         Assert.DoesNotContain(github.Requests, r => r.Method == HttpMethod.Patch);

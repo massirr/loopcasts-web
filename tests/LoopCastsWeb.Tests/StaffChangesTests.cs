@@ -25,8 +25,8 @@ public class StaffChangesTests
         ["N8n:WebhookUrl"] = "https://n8n.test/webhook/x",
         ["N8n:Secret"] = "n8n-secret-not-real",
         ["App:BaseUrl"] = "https://site.test",
-        ["Mcp:Clients:security:Key"] = "security-key-not-real",
-        ["Mcp:Clients:finance:Key"] = "finance-key-not-real",
+        ["Mcp:Clients:agent_it:Key"] = "security-key-not-real",
+        ["Mcp:Clients:agent_finance:Key"] = "finance-key-not-real",
     });
 
     private AppDbContext Db => _sp.GetRequiredService<AppDbContext>();
@@ -69,12 +69,12 @@ public class StaffChangesTests
         Assert.Empty(await Users.GetRolesAsync(after));   // the login itself stays (switched off) for the audit history
 
         var revoked = Db.RevokedMcpKeys.AsNoTracking().ToList();
-        Assert.Equal([("security", McpScopes.Fingerprint("security-key-not-real"))], revoked.Select(k => (k.Scope, k.Fingerprint)));
+        Assert.Equal([("agent-it", McpScopes.Fingerprint("security-key-not-real"))], revoked.Select(k => (k.Scope, k.Fingerprint)));
 
         var report = Report(result.ChangeId!.Value);
         Assert.Equal(["Site login", "Departments", "MCP keys", "Azure", "n8n"], report.Steps.OrderBy(s => s.Position).Select(s => s.System));
         Assert.Equal(("Tom Verhaeghe", StaffChange.Offboard, "marieke@loopcasts.example"), (report.Name, report.Kind, report.By));
-        Assert.Contains("Refused from now on: security", Step(report, "MCP keys").Detail);
+        Assert.Contains("Refused from now on: agent-it", Step(report, "MCP keys").Detail);
         Assert.Contains("not Entra ID", Step(report, "Azure").Detail);
         Assert.Equal(StepStatus.Manual, Step(report, "n8n").Status);   // waiting for n8n's own report
         Assert.Contains(_n8n.Requests, r => r.Body!.Contains("staff.offboarded") && r.Body.Contains("tom@loopcasts.example")
@@ -169,32 +169,7 @@ public class StaffChangesTests
         Assert.Single(Db.RevokedMcpKeys);
     }
 
-    [Fact]   // criterion 6: the security client proposes, only an Admin decides; it runs once with one n8n event
-    public async Task Offboard_AsProposal_OnlyAdminApproves()
-    {
-        var (marieke, tom) = await Team();
-        await _sp.GetRequiredService<MemberService>().EnsureMemberAsync("ann@example.com");
-        var approvals = _sp.GetRequiredService<Approvals>();
-        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = McpScopes.Principal("security") } };
-
-        Assert.StartsWith("Not proposed", await McpTools.ProposeOffboardStaff(approvals, Users, http, "ann@example.com", "x"));   // a customer
-        Assert.Contains("Admin", await McpTools.ProposeOffboardStaff(approvals, Users, http, "tom@loopcasts.example", "Last day was Friday"));
-
-        var proposal = Db.Proposals.Single();
-        Assert.Equal((tom.Id, StaffService.Admin, "mcp: security"), (proposal.Target, proposal.Department, proposal.ProposedBy));
-        Assert.False(Approvals.MayDecide(As(tom, StaffService.IT), proposal));
-        Assert.Equal("Someone else decides a proposal about you.", (await approvals.ApproveAsync(proposal.Id, As(tom, StaffService.Admin))).Error);
-        Assert.Equal(ProposalStatus.Pending, (await Db.Proposals.AsNoTracking().SingleAsync()).Status);   // even an Admin: it waits for another
-        Assert.Null((await approvals.ApproveAsync(proposal.Id, As(marieke, StaffService.Admin))).Error);
-
-        Db.ChangeTracker.Clear();
-        Assert.Empty(await Users.GetRolesAsync((await Users.FindByIdAsync(tom.Id))!));
-        Assert.Equal($"proposal {proposal.Id}", Db.StaffChanges.Single().By);
-        Assert.Single(_n8n.Requests, r => r.Body!.Contains("staff.offboarded"));
-        Assert.NotNull((await approvals.ApproveAsync(proposal.Id, As(marieke, StaffService.Admin))).Error);   // runs once
-    }
-
-    [Fact]   // criterion 1: offboarding and its reports are Admin only (no department may open them)
+[Fact]   // criterion 1: offboarding and its reports are Admin only (no department may open them)
     public void PeopleAndReports_AdminOnly()
     {
         Assert.Equal([StaffService.Admin], StaffService.RolesFor("/Admin/People"));
@@ -205,7 +180,7 @@ public class StaffChangesTests
     public void ScopesKnownTo_PerDepartment()
     {
         Assert.Equal(McpScopes.Tools.Keys.Order(), McpScopes.Department.Keys.Order());   // every client has a department
-        Assert.Equal(["coder", "security"], McpScopes.ScopesKnownTo([StaffService.IT]).Order());
+        Assert.Equal(["agent-it"], McpScopes.ScopesKnownTo([StaffService.IT]).Order());
         Assert.Equal(McpScopes.Tools.Keys.Order(), McpScopes.ScopesKnownTo([StaffService.Admin]).Order());
     }
 

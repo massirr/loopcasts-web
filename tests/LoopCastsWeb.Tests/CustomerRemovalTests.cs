@@ -172,35 +172,4 @@ public class CustomerRemovalTests
         Assert.Equal("Annie P", (await Customers.SearchAsync("annie")).Rows.Single().Name);
     }
 
-    [Fact]   // criterion 6: an outside AI proposes by e-mail; only Support decides; it runs once with one mail
-    public async Task Disable_AsProposal_FromMcp_SupportApproves()
-    {
-        var (ann, _, own, _, _) = await Seed();
-        var approvals = _sp.GetRequiredService<Approvals>();
-        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = McpScopes.Principal("customer-service") } };
-
-        Assert.StartsWith("Not proposed", await McpTools.ProposeDisableCustomer(approvals, Users, http, "nobody@example.com", "x"));
-        var answer = await McpTools.ProposeDisableCustomer(approvals, Users, http, "ann@example.com", "ann@example.com asked to cancel by mail");
-
-        Assert.Contains("Support", answer);
-        var proposal = Db.Proposals.Single();
-        Assert.Equal((ann.Id, "mcp: customer-service", StaffService.Support), (proposal.Target, proposal.ProposedBy, proposal.Department));
-        Assert.False(Approvals.MayDecide(Staff("pieter@loopcasts.example", StaffService.Content), proposal));
-        Assert.True(Db.Accounts.Single(a => a.Id == own.Id).IsActive);   // nothing happened yet
-
-        var approved = await approvals.ApproveAsync(proposal.Id, Lotte);
-
-        Assert.Null(approved.Error);
-        Db.ChangeTracker.Clear();
-        Assert.False(Db.Accounts.Single(a => a.Id == own.Id).IsActive);
-        Assert.True(await CustomerRemoval.IsDisabledAsync(Db, ann.Id));
-        Assert.Single(N8nEvents(), b => b.Contains("customer.disabled"));
-        Assert.NotNull((await approvals.ApproveAsync(proposal.Id, Lotte)).Error);   // runs once
-        // free text from outside (the reason) is masked in the append-only log: an erase later leaves nothing behind
-        Assert.DoesNotContain(Db.AuditEntries.AsNoTracking().ToList(), a => (a.Target + a.Result).Contains("ann@"));
-        Assert.Contains(Db.AuditEntries.AsNoTracking().ToList(), a => a is { Action: "proposal.created", Result: "(text on the proposal)" });
-
-        await Customers.EraseAsync(ann.Id, "ann@example.com", Lotte);   // erase after disable: the reason goes too
-        Assert.Equal("(erased)", Db.Proposals.AsNoTracking().Single().Reason);
-    }
 }

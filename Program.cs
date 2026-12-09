@@ -113,6 +113,11 @@ using (var scope = app.Services.CreateScope())
     await McpScopes.RecordKeysAsync(db, app.Configuration);   // #101: MCP key ages (fingerprints only)
     try { await CourseCatalogue.RetireEmptyTestCourseAsync(db); }   // #148: once on live, audited; never stops the start
     catch (Exception ex) { logger.LogWarning(ex, "Could not retire the empty test course (#148)"); }
+    // #159 (ADR 0008): ADR 0006 proposals still waiting leave the inbox once (audited): the agents do that work now
+    if (await scope.ServiceProvider.GetRequiredService<Approvals>().RetireAsync() is > 0 and var retired)
+        logger.LogInformation("{Count} waiting proposal(s) of ADR 0006 retired: the agents do this work themselves now (#159)", retired);
+    if (await Cases.OpenForOldTicketsAsync(db) is > 0 and var opened)
+        logger.LogInformation("{Count} waiting ticket(s) from before the work board got a case (#159)", opened);
 
     // #60: outside Development no key means /Pay refuses payments (no mock). Say so once; never log the key itself.
     if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(app.Configuration["Stripe:SecretKey"]))

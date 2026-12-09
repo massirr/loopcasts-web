@@ -24,6 +24,8 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<StripeTransaction> StripeTransactions => Set<StripeTransaction>();   // #97
     public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();   // #87
     public DbSet<SentNewsletter> SentNewsletters => Set<SentNewsletter>();                     // #87
+    public DbSet<Case> Cases => Set<Case>();                                                   // #159
+    public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();                                    // #159
 
     // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
     // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
@@ -69,6 +71,14 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<AuditEntry>().HasIndex(a => a.Actor);
         modelBuilder.Entity<Proposal>().Property(p => p.Status).HasConversion<string>().IsConcurrencyToken();
         modelBuilder.Entity<Proposal>().HasIndex(p => new { p.Status, p.Department });
+
+        // #159: the work board. Stage as text; ONE open case per subject (the database refuses a second, so two sources
+        // at the same moment can't both open one); a queue = stage + department.
+        modelBuilder.Entity<Case>().Property(c => c.Stage).HasConversion<string>();
+        modelBuilder.Entity<Case>().HasIndex(c => c.About).IsUnique().HasFilter("\"Stage\" <> 'Done'");
+        modelBuilder.Entity<Case>().HasIndex(c => new { c.Stage, c.Department });
+        modelBuilder.Entity<CaseEvent>().HasIndex(e => new { e.CaseId, e.At });
+        modelBuilder.Entity<CaseEvent>().HasIndex(e => e.At);
 
         // #104: agent runs (history per agent, newest first) and the few settings people change
         modelBuilder.Entity<AgentRun>().Property(r => r.Status).HasConversion<string>();

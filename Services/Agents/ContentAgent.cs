@@ -22,9 +22,9 @@ public static class ContentAgent
         Name: "Content agent",
         Department: StaffService.Content,
         Owner: "Pieter Claes",
-        Instructions: "Every morning and whenever a course changes, find draft courses that already have all their lessons and ask Pieter whether they "
-            + "can go live, and draft a lesson outline for courses without lessons. While an approved outline has lessons left, "
-            + "write one a minute and set it live. Write one short, friendly and factual "
+        Instructions: "Every morning and whenever a course changes, put work on the board for Content (#159): draft courses that "
+            + "already have all their lessons (publish?) and courses without lessons, with a starting outline. While an older approved "
+            + "outline has lessons left, write one a minute and set it live. Write one short, friendly and factual "
             + "sentence: the title, the number of lessons and the total length. No marketing words.",
         // #136: and at once when a course changes; #138: every minute while an approved outline has lessons to write
         Trigger: new(DailyAt: new TimeOnly(8, 0), OnEvents: [CourseChanged], WhileWork: db => ToWrite(db).AnyAsync()),
@@ -34,7 +34,7 @@ public static class ContentAgent
     /// #136: a course or lesson was added, changed or deleted (Admin › Courses/Course, MCP).
     public const string CourseChanged = "CourseChanged";
 
-    public const int PerRun = 5;   // ponytail: 56 empty courses on day one; 5 a day keeps Pieter's inbox readable
+    public const int PerRun = 5, MaxOpen = 2;   // ponytail: 56 empty courses on day one; 5 a day keeps Pieter's inbox readable
 
     private static async Task RunAsync(AgentContext ctx)
     {
@@ -56,14 +56,14 @@ public static class ContentAgent
         {
             if (asked.Contains(course.Id.ToString()))
             {
-                ctx.Log($"\"{course.Title}\" is waiting for approval or was declined this week.");
+                ctx.Log($"\"{course.Title}\" is on the board or was closed this week.");
                 continue;
             }
             ctx.Handled++;
             var minutes = Math.Max(1, (int)Math.Round(course.Seconds / 60.0));
             var lessons = course.Lessons == 1 ? "1 lesson" : $"{course.Lessons} lessons";
             var reason = await ctx.TextAsync($"\"{course.Title}\" is still a draft but has {lessons} ({minutes} min). Ready to go live?");
-            await ctx.ProposeAsync("course.publish", course.Id.ToString(), "", reason);
+            await ctx.OpenCaseAsync("course.publish", course.Id.ToString(), "", reason);
         }
         if (ready.Count == 0) ctx.Log("No draft course with all its lessons live.");
     }
@@ -77,8 +77,10 @@ public static class ContentAgent
         // #136: event runs (a course changed, maybe ten times a day) and the morning run share the day's PerRun;
         // Run now and Dry run: a person asked, so PerRun more
         var asking = ctx.Trigger.StartsWith("run now") || ctx.Trigger.StartsWith(AgentRunner.DryRunTrigger);
-        var left = asking ? PerRun : PerRun - await ctx.Db.Proposals.CountAsync(p =>
-            p.Type == "course.lessons" && p.ProposedBy == ctx.ProposedBy && p.CreatedAt >= Schedule.StartUtc(Dashboard.Today(ctx.NowUtc)));
+        var start = Schedule.StartUtc(Dashboard.Today(ctx.NowUtc));
+        var left = asking ? PerRun : PerRun - await ctx.Db.Cases.CountAsync(c => c.About.StartsWith("course.lessons ") && c.CreatedAt >= start);
+        // #159: at most MaxOpen at once, so the board stays readable and the Content agent finishes one before the next
+        left = Math.Min(left, MaxOpen - await ctx.Db.Cases.CountAsync(c => c.About.StartsWith("course.lessons ") && c.Stage != CaseStage.Done));
         foreach (var course in todo.Take(Math.Max(0, left)))
         {
             ctx.Handled++;
@@ -86,7 +88,7 @@ public static class ContentAgent
             var minutes = (int)Math.Round(lessons.Sum(l => ParseDuration(l.Duration)!.Value) / 60.0);
             var reason = await ctx.TextAsync($"\"{course.Title}\" ({course.Status}) has no lessons yet, so there is nothing to open. "
                 + $"A starting outline: {lessons.Count} lessons, {minutes} min. They stay \"being generated\" until the videos are recorded.");
-            await ctx.ProposeAsync("course.lessons", course.Id.ToString(), JsonSerializer.Serialize(lessons), reason);
+            await ctx.OpenCaseAsync("course.lessons", course.Id.ToString(), JsonSerializer.Serialize(lessons), reason);
         }
         if (todo.Count > Math.Max(0, left)) ctx.Log($"{todo.Count - Math.Max(0, left)} more course(s) without lessons wait for the next run.");
         if (empty.Count == 0) ctx.Log("Every course has lessons.");

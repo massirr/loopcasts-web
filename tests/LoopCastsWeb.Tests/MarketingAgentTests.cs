@@ -68,6 +68,15 @@ public class MarketingAgentTests
         return ctx;
     }
 
+    /// #159: a stored newsletter draft, as Marieke decides a held one (the agent run opens a case instead).
+    private static async Task DraftAsync(IServiceProvider sp, DateTime nowUtc)
+    {
+        var (material, why) = await MarketingAgent.GatherAsync(sp.GetRequiredService<AppDbContext>(), nowUtc);
+        var draft = MarketingAgent.Compose(material!, MarketingAgent.Opening, sp.GetRequiredService<N8nNotifier>().BaseUrl);
+        Assert.Null((await sp.GetRequiredService<Approvals>().ProposeAsync(MarketingAgent.SendAction, material!.Month,
+            System.Text.Json.JsonSerializer.Serialize(draft), why, "agent: Marketing agent")).Error);
+    }
+
     private static List<JsonObject> Sent(FakeApi n8n, string evt) =>
         n8n.Requests.Select(r => JsonNode.Parse(r.Body!)!.AsObject()).Where(m => (string?)m["event"] == evt).ToList();
 
@@ -102,11 +111,11 @@ public class MarketingAgentTests
 
         var ctx = await RunAsync(sp, Monday.AddDays(-4));
 
-        Assert.Empty(db.Proposals);
+        Assert.Empty(db.Cases);
         Assert.Contains("from the first Monday of the month (07/12/2026)", ctx.LogText);
 
         await RunAsync(sp, Monday.AddDays(-4), trigger: "run now: yasmine@loopcasts.example");   // a person asks: that day
-        Assert.Equal("2026-12", db.Proposals.Single().Target);
+        Assert.Equal("newsletter.send 2026-12", db.Cases.Single().About);
     }
 
     [Fact]   // criteria 1, 6: the courses published since, one lesson of them, prices from Plans incl. VAT; no address
@@ -116,9 +125,13 @@ public class MarketingAgentTests
 
         var ctx = await RunAsync(sp, Monday);
 
-        var p = Assert.Single(db.Proposals);
-        Assert.Equal((MarketingAgent.SendAction, "2026-12", StaffService.Marketing, ProposalStatus.Pending), (p.Type, p.Target, p.Department, p.Status));
-        Assert.Equal("2 course(s) published since 06/11/2026.", p.Reason);   // the first time: the last 31 days
+        var c = await db.Cases.Include(c => c.Events).SingleAsync();   // #159: a case for Marketing with the site's draft as suggestion
+        Assert.Equal(("newsletter.send 2026-12", StaffService.Marketing, CaseStage.WithDepartment), (c.About, c.Department, c.Stage));
+        Assert.Contains("2 course(s) published since 06/11/2026.", c.Events.Single().Text);   // the first time: the last 31 days
+        Assert.Contains("Subject: New at LoopCasts: n8n basics and 1 more", c.Events.Single().Text);
+        Assert.Empty(db.Proposals);
+        await DraftAsync(sp, Monday);
+        var p = db.Proposals.Single();
         var draft = Newsletter.ParseDraft(p.Payload)!;
         Assert.Equal("New at LoopCasts: n8n basics and 1 more", draft.Subject);
         Assert.StartsWith(MarketingAgent.Opening, draft.Text);
@@ -132,11 +145,10 @@ public class MarketingAgentTests
         Assert.Contains("https://loopcasts.test/Courses", draft.Text);
         Assert.Equal("The newsletter of December 2026", await MarketingAgent.DescribeSendAsync(db, p.Target));
         Assert.Equal($"/Admin/Newsletter?draft={p.Id}", MarketingAgent.EditPage(p));
-        Assert.Equal(1, ctx.Proposals);
+        Assert.Equal(1, ctx.Proposals);   // the run's count of opened cases
     }
 
-    [Fact]   // criterion 1: once a month: not while a draft waits or after a "no", nor when one went out this month;
-             // an expired draft is drafted again
+    [Fact]   // criterion 1, #159: once a month: one case (open or closed), none when one went out this month
     public async Task Run_OnceAMonth()
     {
         var (sp, db, _) = await SeedAsync(DateOnly.FromDateTime(Monday));
@@ -144,22 +156,17 @@ public class MarketingAgentTests
 
         var again = await RunAsync(sp, Monday.AddDays(3));
 
-        var p = Assert.Single(db.Proposals);
-        Assert.Contains("The newsletter of December 2026 was drafted already", again.LogText);
-        p.Status = ProposalStatus.Rejected;
-        await db.SaveChangesAsync();
-        await RunAsync(sp, Monday.AddDays(4));
-        Assert.Single(db.Proposals);
-        p.Status = ProposalStatus.Expired;
-        await db.SaveChangesAsync();
-        await RunAsync(sp, Monday.AddDays(5));
-        Assert.Equal([ProposalStatus.Expired, ProposalStatus.Pending], db.Proposals.OrderBy(x => x.Id).Select(x => x.Status));
+        var c = Assert.Single(db.Cases);
+        Assert.Contains("The newsletter of December 2026 is on the board already", again.LogText);
+        await Cases.CloseAsync(db, Cases.Agent("agent-marketing")!, c.Id, "Not this month.");
+        await RunAsync(sp, Monday.AddDays(4));   // closed without sending: still once a month
+        Assert.Single(db.Cases);
 
         var (sp2, db2, _) = await SeedAsync(DateOnly.FromDateTime(Monday));
         db2.SentNewsletters.Add(new SentNewsletter { Subject = "Hello", Text = "Hi", SentAt = Monday.AddDays(-5), SentBy = "yasmine@loopcasts.example", Recipients = 2 });
         await db2.SaveChangesAsync();
         Assert.Contains("A newsletter went out in December 2026 already", (await RunAsync(sp2, Monday)).LogText);
-        Assert.Empty(db2.Proposals);
+        Assert.Empty(db2.Cases);
     }
 
     [Fact]   // criterion 2: nothing published since the last newsletter → no draft, and the log says why
@@ -195,7 +202,7 @@ public class MarketingAgentTests
     public async Task Approve_SendsToConfirmedSubscribersOnly()
     {
         var (sp, db, n8n) = await SeedAsync(DateOnly.FromDateTime(Monday));
-        await RunAsync(sp, Monday);
+        await DraftAsync(sp, Monday);
         var p = db.Proposals.Single();
 
         var outcome = await sp.GetRequiredService<Approvals>().ApproveAsync(p.Id, Yasmine);
@@ -215,7 +222,7 @@ public class MarketingAgentTests
     {
         var (sp, db, n8n) = await SeedAsync(DateOnly.FromDateTime(Monday));
         await db.NewsletterSubscribers.ExecuteUpdateAsync(s => s.SetProperty(x => x.UnsubscribedAt, Monday));
-        await RunAsync(sp, Monday);   // drafted all the same: Yasmine may want it ready
+        await DraftAsync(sp, Monday);   // drafted all the same: Yasmine may want it ready
 
         var outcome = await sp.GetRequiredService<Approvals>().ApproveAsync(db.Proposals.Single().Id, Yasmine);
 
@@ -229,7 +236,7 @@ public class MarketingAgentTests
     public async Task Approve_AfterOneWentOutByHand_Fails()
     {
         var (sp, db, n8n) = await SeedAsync(DateOnly.FromDateTime(Monday));
-        await RunAsync(sp, Monday);
+        await DraftAsync(sp, Monday);
         Assert.Null((await sp.GetRequiredService<Newsletter>().SendAsync("December news", "Hi all", "yasmine@loopcasts.example", DateTime.UtcNow)).Error);
 
         var outcome = await sp.GetRequiredService<Approvals>().ApproveAsync(db.Proposals.Single().Id, Yasmine);
@@ -243,13 +250,15 @@ public class MarketingAgentTests
     public async Task N8nDown_NotSent_DraftedAgain()
     {
         var (sp, db, _) = await SeedAsync(DateOnly.FromDateTime(Monday), n8nStatus: HttpStatusCode.InternalServerError);
-        await RunAsync(sp, Monday);
+        await DraftAsync(sp, Monday);
 
         Assert.Null((await sp.GetRequiredService<Approvals>().ApproveAsync(db.Proposals.Single().Id, Yasmine)).Error);
 
         Assert.Empty(db.SentNewsletters);
         Assert.Contains(db.AuditEntries, a => a.Action == "proposal.failed" && a.Result.StartsWith("Approved, but not sent: n8n"));
         await RunAsync(sp, Monday.AddDays(1));
+        Assert.Equal("newsletter.send 2026-12", db.Cases.Single().About);   // #159: not sent → on the board for Marketing
+        await DraftAsync(sp, Monday.AddDays(1));
         var again = db.Proposals.AsNoTracking().Single(p => p.Status == ProposalStatus.Pending);
         Assert.Equal("2026-12", again.Target);
 
@@ -266,7 +275,7 @@ public class MarketingAgentTests
     public async Task EditPage_FilledWithTheDraft_SendSettlesIt()
     {
         var (sp, db, n8n) = await SeedAsync(DateOnly.FromDateTime(Monday));
-        await RunAsync(sp, Monday);
+        await DraftAsync(sp, Monday);
         var p = db.Proposals.Single();
 
         var page = Page(sp);
@@ -295,7 +304,7 @@ public class MarketingAgentTests
     public async Task EditPage_AndApproveAtTheSameMoment_OneSends()
     {
         var (sp, db, n8n) = await SeedAsync(DateOnly.FromDateTime(Monday));
-        await RunAsync(sp, Monday);
+        await DraftAsync(sp, Monday);
         var id = db.Proposals.Single().Id;
         using var pageRequest = sp.CreateScope();
         using var approveRequest = sp.CreateScope();
@@ -314,7 +323,7 @@ public class MarketingAgentTests
     public async Task EditPage_DraftApprovedMeanwhile_NothingSentAgain()
     {
         var (sp, db, n8n) = await SeedAsync(DateOnly.FromDateTime(Monday));
-        await RunAsync(sp, Monday);
+        await DraftAsync(sp, Monday);
         var p = db.Proposals.Single();
         var page = Page(sp);
         await page.OnGetAsync(p.Id);
@@ -362,26 +371,6 @@ public class MarketingAgentTests
     public void Suggestion_ByRules(int sent, int unsubscribed, string expected) =>
         Assert.Contains(expected, MarketingAgent.Suggestion(sent, unsubscribed));
 
-    [Theory]   // criterion 6: the AI polish only sees and rewrites the opening; a number in it → the template's opening
-    [InlineData("Hello friends, here is what we made for you this month.", "Hello friends, here is what we made")]
-    [InlineData("Hello friends, 50% off everything!", MarketingAgent.Opening)]
-    public async Task Polish_OnlyTheOpening_NeverANumber(string polished, string start)
-    {
-        var claude = new FakeApi(HttpStatusCode.OK, $$"""{"stop_reason":"end_turn","content":[{"type":"text","text":"{{polished}}"}]}""");
-        var (sp, db, _) = await SeedAsync(DateOnly.FromDateTime(Monday), claude);
-
-        await RunAsync(sp, Monday);
-
-        var request = Assert.Single(claude.Requests).Body!;
-        Assert.DoesNotContain("n8n basics", request);
-        Assert.DoesNotContain("€", request);
-        var text = Newsletter.ParseDraft(db.Proposals.Single().Payload)!.Text;
-        Assert.StartsWith(start, text);
-        Assert.DoesNotContain("50%", text);
-        Assert.Contains("- n8n basics (Beginner", text);
-        Assert.Contains(Euro("monthly"), text);
-    }
-
     [Fact]   // criterion 7: a dry run shows the draft it would propose and proposes nothing
     public async Task DryRun_ProposesNothing()
     {
@@ -390,35 +379,11 @@ public class MarketingAgentTests
         var ctx = await RunAsync(sp, Monday.AddDays(-4), dryRun: true, trigger: $"{AgentRunner.DryRunTrigger}: yasmine@loopcasts.example");
 
         Assert.Empty(db.Proposals);
-        Assert.Contains("Dry run, would propose newsletter.send 2026-12", ctx.LogText);
+        Assert.Empty(db.Cases);
+        Assert.Contains("Dry run, would open a case for Marketing", ctx.LogText);
         Assert.Contains("Courses: n8n basics, AI agents. Try “Your first workflow”", ctx.LogText);
         Assert.Contains(MarketingAgent.Definition, AgentRunner.All);
         Assert.Equal(StaffService.Marketing, Approvals.Catalogue[MarketingAgent.SendAction].Department);
     }
 
-    [Fact]   // criterion 5: the marketing MCP client drafts the same newsletter (once a month) and reads the numbers
-    public async Task Mcp_ProposesTheSameDraft_AndReadsStats()
-    {
-        var now = DateTime.UtcNow;
-        var (sp, db, _) = await SeedAsync(Schedule.Today(now));
-        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = McpScopes.Principal("marketing") } };
-        Task<string> Propose() => McpTools.ProposeNewsletter(db, sp.GetRequiredService<Approvals>(), sp.GetRequiredService<N8nNotifier>(), http, "Two new courses");
-
-        var first = await Propose();
-        var second = await Propose();
-
-        var p = db.Proposals.Single();
-        Assert.Contains($"Proposal {p.Id}", first);
-        Assert.StartsWith("Not proposed: The newsletter of", second);
-        Assert.Equal((Schedule.Today(now).ToString("yyyy-MM"), "mcp: marketing"), (p.Target, p.ProposedBy));
-        Assert.Equal("New at LoopCasts: n8n basics and 1 more", Newsletter.ParseDraft(p.Payload)!.Subject);
-        Assert.Contains("propose_newsletter", McpScopes.Tools["marketing"]);
-
-        Assert.Equal("No newsletter was sent yet.", await McpTools.NewsletterStats(db));
-        db.SentNewsletters.Add(new SentNewsletter { Subject = "Hello", Text = "Hi", SentAt = now.AddDays(-1), SentBy = "yasmine@loopcasts.example", Recipients = 2 });
-        await db.SaveChangesAsync();
-        var stats = await McpTools.NewsletterStats(db);
-        Assert.Contains("\"Hello\": sent to 2, 0 unsubscribed in the week after", stats);
-        Assert.DoesNotContain("@", stats);
-    }
 }

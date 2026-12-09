@@ -15,8 +15,7 @@ using ModelContextProtocol.Protocol;
 
 namespace LoopCastsWeb.Tests;
 
-/// #93: each outside AI client has its own key and tools; refusals and calls are audit-logged; proposals carry the
-/// client's scope from the key. Runs the real MCP server (same setup as Program.cs) with a real MCP client.
+/// #93: each outside AI client has its own key and tools; refusals and calls are audit-logged. #159: the agent keys. Runs the real MCP server (same setup as Program.cs) with a real MCP client.
 public class McpScopesTests : IAsyncLifetime
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
@@ -29,9 +28,9 @@ public class McpScopesTests : IAsyncLifetime
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Mcp:Clients:finance:Key"] = "finance-key-not-real",
+            ["Mcp:Clients:agent_finance:Key"] = "finance-key-not-real",
             ["Mcp:Clients:content:Key"] = "content-key-not-real",
-            ["Mcp:Clients:customer_service:Key"] = "support-key-not-real",   // no "-" in an Azure setting name
+            ["Mcp:Clients:agent_support:Key"] = "support-key-not-real",   // no "-" in an Azure setting name
         });
         builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(_connection));
         builder.Services.AddScoped<Approvals>();
@@ -69,7 +68,7 @@ public class McpScopesTests : IAsyncLifetime
     public async Task EachKey_SeesOnlyItsTools()
     {
         await using var finance = await Client("finance-key-not-real");
-        Assert.Equal(["income_summary", "list_courses"], (await finance.ListToolsAsync()).Select(t => t.Name).Order());
+        Assert.Equal(McpScopes.Tools["agent-finance"].Order(), (await finance.ListToolsAsync()).Select(t => t.Name).Order());
 
         await using var content = await Client("content-key-not-real");
         Assert.Equal(McpScopes.Tools["content"].Order(), (await content.ListToolsAsync()).Select(t => t.Name).Order());
@@ -84,7 +83,7 @@ public class McpScopesTests : IAsyncLifetime
     {
         Use(db =>
         {
-            db.RevokedMcpKeys.Add(new RevokedMcpKey { Scope = "finance", Fingerprint = McpScopes.Fingerprint("finance-key-not-real"), At = DateTime.UtcNow });
+            db.RevokedMcpKeys.Add(new RevokedMcpKey { Scope = "agent-finance", Fingerprint = McpScopes.Fingerprint("finance-key-not-real"), At = DateTime.UtcNow });
             return db.SaveChanges();
         });
 
@@ -103,7 +102,7 @@ public class McpScopesTests : IAsyncLifetime
         Assert.StartsWith("Forbidden", Text(result));
         Assert.Equal(0, Use(db => db.Courses.Count()));
         var entry = Use(db => db.AuditEntries.Single());
-        Assert.Equal(("mcp: finance", "mcp.refused", "add_course"), (entry.Actor, entry.Action, entry.Target));
+        Assert.Equal(("mcp: agent-finance", "mcp.refused", "add_course"), (entry.Actor, entry.Action, entry.Target));
         Assert.Contains("Sneaky", entry.Result);   // the arguments, never the key
         Assert.DoesNotContain("key-not-real", entry.Result);
     }
@@ -116,29 +115,28 @@ public class McpScopesTests : IAsyncLifetime
         Assert.True((await content.CallToolAsync("delete_everything", new Dictionary<string, object?>())).IsError);
         Assert.Equal(0, Use(db => db.Courses.Count()));
 
-        Use(db => { db.Accounts.Add(new Account { Email = "ann@example.com", StartsOn = new DateOnly(2026, 1, 1) }); return db.SaveChanges(); });
+        Use(db => { db.Cases.Add(new Case { Title = "T-1: ann@example.com can't log in", About = "ticket 1", Department = StaffService.Support,
+            Stage = CaseStage.WithDepartment }); return db.SaveChanges(); });
         await using var support = await Client("support-key-not-real");
-        Assert.Contains("ann@example.com", Text(await support.CallToolAsync("list_members", new Dictionary<string, object?>())));
+        Assert.Contains("ann@example.com", Text(await support.CallToolAsync("my_work", new Dictionary<string, object?>())));
 
         var audit = Use(db => db.AuditEntries.OrderBy(a => a.Id).Select(a => new { a.Action, a.Result }).ToList());
         Assert.Equal(["mcp.refused", "mcp.refused", "mcp.call"], audit.Select(a => a.Action));
         Assert.DoesNotContain(audit, a => a.Result.Contains("ann@example.com"));
     }
 
-    [Fact]   // criteria 3 + 5: a proposal goes to the approvals inbox, proposed by the key's scope
-    public async Task ProposeTool_MakesAProposal_ProposerFromTheKey()
+    [Fact]   // #159: Marieke's own assistant (the content key) publishes itself, with the site's go-live check; no case needed
+    public async Task PublishTool_ContentKey_ChecksAndPublishes()
     {
         var course = Use(db => { var c = new Course { Title = "MCP basics", Status = "draft", Videos = [new() { Title = "Intro", Position = 1, DurationSeconds = 300 }] }; db.Courses.Add(c); db.SaveChanges(); return c; });
 
         await using var content = await Client("content-key-not-real");
-        var result = await content.CallToolAsync("propose_publish_course",
-            new Dictionary<string, object?> { ["courseId"] = course.Id, ["reason"] = "Has 3 lessons" });
+        var result = Text(await content.CallToolAsync("publish_course", new Dictionary<string, object?> { ["courseId"] = course.Id }));
 
-        Assert.NotEqual(true, result.IsError);
-        var proposal = Use(db => db.Proposals.Single());
-        Assert.Equal(("course.publish", "mcp: content", ProposalStatus.Pending), (proposal.Type, proposal.ProposedBy, proposal.Status));
-        Assert.Equal("draft", Use(db => db.Courses.Single().Status));   // nothing changed until someone of Content approves
-        Assert.Contains(Use(db => db.AuditEntries.ToList()), a => a is { Action: "mcp.call", Target: "propose_publish_course", Actor: "mcp: content" });
+        Assert.Equal(CourseCatalogue.CheckGoLive(course, "live") is null ? "live" : "draft", Use(db => db.Courses.Single().Status));
+        Assert.Contains(Use(db => db.AuditEntries.ToList()), a => a is { Action: "mcp.call", Target: "publish_course", Actor: "mcp: content" });
+        Assert.Empty(Use(db => db.Proposals.ToList()));   // ADR 0008: no proposal for an ordinary action
+        Assert.False(string.IsNullOrWhiteSpace(result));
     }
 
     [Fact]   // criterion 4: the read tools give the same numbers and lists as the site
@@ -157,13 +155,6 @@ public class McpScopesTests : IAsyncLifetime
         await using var finance = await Client("finance-key-not-real");
         Assert.Contains(Dashboard.Euro(100m), Text(await finance.CallToolAsync("income_summary", new Dictionary<string, object?>())));
 
-        await using var support = await Client("support-key-not-real");
-        var ending = Text(await support.CallToolAsync("list_members", new Dictionary<string, object?> { ["filter"] = "ending" }));
-        Assert.Contains("ann@example.com", ending);
-        Assert.DoesNotContain("bob@example.com", ending);
-        Assert.Contains("access off", Text(await support.CallToolAsync("list_members", new Dictionary<string, object?> { ["search"] = "BOB" })));
-        // #94: arguments that may name a customer are not kept in the append-only log, only their names
-        Assert.Contains(Use(db => db.AuditEntries.ToList()), a => a is { Target: "list_members", Result: "{search} → ok" });
 
         await using var content = await Client("content-key-not-real");
         var bare = Text(await content.CallToolAsync("courses_without_lessons", new Dictionary<string, object?>()));

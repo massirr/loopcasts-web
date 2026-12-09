@@ -58,6 +58,9 @@ public partial class Tickets
         _db.Tickets.Add(ticket);
         await _db.SaveChangesAsync();   // first save: the id is the reference
         Audit.Add(_db, "customer", "ticket.open", ticket.Reference, ticket.Source);
+        // #159: every new question is a case on the work board; the orchestrator agent sends it to a department
+        await Cases.OpenAsync(_db, $"ticket {ticket.Id}", $"{ticket.Reference}: {ticket.Subject}", null,
+            $"New ticket {ticket.Reference} from the {ticket.Source}.");
         await _db.SaveChangesAsync();
         return ticket;
     }
@@ -82,7 +85,7 @@ public partial class Tickets
 
     /// #98: a drafted reply (the Customer service agent, or an MCP client) waiting in Approvals, and what the ticket
     /// becomes when it is sent. Closed stays a person's choice.
-    public record Draft(string Reply, TicketStatus Next);
+    public record Draft(string Reply, TicketStatus Next, string? From = null);   // #159: From = the agent who signs it
 
     public static Draft? ParseDraft(string payload)
     {
@@ -158,6 +161,8 @@ public partial class Tickets
         _db.Add(new TicketMessage { TicketId = t.Id, Author = OneLine(name, NameMax), Body = Clean(message, MessageMax), At = now });
         (t.Status, t.WaitingSince) = (TicketStatus.New, now);
         Audit.Add(_db, "customer", "ticket.answer", t.Reference, Label(TicketStatus.New));
+        // #159: back on the board (a note on its open case, or a new case once the last one was done)
+        await Cases.OpenAsync(_db, $"ticket {t.Id}", $"{t.Reference}: {t.Subject}", null, $"The customer wrote again on {t.Reference}.");
         // #98: a draft for their earlier message is out of date; the agent drafts again for this one
         await Approvals.SettleAsync(_db, "ticket.reply", t.Id.ToString(), ProposalStatus.Expired, "system",
             "Out of date: the customer wrote again before anyone decided.");
@@ -171,13 +176,8 @@ public partial class Tickets
         var e = email.ToLower();
         var tickets = await db.Tickets.Where(t => t.Email.ToLower() == e).ToListAsync();
         db.Tickets.RemoveRange(tickets);   // messages cascade
-        // #98: a drafted reply names their invoice and plan: its text goes too, and a waiting one leaves the inbox
-        var ids = tickets.Select(t => t.Id.ToString()).ToList();
-        foreach (var p in await db.Proposals.Where(p => p.Type == "ticket.reply" && ids.Contains(p.Target)).ToListAsync())
-        {
-            (p.Payload, p.Reason, p.Note) = ("", "(erased)", "(erased)");
-            if (p.Status == ProposalStatus.Pending) (p.Status, p.DecidedBy, p.DecidedAt) = (ProposalStatus.Expired, "system", DateTime.UtcNow);
-        }
+        // #98/#159: a drafted or held reply names their invoice and plan, a case quotes them: the text goes too
+        await Cases.ClearAsync(db, tickets.Select(t => t.Id), []);
         return tickets.Count;
     }
 

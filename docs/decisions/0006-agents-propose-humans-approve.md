@@ -1,6 +1,6 @@
 # 0006: Agents live in the app as code, propose; people approve; the site executes
 
-Date: 02/12/2026 · Status: accepted · Issues: #91 (approvals), #104 (agent runtime), #93 (MCP)
+Date: 02/12/2026 · Status: superseded by [ADR 0008](0008-agents-act-marieke-approves-refunds-and-promises.md) (09/12/2026) · Issues: #91 (approvals), #104 (agent runtime), #93 (MCP)
 Replaces ADR 0001 rule 8 ("AI → n8n") **for agents**. The chat assistant stays in n8n.
 
 ## Context

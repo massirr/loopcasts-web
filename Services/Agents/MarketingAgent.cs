@@ -48,25 +48,23 @@ public static class MarketingAgent
         var (material, why) = await GatherAsync(ctx.Db, ctx.NowUtc);
         ctx.Log(why);
         if (material is null) return;
+        if (await ctx.Db.Cases.AnyAsync(c => c.About == $"{SendAction} {material.Month}"))   // #159: one case a month
+        {
+            ctx.Log($"The newsletter of {MonthName(material.Month)} is on the board already.");
+            return;
+        }
         ctx.Handled++;
         ctx.Log($"Courses: {string.Join(", ", material.Courses.Select(c => c.Title))}{(material.More > 0 ? $" and {material.More} more" : "")}. {material.Tip}");
-        // only the greeting goes through the AI polish: course names, the lesson and the prices stay as the code wrote them
-        var opening = await ctx.TextAsync(Opening, 300);
-        // one plain sentence or two: a polish that brings in a number ("50% off"), a link or more lines isn't used
-        if (opening.Any(char.IsDigit) || opening.Contains('€') || opening.Contains('\n') || opening.Contains("http"))
-        {
-            ctx.Log("The polished opening had a number, a link or more lines in it: the template's opening is used.");
-            opening = Opening;
-        }
-        await ctx.ProposeAsync(SendAction, material.Month, JsonSerializer.Serialize(Compose(material, opening, ctx.SiteUrl)), why);
+        // #159: a case for Marketing; its AI agent writes the opening (send_newsletter), the site writes the rest
+        await ctx.OpenCaseAsync(SendAction, material.Month, JsonSerializer.Serialize(Compose(material, Opening, ctx.SiteUrl)), why);
     }
 
     /// One newsletter a month: null = none went out this month and no draft of it waits or was turned down. A draft that
-    /// failed, expired or wasn't sent (n8n down) is drafted again. The run and the MCP tool propose_newsletter ask this.
+    /// failed, expired or wasn't sent (n8n down) is drafted again. The run and the MCP tool send_newsletter ask this.
     public static async Task<string?> AlreadyAsync(AppDbContext db, DateOnly today)
     {
         var month = today.ToString("yyyy-MM");
-        if (await db.Proposals.AnyAsync(p => p.Type == SendAction && p.Target == month
+        if (await db.Proposals.AnyAsync(p => (p.Type == SendAction || p.Type == Approvals.HeldNewsletter) && p.Target == month
                 && (p.Status == ProposalStatus.Pending || p.Status == ProposalStatus.Rejected)))
             return $"The newsletter of {MonthName(month)} was drafted already (Admin › Approvals).";
         var monthStart = Schedule.StartUtc(new DateOnly(today.Year, today.Month, 1));
@@ -84,7 +82,7 @@ public static class MarketingAgent
         DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
     /// The courses published since the last newsletter (the first time: the last 31 days) and a lesson to try.
-    /// Null + why = nothing new to tell (criterion 2). Also used by the MCP tool propose_newsletter.
+    /// Null + why = nothing new to tell (criterion 2). Also used by the MCP tool send_newsletter.
     public static async Task<(Material? Material, string Why)> GatherAsync(AppDbContext db, DateTime nowUtc)
     {
         var today = Schedule.Today(nowUtc);
@@ -200,7 +198,7 @@ public static class MarketingAgent
             db.ChangeTracker.Clear();
             problem = "Sending failed: the details are in the site log.";
         }
-        if (problem is not null) await Audit.WriteAsync(db, "system", "proposal.failed", $"proposal {p.Id}", $"Approved, but not sent: {problem}");
+        if (problem is not null) await Audit.WriteAsync(db, "system", "proposal.failed", Approvals.Ref(p), $"Approved, but not sent: {problem}");
     }
 
     public static IReadOnlyList<string> Details(Proposal p) =>

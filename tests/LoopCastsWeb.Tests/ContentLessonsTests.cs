@@ -10,7 +10,7 @@ using static LoopCastsWeb.Services.CourseCatalogue;
 
 namespace LoopCastsWeb.Tests;
 
-/// #100: the Content agent drafts lessons for courses without lessons; Pieter approves per course.
+/// #100: the Content agent drafts lessons for courses without lessons. #159: as a case for Content (the AI agent writes them).
 public class ContentLessonsTests
 {
     private static readonly ClaimsPrincipal Pieter = new(new ClaimsIdentity(
@@ -43,8 +43,8 @@ public class ContentLessonsTests
         Assert.True(JsonSerializer.Serialize(huge).Length < 4000);   // Approvals' payload limit
     }
 
-    [Fact]   // criterion 1 + 4: live courses first, at most PerRun a day, never twice, never publishes
-    public async Task Agent_ProposesLessonsForEmptyCourses()
+    [Fact]   // criterion 1 + 4, #159: live courses first, at most MaxOpen cases at once, never twice, never publishes
+    public async Task Agent_OpensLessonCasesForEmptyCourses()
     {
         var (db, runner, _) = Setup();
         db.Courses.AddRange(
@@ -56,47 +56,38 @@ public class ContentLessonsTests
 
         var run = await runner.RunOnceAsync(ContentAgent.Definition, "test");
 
-        var proposed = await db.Proposals.AsNoTracking().Where(p => p.Type == "course.lessons")
-            .Join(db.Courses, p => p.Target, c => c.Id.ToString(), (p, c) => c.Title).ToListAsync();
-        Assert.Equal(["Draft 1", "Draft 2", "Live 1", "Live 2", "Live 3"], proposed.Order());   // 3 live + the 2 oldest drafts
-        Assert.Equal(ContentAgent.PerRun, run!.Proposals);
-        Assert.Contains("2 more course(s) without lessons", run.Log);
-        Assert.All(await db.Courses.AsNoTracking().ToListAsync(), c => Assert.Contains(c.Status, new[] { "draft", "live", "retired" }));
+        Task<List<string>> Opened() => db.Cases.AsNoTracking().Where(c => c.About.StartsWith("course.lessons "))
+            .Select(c => c.Title).ToListAsync();
+        Assert.Equal(["Add draft lessons to an empty course: Live 1", "Add draft lessons to an empty course: Live 2"], (await Opened()).Order());
+        Assert.Equal(ContentAgent.MaxOpen, run!.Proposals);
+        Assert.Contains("5 more course(s) without lessons", run.Log);
         Assert.Equal(4, await db.Courses.CountAsync(c => c.Status == "draft"));   // nothing published
+        Assert.All(await db.Cases.ToListAsync(), c => Assert.Equal((StaffService.Content, CaseStage.WithDepartment), (c.Department, c.Stage)));
 
-        foreach (var p in db.Proposals) p.CreatedAt = p.CreatedAt.AddDays(-1);   // next morning: the day's cap (#136) starts again
-        await db.SaveChangesAsync();
-        var next = await runner.RunOnceAsync(ContentAgent.Definition, "test");   // the other 2, not the 5 again
+        Assert.Equal(0, (await runner.RunOnceAsync(ContentAgent.Definition, "test"))!.Proposals);   // 2 open: no more
+        var pieter = Cases.Agent("agent-content")!;
+        foreach (var id in await db.Cases.Select(c => c.Id).ToListAsync()) await Cases.CloseAsync(db, pieter, id, "Wrote the lessons.");
+        var next = await runner.RunOnceAsync(ContentAgent.Definition, "test");   // the next 2, not the closed ones again
         Assert.Equal(2, next!.Proposals);
+        Assert.Equal(4, (await Opened()).Distinct().Count());
     }
 
-    [Fact]   // criterion 2 + 3: approved = exactly those lessons, "being generated", totals follow; re-checked at approval
-    public async Task Approve_AddsExactlyTheProposedLessons_Once()
+    [Fact]   // #159: the case carries the outline as a suggestion for the Content agent; a course filled meanwhile gets none
+    public async Task Case_CarriesTheOutline_FilledCourseGetsNone()
     {
-        var (db, runner, approvals) = Setup();
+        var (db, runner, _) = Setup();
         var course = new Course { Title = "Agents 101", Status = "live", Level = CourseLevel.Beginner, VideoCount = 6, DurationMinutes = 30 };
-        var other = new Course { Title = "Filled meanwhile", Status = "draft", VideoCount = 2 };
-        db.Courses.AddRange(course, other);
+        var filled = new Course { Title = "Filled", Status = "draft", Videos = [new Video { Title = "By hand", Position = 1, DurationSeconds = 120 }] };
+        db.Courses.AddRange(course, filled);
         await db.SaveChangesAsync();
+
         await runner.RunOnceAsync(ContentAgent.Definition, "test");
-        var proposal = await db.Proposals.AsNoTracking().SingleAsync(p => p.Target == course.Id.ToString());
-        Assert.Equal(6, Approvals.Catalogue["course.lessons"].Details!(proposal).Count);   // Pieter sees every lesson
 
-        Assert.Null((await approvals.ApproveAsync(proposal.Id, Pieter)).Error);
-
-        var saved = await db.Courses.AsNoTracking().Include(c => c.Videos).SingleAsync(c => c.Id == course.Id);
-        Assert.Equal(ContentAgent.Outline(course).Select(l => l.Title), saved.Videos.OrderBy(v => v.Position).Select(v => v.Title));
-        Assert.All(saved.Videos, v => Assert.Equal(VideoStatus.BeingGenerated, v.Status));
-        Assert.Equal((6, 30, "live"), (saved.VideoCount, saved.DurationMinutes, saved.Status));
-        Assert.NotNull((await approvals.ApproveAsync(proposal.Id, Pieter)).Error);   // twice: nothing more
-        Assert.Equal(6, await db.Videos.CountAsync(v => v.CourseId == course.Id));
-
-        // Pieter added a lesson by hand before approving: the site re-checks and adds nothing
-        var late = await db.Proposals.AsNoTracking().SingleAsync(p => p.Target == other.Id.ToString());
-        db.Videos.Add(new Video { CourseId = other.Id, Title = "By hand", Position = 1, DurationSeconds = 120 });
-        await db.SaveChangesAsync();
-        Assert.Contains("has lessons already", (await approvals.ApproveAsync(late.Id, Pieter)).Error);
-        Assert.Equal(1, await db.Videos.CountAsync(v => v.CourseId == other.Id));
+        var c = await db.Cases.AsNoTracking().Include(c => c.Events).SingleAsync(c => c.About.StartsWith("course.lessons "));
+        Assert.Equal($"course.lessons {course.Id}", c.About);
+        Assert.Contains(db.Cases, x => x.About == $"course.publish {filled.Id}");   // its lessons are live: publish?
+        Assert.All(ContentAgent.Outline(course), l => Assert.Contains(l.Title, c.Events.Single().Text));
+        Assert.Empty(db.Proposals);
     }
 
     [Fact]   // criterion 1 (demo): a dry run runs the agent but proposes nothing; the log says what it would do
@@ -111,11 +102,12 @@ public class ContentLessonsTests
         Assert.StartsWith("Dry run: 1 handled", result.Done);
         Assert.Empty(db.Proposals);
         var run = await db.AgentRuns.AsNoTracking().SingleAsync();
-        Assert.Contains("Dry run, would propose course.lessons", run.Log);
+        Assert.Contains("Dry run, would open a case for Content", run.Log);
         Assert.Contains("[Welcome to Empty (6:00); Recap and next steps (6:00)]", run.Log);   // the lessons it would propose
         Assert.StartsWith(AgentRunner.DryRunTrigger, run.Trigger);
         Assert.Contains(db.AuditEntries, a => a.Action == "agent.dry-run");
-        Assert.Equal(1, (await runner.RunOnceAsync(ContentAgent.Definition, "schedule"))!.Proposals);   // the real run still proposes
+        Assert.Empty(db.Cases);
+        Assert.Equal(1, (await runner.RunOnceAsync(ContentAgent.Definition, "schedule"))!.Proposals);   // the real run opens the case
     }
 
     [Theory]   // criterion 2: the site's check refuses what doesn't fit the lesson rules

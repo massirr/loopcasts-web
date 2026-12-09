@@ -21,7 +21,7 @@ public static class SecurityAgent
         Owner: "Tom Verhaeghe",
         Instructions: "Every morning and whenever staff access changes, check who has access to the site and what happened in the audit log. Tell Tom and "
             + "Marieke about forgotten access, odd logins and old keys, one short line each with how serious it is. "
-            + "Propose an offboarding only for access that sits unused. Calm and plain, no alarm words.",
+            + "Put access that sits unused on the board for IT (an offboarding stays Marieke's). Calm and plain, no alarm words.",
         Trigger: new(DailyAt: new TimeOnly(7, 30), OnEvents: [StaffChanged]),   // before the office opens; #136: and at once
         Actions: ["staff.offboard"],
         Run: RunAsync);
@@ -162,9 +162,9 @@ public static class SecurityAgent
             ctx.Handled++;
             var line = $"[{f.Severity}] {f.Text}";
             if (f.Offboard is { } id)
-                line += asked.Contains(id) ? " (An offboarding waits in Approvals, or was declined this week.)"
-                    : (await ctx.ProposeAsync("staff.offboard", id, "", f.Text)).Error is { } refused ? $" (Not proposed: {refused})"
-                    : ctx.DryRun ? " (Dry run: an offboarding would be proposed.)" : " (Proposed: offboard; an Admin decides in Approvals.)";
+                line += asked.Contains(id) ? " (On the board for IT, or closed this week.)"
+                    : (await ctx.OpenCaseAsync("staff.offboard", id, "", f.Text)).Error is { } refused ? $" (No case: {refused})"
+                    : ctx.DryRun ? " (Dry run: a case for IT would be opened.)" : " (On the board for IT; an offboarding stays Marieke's, in People.)";
             ctx.Log(line);
             lines.Add(line);
         }
