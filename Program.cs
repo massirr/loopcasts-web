@@ -127,6 +127,13 @@ app.UseRateLimiter();      // after routing: the policy sits on the Contact page
 
 app.UseAuthentication();   // who are you? (reads the login cookie)
 app.UseAuthorization();    // are you allowed? (checks the AdminOnly policy)
+app.Use(async (context, next) =>   // #146: a staff member's request = "seen" (Admin › Office), at most once a minute
+{
+    if (StaffService.IsStaff(context.User) && context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value is { } id)
+        try { await StaffService.SeenAsync(context.RequestServices.GetRequiredService<AppDbContext>(), id, DateTime.UtcNow); }
+        catch (Exception ex) { app.Logger.LogWarning(ex, "Could not store last seen"); }   // never fails the request
+    await next();
+});
 
 app.MapStaticAssets();
 // Stripe calls this when a checkout session changes (endpoint set once in the Stripe dashboard). We only take the

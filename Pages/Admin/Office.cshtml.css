@@ -41,6 +41,10 @@
 .office ::deep .board-card .small { color: var(--ink-2); }
 .office ::deep .board-people { margin: 4px 0; color: var(--ink-2); }
 .office ::deep .board-people .chip { vertical-align: middle; }
+/* #146: online now = a green ring on the chip; the words "(online now)" / "(last seen …)" say it for everyone */
+.office ::deep .chip-online { outline: 2px solid var(--ok); outline-offset: 1px; }
+.office ::deep .seen { color: var(--ink-2); font-size: .8125rem; white-space: nowrap; }
+.office ::deep .lbl-people .seen { font-size: 11px; }   /* the 3D row label is narrow (one person, short words) */
 .office ::deep .board-more { margin: 6px 0 0; }
 @media (max-width: 720px) {
     .office ::deep .board, .office ::deep .board tbody, .office ::deep .board tr,

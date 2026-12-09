@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using LoopCastsWeb.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -85,6 +86,30 @@ public class StaffService
 
     public const string LastLoginClaim = "last_login";
 
+    /// #146: "last seen" for Admin › Office: any staff request, written at most once a minute per person; seen in the
+    /// last 5 minutes = online now.
+    public const string LastSeenClaim = "last_seen";
+    public static readonly TimeSpan SeenEvery = TimeSpan.FromMinutes(1), OnlineFor = TimeSpan.FromMinutes(5);
+    public static bool IsOnline(DateTime? lastSeen, DateTime nowUtc) => lastSeen is { } at && nowUtc - at < OnlineFor;
+    // ponytail: per app instance (F1 = one); scaled out, each instance writes once a minute, still bounded
+    private static readonly ConcurrentDictionary<string, DateTime> SeenWritten = new();
+
+    /// Stores "seen now" unless this person was stored less than a minute ago. Only the request that wins the
+    /// dictionary update writes, so two requests at once never add two rows.
+    public static async Task SeenAsync(AppDbContext db, string userId, DateTime nowUtc)
+    {
+        var mine = SeenWritten.TryGetValue(userId, out var last)
+            ? nowUtc - last >= SeenEvery && SeenWritten.TryUpdate(userId, nowUtc, last)
+            : SeenWritten.TryAdd(userId, nowUtc);
+        if (!mine) return;
+        var at = nowUtc.ToString("O");
+        if (await db.UserClaims.Where(c => c.UserId == userId && c.ClaimType == LastSeenClaim)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.ClaimValue, at)) > 0) return;
+        var claim = db.UserClaims.Add(new IdentityUserClaim<string> { UserId = userId, ClaimType = LastSeenClaim, ClaimValue = at });
+        try { await db.SaveChangesAsync(); }
+        finally { claim.State = EntityState.Detached; }   // the request's own context: a failed insert never rides along with the page's save
+    }
+
     private readonly UserManager<IdentityUser> _users;
     private readonly MemberService _members;
     private readonly AppDbContext _db;
@@ -96,7 +121,8 @@ public class StaffService
         _db = db;
     }
 
-    public record Person(IdentityUser User, string Name, List<string> Roles, DateTime? LastLogin, bool AccessOff, bool HasPassword);
+    public record Person(IdentityUser User, string Name, List<string> Roles, DateTime? LastLogin, bool AccessOff, bool HasPassword,
+        DateTime? LastSeen = null);
     public record Result(string? Error, string? SetupCode = null);
 
     /// Everyone with a staff role, Admins first. ponytail: a few queries per person; fine for a team of ~10.
@@ -110,10 +136,11 @@ public class StaffService
         foreach (var u in users.Values)
         {
             var roles = (await _users.GetRolesAsync(u)).Where(Roles.Contains).OrderBy(r => Array.IndexOf(Roles, r)).ToList();
-            var last = (await _users.GetClaimsAsync(u)).FirstOrDefault(c => c.Type == LastLoginClaim)?.Value;
-            people.Add(new(u, await CustomerData.NameAsync(_db, u.Email ?? ""), roles,
-                DateTime.TryParse(last, null, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null,
-                IsLockedOut(u), await _users.HasPasswordAsync(u)));
+            var claims = await _users.GetClaimsAsync(u);
+            DateTime? When(string type) => DateTime.TryParse(claims.FirstOrDefault(c => c.Type == type)?.Value, null,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null;
+            people.Add(new(u, await CustomerData.NameAsync(_db, u.Email ?? ""), roles, When(LastLoginClaim),
+                IsLockedOut(u), await _users.HasPasswordAsync(u), When(LastSeenClaim)));
         }
         return people.OrderBy(p => p.Roles.Contains(Admin) ? 0 : 1).ThenBy(p => p.Name).ToList();
     }

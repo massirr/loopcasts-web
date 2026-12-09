@@ -63,6 +63,26 @@ const forWhom = people => people.length ? ` for ${and(people)}` : '';   // nobod
 const waitText = (lane, c) => c.column === 'waiting' ? `Waits ${ago(c.since)}${forWhom(lane.people)}.` : `Open for ${ago(c.since)}.`;
 const ages = cards => cards.filter(c => c.since).map(c => ago(c.since));   // redraw exactly when a waiting time's text changes
 const time = iso => new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+// #146 (Admins only: the server sends no people to others): online now (seen in the last 5 minutes, the server
+// decides) or the time they were last seen. A time, not "3 min ago": the words only change when someone comes or goes
+// (no redraw or announcement every minute). The 3D row label is narrow: "online", "seen 14:05", "seen 08/12".
+const presence = name => state?.people?.find(x => x.name === name);
+const seenWords = (name, short = false) => {
+    const p = presence(name);
+    if (!p || (!p.online && !p.lastSeen)) return '';
+    if (p.online) return short ? 'online' : 'online now';
+    const at = new Date(p.lastSeen), today = at.toDateString() === new Date().toDateString();
+    const hm = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return short ? `seen ${today ? hm : at.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}`
+        : `last seen ${today ? hm : time(p.lastSeen)}`;
+};
+// a person: chip (green ring when online), name, and "(online now)" / "(last seen 14:05)" as text for everyone
+const person = (name, shown = name, short = false) => {
+    const c = chip(name), words = seenWords(name, short);
+    if (presence(name)?.online) c.classList.add('chip-online');
+    return [c, ' ', shown, words && el('span', { className: 'seen', textContent: ` (${words})` })];
+};
+const seenSig = names => names.map(n => `${n}:${seenWords(n)}`).join('|');
 
 // ---------- data ----------
 async function poll() {
@@ -133,7 +153,8 @@ function keepFocus(box, kids) {
 }
 
 function renderList() {
-    const sig = JSON.stringify([state.columns, state.lanes, ages(state.lanes.flatMap(l => l.cards))]);
+    const sig = JSON.stringify([state.columns, state.lanes, ages(state.lanes.flatMap(l => l.cards)),
+        seenSig(state.lanes.flatMap(l => l.people))]);
     if (sig === listSig) return;   // unchanged: keep the DOM (and the keyboard focus) as it is
     listSig = sig;
     const head = el('tr', {}, el('th', { scope: 'col', textContent: 'Department' }),
@@ -144,7 +165,7 @@ function renderList() {
         return el('tr', {},
             el('th', { scope: 'row' }, key, linkButton(lane.name, 'lane', lane.key),
                 lane.people.length > 0 && el('p', { className: 'board-people small' },
-                    ...lane.people.flatMap((n, i) => [i ? ', ' : '', chip(n), ' ', n])),
+                    ...lane.people.flatMap((n, i) => [i ? ', ' : '', ...person(n)])),
                 lane.agents.length > 0 && el('ul', { className: 'board-lights' },
                     ...lane.agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ' ', light(a))))),
             ...state.columns.map(col => {
@@ -183,7 +204,8 @@ function find() {
 function renderPanel() {
     if (!selected || !state) return;
     const thing = find();
-    const sig = JSON.stringify([selected, thing, ages(thing?.card ? [thing.card] : [])]);   // only what this panel shows
+    const sig = JSON.stringify([selected, thing, ages(thing?.card ? [thing.card] : []),   // only what this panel shows
+        selected.kind === 'lane' ? seenSig(thing?.people ?? []) : '']);
     if (sig === panelSig) return;   // aria-live: only announce real changes
     panelSig = sig;
     const kids = !thing ? [el('p', { textContent: 'This is no longer on the board.' })]
@@ -196,7 +218,7 @@ function lanePanel(lane) {
         .filter(([, n]) => n > 0).map(([c, n]) => `${c.name}: ${n}`);
     return [
         el('h3', { textContent: lane.name }),
-        lane.people.length > 0 && el('p', {}, 'In charge: ', ...lane.people.flatMap((n, i) => [i ? ', ' : '', chip(n), ' ', n]), '.'),
+        lane.people.length > 0 && el('p', {}, 'In charge: ', ...lane.people.flatMap((n, i) => [i ? ', ' : '', ...person(n)]), '.'),
         el('p', { textContent: counts.length ? counts.join(', ') : 'Nothing open, nothing done today.' }),
         lane.agents.length > 0 && el('ul', {}, ...lane.agents.map(a => el('li', {}, linkButton(a.name, 'agent', a.key), ': ', stateText(a)))),
         lane.link && el('p', {}, el('a', { href: lane.link, textContent: `Open ${pageName(lane.link)}` })),
@@ -338,11 +360,14 @@ async function start3d(first) {
 
     function update(prev, next) {
         for (const lane of next.lanes) {
-            const p = people[lane.key], sig = lane.people.join('|');
-            if (p && p.sig !== sig) {   // only when it changes (a new colleague, an offboarding)
+            const p = people[lane.key], sig = seenSig(lane.people);
+            if (p && p.sig !== sig) {   // only when it changes (a new colleague, an offboarding, someone comes or goes)
                 p.sig = sig;
-                const shown = lane.people.slice(0, 2), rest = lane.people.length - shown.length;   // the table lists them all
-                p.e.replaceChildren(...shown.flatMap((n, i) => [i ? ' ' : '', chip(n), ' ', firstName(n)]), rest > 0 ? ` +${rest}` : '');
+                // the table lists them all; #146: with presence (an Admin) the label has room for one, whoever is online first
+                const shown = !state?.people?.length ? lane.people.slice(0, 2)
+                    : [...lane.people].sort((a, b) => (presence(b)?.online ? 1 : 0) - (presence(a)?.online ? 1 : 0)).slice(0, 1);
+                const rest = lane.people.length - shown.length;
+                p.e.replaceChildren(...shown.flatMap((n, i) => [i ? ' ' : '', ...person(n, firstName(n), true)]), rest > 0 ? ` +${rest}` : '');
             }
         }
         // #136: a run takes milliseconds, a poll comes every 4 s: an agent that started a run since the last poll (or
