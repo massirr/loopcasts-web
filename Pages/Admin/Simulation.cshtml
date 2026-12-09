@@ -1,0 +1,92 @@
+@page
+@model LoopCastsWeb.Pages.Admin.SimulationModel
+@{
+    ViewData["Title"] = "Simulation";
+    string Time(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, Dashboard.Brussels).ToString("HH:mm");
+    var run = Model.Running;
+    var made = Model.Made;
+    string Pace(Simulation.Pace p) => $"{p} (a visitor every {Simulation.Every(p).TotalSeconds:0} s)";
+}
+
+<div class="page admin">
+
+    <header class="page-head">
+        <h1>Simulation</h1>
+        <p>Made-up customers order with the test payment, come back, ask questions (some angry) and log in, so the agents and the Office move by themselves in a demo.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    <div class="grid">
+        <section class="card" aria-labelledby="run-title">
+            @if (run is not null)
+            {
+                <div class="section-head">
+                    <h2 id="run-title">Running</h2>
+                    <p class="status status-warn">Until @Time(run.Until)</p>
+                </div>
+                <dl class="facts">
+                    <dt>Pace</dt><dd>@Pace(run.Pace)</dd>
+                    <dt>Started</dt><dd>@Time(run.StartedAt) by @run.By</dd>
+                    <dt>Visitors</dt><dd>@run.Steps</dd>
+                </dl>
+                <form method="post" asp-page-handler="Stop" class="card-foot">
+                    <button type="submit" class="btn-ink btn-small" data-busy-text="Stopping…">Stop now</button>
+                </form>
+            }
+            else
+            {
+                <h2 id="run-title">Start</h2>
+                <form method="post" asp-page-handler="Start" class="stack">
+                    <fieldset>
+                        <legend>Pace</legend>
+                        @foreach (var p in Enum.GetValues<Simulation.Pace>())
+                        {
+                            <label class="check"><input type="radio" name="pace" value="@p" checked="@(p == Simulation.Pace.Lively)" /> @Pace(p)</label>
+                        }
+                    </fieldset>
+                    <div class="field">
+                        <label for="minutes">Stops by itself after</label>
+                        <select id="minutes" name="minutes">
+                            @foreach (var m in Simulation.Minutes) { <option value="@m" selected="@(m == 10)">@m minutes</option> }
+                        </select>
+                    </div>
+                    <div><button type="submit" class="btn-ink" data-busy-text="Starting…">Start simulation</button></div>
+                </form>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="made-title">
+            <h2 id="made-title">What it made</h2>
+            <dl class="facts">
+                <dt>Orders</dt><dd>@made.Orders</dd>
+                <dt>Invoices</dt><dd>@made.Invoices (numbered @(Simulation.InvoicePrefix)…)</dd>
+                <dt>Tickets</dt><dd>@made.Tickets</dd>
+                <dt>Logins</dt><dd>@made.Logins</dd>
+            </dl>
+            <p class="small muted">Every made-up customer has an address at @Simulation.Domain. Finance, income and the accountant's CSV leave them out; no real mail goes to them.</p>
+            @if (made.Any)
+            {
+                @* two deliberate clicks, like Offboard on People *@
+                <details class="card-foot">
+                    <summary>Remove simulated data…</summary>
+                    <p class="small">Deletes every simulated order, invoice, account, ticket, login and the proposals about them. Real customers stay. The audit log keeps its lines.</p>
+                    <form method="post" asp-page-handler="Remove">
+                        <button type="submit" class="btn-danger btn-small" data-busy-text="Removing…">Remove simulated data</button>
+                    </form>
+                </details>
+            }
+        </section>
+    </div>
+
+    @if (Model.Recent.Count > 0)
+    {
+        <section class="section" aria-labelledby="recent-title">
+            <h2 id="recent-title">Last visitors</h2>
+            <ol class="card stack sim-log">
+                @foreach (var line in Model.Recent) { <li>@line</li> }
+            </ol>
+        </section>
+    }
+</div>

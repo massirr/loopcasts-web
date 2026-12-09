@@ -84,6 +84,8 @@ builder.Services.AddHostedService<ExpireAccountsService>();   // nightly: switch
 // #104: in-app agents (ADR 0006). The runner is ONE object (it knows which agent is running) and its own background loop.
 builder.Services.AddSingleton<LoopCastsWeb.Services.Agents.AgentRunner>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<LoopCastsWeb.Services.Agents.AgentRunner>());
+builder.Services.AddSingleton<Simulation>();   // #147: off until an Admin starts it
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Simulation>());
 builder.Services.AddScoped<LoopCastsWeb.Services.Agents.McpReader>();
 // Optional AI polish of agent texts (Anthropic:ApiKey in secrets; none = template text). Short timeout: agents don't wait long.
 builder.Services.AddHttpClient<LoopCastsWeb.Services.Agents.TextPolish>(client => client.Timeout = TimeSpan.FromSeconds(20));

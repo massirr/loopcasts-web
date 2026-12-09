@@ -102,7 +102,7 @@ public static class CustomerServiceAgent
             var (body, facts, next) = await DraftAsync(ctx, ticket, a);
             // the polish never writes about refunds: with a refund question the template stays as it is (it promises
             // nothing), and a polished text that brings up a refund by itself falls back to the template
-            var reply = a.Refund ? body + RefundLine : await ctx.TextAsync(body, 1500);
+            var reply = a.Refund ? body + RefundLine : Simulation.IsSimulated(ticket.Email) ? body : await ctx.TextAsync(body, 1500);   // #147: no AI call for a made-up ticket
             if (!a.Refund && RefundWords.Any(w => Has(reply.ToLowerInvariant(), w))) reply = body;
             await ctx.ProposeAsync("ticket.reply", ticket.Id.ToString(), JsonSerializer.Serialize(new Tickets.Draft(reply, next)),
                 $"{a.Words}. {facts}Then the ticket is {Tickets.Label(next)}.");

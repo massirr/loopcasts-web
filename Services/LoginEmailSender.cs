@@ -35,6 +35,11 @@ public class LoginEmailSender : IEmailSender
 
     public async Task SendEmailAsync(string email, string subject, string htmlMessage)
     {
+        if (Simulation.IsSimulated(email) && !Simulation.IsMailpit(_config))   // #147: never the live mail service
+        {
+            _logger.LogInformation("Login e-mail to a simulated address not sent: only Mailpit gets those");
+            return;
+        }
         (subject, htmlMessage) = InOurWords(subject, htmlMessage, await NoPasswordYetAsync(email));
         try
         {

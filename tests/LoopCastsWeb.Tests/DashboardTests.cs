@@ -142,7 +142,7 @@ public class DashboardTests
 
         var marieke = StaffService.NavigationFor(Marieke);
         Assert.Contains("Marketing", marieke.Select(g => g.Group));   // #87: the newsletter; Admin sees every page
-        Assert.Equal(14, marieke.Sum(g => g.Links.Length));   // + Office (#105), + Newsletter (#87)
+        Assert.Equal(15, marieke.Sum(g => g.Links.Length));   // + Office (#105), + Newsletter (#87), + Simulation (#147, Admin only)
         Assert.Empty(StaffService.NavigationFor(As(MemberService.MemberRole)));
     }
 

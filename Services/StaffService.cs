@@ -52,7 +52,8 @@ public class StaffService
     public record NavLink(string Page, string Text);
     public static readonly (string Group, NavLink[] Links)[] Navigation =
     [
-        ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents"), new("/Admin/Office", "Office")]),
+        ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents"), new("/Admin/Office", "Office"),
+            new("/Admin/Simulation", "Simulation")]),   // #147: Admin only (not in PageDepartments)
         ("Finance", [new("/Admin/Finance", "Income and Stripe"), new("/Admin/Invoices", "Invoices & accounts")]),
         ("Customers and support", [new("/Admin/Tickets", "Tickets"), new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),
         ("Content", [new("/Admin/Courses", "Courses")]),
