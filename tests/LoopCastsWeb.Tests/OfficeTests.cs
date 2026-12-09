@@ -315,6 +315,59 @@ public class OfficeTests
         Assert.Equal(["Lotte Janssens"], lane.People);
     }
 
+    [Fact]   // #145 criterion 1: Done shows the newest first (an item: its latest part), so the cap keeps what was just
+             // approved on the board for the arm to carry; red still first
+    public void Board_Done_NewestFirst_CapKeepsTheLatest()
+    {
+        List<(string, Office.Card)> cards = [.. Enumerable.Range(1, 10).Select(i => ("support", C($"ticket:{i}", "done") with { DoneAt = Now.AddMinutes(i) })),
+            ("support", C("ticket:2", "done") with { DoneAt = Now.AddHours(1) }), ("support", C("ticket:0", "done", failed: true) with { DoneAt = Now.AddHours(-5) })];
+        var lane = Office.Board(cards, [], _ => null)[0];
+        Assert.Equal(["ticket:0", "ticket:2", "ticket:10", "ticket:9", "ticket:8", "ticket:7", "ticket:6", "ticket:5"], lane.Cards.Select(c => c.Key));
+        Assert.Equal(3, lane.More["done"]);
+    }
+
+    [Fact]   // #145 criteria 1-3: approving keeps the card's key (the board sees it change column), and on a busy day it is
+             // first in Done instead of hidden in "N more"
+    public async Task Load_ApprovedCard_SameKey_FirstInDone()
+    {
+        var sp = await SeedAsync();
+        var db = sp.GetRequiredService<AppDbContext>();
+        for (var i = 0; i < Office.Cap; i++)   // a full Done cell: questions answered earlier today
+            db.Tickets.Add(new Ticket { Email = "c@example.com", Name = "C", Subject = "s", Status = TicketStatus.Waiting, CreatedAt = Now.AddDays(-1),
+                WaitingSince = Now.AddDays(-1), Messages = [new TicketMessage { FromStaff = true, Author = "Lotte", Body = "b", At = Now.AddHours(-2).AddMinutes(i) }] });
+        var ann = db.Tickets.Single(t => t.Subject == "Invoice?");
+        var reply = new Proposal { Type = "ticket.reply", Target = ann.Id.ToString(), Payload = "", Reason = "r", Department = StaffService.Support,
+            ProposedBy = "agent: Customer service agent", CreatedAt = Now.AddMinutes(-30), Status = ProposalStatus.Pending };
+        db.Proposals.Add(reply);
+        await db.SaveChangesAsync();
+        var office = sp.GetRequiredService<Office>();
+        Office.Lane Support(Office.View v) => v.Lanes.Single(l => l.Key == "support");
+        Assert.Equal("waiting", Support(await office.LoadAsync(As(StaffService.Support), Now)).Cards.Single(c => c.Key == $"ticket:{ann.Id}").Column);
+
+        (reply.Status, reply.DecidedAt, ann.Status) = (ProposalStatus.Approved, Now, TicketStatus.Waiting);   // what the approval does
+        ann.Messages.Add(new TicketMessage { FromStaff = true, Author = "Lotte", Body = "reply", At = Now });
+        await db.SaveChangesAsync();
+
+        var lane = Support(await office.LoadAsync(As(StaffService.Support), Now));
+        var done = lane.Cards.Where(c => c.Column == "done").ToList();
+        Assert.Equal(($"ticket:{ann.Id}", Office.Cap, 1), (done[0].Key, done.Count, lane.More["done"]));
+        Assert.Equal(DateTimeKind.Utc, done[0].DoneAt!.Value.Kind);   // the browser reads it as UTC
+    }
+
+    [Fact]   // #145 criteria 1, 2: approving on Admin › Approvals in the same tab reloads the board: the tab draws the board it
+             // left first, so the arm carries what changed meanwhile; per login (someone else in that tab starts fresh)
+    public void Arm_TabComesBack_CarriesWhatChangedMeanwhile()
+    {
+        var js = File.ReadAllText(Web("js", "office.js"));
+        Assert.Contains("try { s?.update(null, from ?? state); if (from) s?.update(from, state); } catch { s?.update(null, state); }", js);
+        Assert.Contains("sameKeys(saved.lanes, state.lanes) && sameKeys(saved.columns, state.columns)", js);   // saved before a deploy
+        Assert.Contains("loopcasts-office-board:${root.dataset.viewer}", js);
+        Assert.Contains("Date.now() - s.at < IDLE_MS", js);   // an old board: start from today's as it is
+        Assert.Contains("if (starting3d && !stage.hidden) save(state);", js);   // phones / reduced motion keep nothing
+        Assert.Contains("agents: s.agents.map(({ key, state, lastRunAt }) => ({ key, state, lastRunAt }))", js);   // no instructions or logs
+        Assert.Contains("data-viewer=", File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml")));
+    }
+
     [Fact]   // #129 criterion 4: the board is a table of the same rows and columns, filled from the JSON as text; phones and
              // reduced motion get only that table (no 3D stage)
     public void Page_ListIsTheBoard_StageHiddenOnPhones()
