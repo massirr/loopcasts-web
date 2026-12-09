@@ -1,0 +1,32 @@
+# #158, ADR 0009: the PRODUCTION n8n on the Hermes VM. Only on the VM, on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.vm.yml up -d        (docs/n8n.md §6)
+# Adds Caddy in front of n8n: automatic HTTPS on the VM's Azure DNS name, and ONLY /webhook/* is public (the e-mail
+# webhook, the chat). n8n's editor (5678) and Mailpit (8025) stay on 127.0.0.1: reach them through an SSH tunnel.
+# The VM's .env (chmod 600, never in git) holds LOOPCASTS_SECRET, LOOPCASTS_SITE_URL/PUBLIC_URL (the live site) and
+# LOOPCASTS_N8N_HOST (the DNS name).
+services:
+  n8n:
+    restart: unless-stopped
+    environment:
+      WEBHOOK_URL: https://${LOOPCASTS_N8N_HOST:?Set LOOPCASTS_N8N_HOST in .env}/   # the public address n8n shows
+      N8N_PROXY_HOPS: "1"                                                          # behind Caddy: trust one X-Forwarded-For
+  mailpit:
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"      # Let's Encrypt's check + redirect to https
+      - "443:443"
+    environment:
+      LOOPCASTS_N8N_HOST: ${LOOPCASTS_N8N_HOST}
+    volumes:
+      - ./n8n/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # the certificate survives a restart (Let's Encrypt limits new ones)
+      - caddy_config:/config
+    depends_on:
+      - n8n
+
+volumes:
+  caddy_data:
+  caddy_config:

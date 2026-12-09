@@ -1,0 +1,11 @@
+# #158 (ADR 0009): the only public door to n8n on the Hermes VM. Caddy gets the HTTPS certificate itself.
+# Public: /webhook/* = the site's e-mail webhook (checks X-LoopCasts-Secret) and the chat (/webhook/<id>/chat).
+# Everything else (the editor, /rest, /webhook-test) answers 404: use the SSH tunnel (docs/n8n.md §6).
+{$LOOPCASTS_N8N_HOST} {
+	handle /webhook/* {
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond 404
+	}
+}
