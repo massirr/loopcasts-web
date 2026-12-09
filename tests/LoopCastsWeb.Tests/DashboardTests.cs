@@ -106,7 +106,7 @@ public class DashboardTests
     {
         Assert.Empty((await Dashboard.LoadAsync(Pieter, Now)).Attention);   // nothing waiting → "All clear"
 
-        var course = new Course { Title = "MCP basics", Status = "draft" };
+        var course = new Course { Title = "MCP basics", Status = "draft", Videos = [new() { Title = "Intro", Position = 1, DurationSeconds = 300 }] };   // #148: publishable
         Db.Courses.Add(course);
         await Db.SaveChangesAsync();
         var proposal = (await _sp.GetRequiredService<Approvals>()

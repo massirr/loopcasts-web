@@ -72,6 +72,7 @@ public class CourseModel : PageModel
             foreach (var p in problems) ModelState.AddModelError($"Input.{p.Field}", p.Message);
             return Page();
         }
+        await Audit.WriteAsync(_db, Audit.Who(User), "course.changed", id.ToString(), $"Lesson \"{video.Title}\" added.");   // AddLessonAsync saved (shared with MCP)
         return Changed(id, $"Lesson \"{video.Title}\" added.");
     }
 
@@ -84,13 +85,22 @@ public class CourseModel : PageModel
             ModelState.AddModelError("Details", "Choose a level from the list.");
         if (status is null || !CourseCatalogue.CourseStatuses.Contains(status))
             ModelState.AddModelError("Details", "Choose a status from the list.");
+        else if (CourseCatalogue.CheckGoLive(Course, status) is { } notYet)   // #148
+            ModelState.AddModelError("Details", notYet);
         if (!ModelState.IsValid)
         {
             Input.Position = NextPosition();
             return Page();
         }
 
+        var changes = string.Join(", ", new[]
+        {
+            Course.Level != level ? $"level {Course.Level} → {level}" : null,
+            Course.Status != status ? $"status {Course.Status} → {status}" : null,
+        }.OfType<string>());
+        if (changes.Length == 0) return Changed(id, "Nothing changed.", raise: false);
         (Course.Level, Course.Status, Course.EditedInAdmin) = (level!.Value, status!, true);
+        Audited(id, changes);
         await _db.SaveChangesAsync();
         return Changed(id, status == "live" ? "Saved. The course is on the site now." : $"Saved. Status: {status}, not on the site.");
     }
@@ -100,11 +110,19 @@ public class CourseModel : PageModel
         if (!await LoadAsync(id)) return NotFound();
         var video = Course.Videos.FirstOrDefault(v => v.Id == videoId);   // only a lesson of THIS course
         if (video is null) return NotFound();
+        if (CourseCatalogue.CheckDelete(Course, video) is { } stays)   // #148
+        {
+            ModelState.Clear();   // the lesson form was not sent
+            ModelState.AddModelError("Details", stays);
+            Input.Position = NextPosition();
+            return Page();
+        }
 
         Course.Videos.Remove(video);
         _db.Videos.Remove(video);
         Course.EditedInAdmin = true;
         CourseCatalogue.Recalculate(Course);   // last lesson gone → totals unknown (null); the admin manages this course now
+        Audited(id, $"Lesson \"{video.Title}\" deleted.");
         await _db.SaveChangesAsync();
         return Changed(id, $"Lesson \"{video.Title}\" deleted.");
     }
@@ -119,13 +137,17 @@ public class CourseModel : PageModel
         if (video.Status == VideoStatus.Live) return Changed(id, $"Lesson \"{video.Title}\" was live already.", raise: false);
 
         (video.Status, Course.EditedInAdmin) = (VideoStatus.Live, true);
+        Audited(id, $"Lesson \"{video.Title}\" marked live.");
         await _db.SaveChangesAsync();
         var waiting = Course.Videos.Count(v => v.Status != VideoStatus.Live);
         return Changed(id, $"Lesson \"{video.Title}\" is live. " + (waiting > 0 ? $"{waiting} still being generated."
             : Course.Status == "draft" ? "Every lesson is live: the content agent checks if the course can be published." : "Every lesson is live."));
     }
 
-    private IActionResult Changed(int id, string message, bool raise = true)
+    // #148: every real change here is audited (who, which course, what), in the same save as the change
+    private void Audited(int id, string what) => Audit.Add(_db, Audit.Who(User), "course.changed", id.ToString(), what);
+
+    private IActionResult Changed(int id, string message, bool raise = true)   // raise = false: nothing changed
     {
         if (raise) _ = _agents?.Raise(ContentAgent.CourseChanged);
         Message = message;

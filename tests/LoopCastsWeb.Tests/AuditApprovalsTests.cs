@@ -22,7 +22,7 @@ public class AuditApprovalsTests
 
     private async Task<Course> Draft(string title = "MCP basics")
     {
-        var course = new Course { Title = title, Status = "draft" };
+        var course = new Course { Title = title, Status = "draft", Videos = [new() { Title = "Intro", Position = 1, DurationSeconds = 300 }] };   // #148: one live lesson
         Db.Courses.Add(course);
         await Db.SaveChangesAsync();
         return course;

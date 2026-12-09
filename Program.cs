@@ -108,6 +108,8 @@ using (var scope = app.Services.CreateScope())
     await CourseCsvImporter.SeedAsync(db, csvPath, logger);
     await AdminSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, logger);
     await McpScopes.RecordKeysAsync(db, app.Configuration);   // #101: MCP key ages (fingerprints only)
+    try { await CourseCatalogue.RetireEmptyTestCourseAsync(db); }   // #148: once on live, audited; never stops the start
+    catch (Exception ex) { logger.LogWarning(ex, "Could not retire the empty test course (#148)"); }
 
     // #60: outside Development no key means /Pay refuses payments (no mock). Say so once; never log the key itself.
     if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(app.Configuration["Stripe:SecretKey"]))

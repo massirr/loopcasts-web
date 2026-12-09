@@ -35,8 +35,7 @@ public class CoursesModel : PageModel
         [Required(ErrorMessage = "Give the course a title.")]
         [StringLength(120, ErrorMessage = "Keep the title under 120 characters.")]
         public string Title { get; set; } = "";
-        public CourseLevel Level { get; set; }
-        public string Status { get; set; } = "draft";
+        public CourseLevel Level { get; set; }   // #148: no status: a new course has no lessons, so it is a draft
     }
 
     public async Task OnGetAsync() => await LoadAsync();
@@ -61,7 +60,7 @@ public class CoursesModel : PageModel
     {
         // #84: the rules live in CourseCatalogue (shared with the MCP tools)
         var flagged = ModelState.Where(e => e.Value!.Errors.Count > 0).Select(e => e.Key).ToHashSet();   // by [Required] etc.
-        foreach (var p in await CourseCatalogue.CheckCourseAsync(_db, Input.Title, Input.Level, Input.Status))
+        foreach (var p in await CourseCatalogue.CheckCourseAsync(_db, Input.Title, Input.Level, "draft"))
             if (!flagged.Contains($"Input.{p.Field}"))
                 ModelState.AddModelError($"Input.{p.Field}", p.Message);
         if (!ModelState.IsValid)
@@ -70,7 +69,8 @@ public class CoursesModel : PageModel
             return Page();
         }
 
-        var course = (await CourseCatalogue.AddCourseAsync(_db, Input.Title, Input.Level, Input.Status)).Course!;
+        var course = (await CourseCatalogue.AddCourseAsync(_db, Input.Title, Input.Level, "draft")).Course!;
+        await Audit.WriteAsync(_db, Audit.Who(User), "course.added", course.Id.ToString(), $"\"{course.Title}\" ({course.Level}, {course.Status})");   // #148
         _ = _agents?.Raise(ContentAgent.CourseChanged);   // #136: no lessons yet → the content agent looks at once
         Message = $"Course \"{course.Title}\" added. Add its lessons below.";
         return RedirectToPage("/Admin/Course", new { id = course.Id });
