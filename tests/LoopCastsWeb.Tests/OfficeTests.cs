@@ -5,6 +5,7 @@ using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
 using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LoopCastsWeb.Tests;
@@ -366,6 +367,73 @@ public class OfficeTests
         Assert.Contains("if (starting3d && !stage.hidden) save(state);", js);   // phones / reduced motion keep nothing
         Assert.Contains("agents: s.agents.map(({ key, state, lastRunAt }) => ({ key, state, lastRunAt }))", js);   // no instructions or logs
         Assert.Contains("data-viewer=", File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml")));
+    }
+
+    [Fact]   // #146 criterion 3: "last seen" is written at most once a minute per person, one row each
+    public async Task Seen_WrittenAtMostOnceAMinute()
+    {
+        var sp = await SeedAsync();
+        var db = sp.GetRequiredService<AppDbContext>();
+        var lotte = (await sp.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("lotte@loopcasts.example"))!;
+        string? Stored() => db.UserClaims.AsNoTracking().SingleOrDefault(c => c.UserId == lotte.Id && c.ClaimType == StaffService.LastSeenClaim)?.ClaimValue;
+
+        await StaffService.SeenAsync(db, lotte.Id, Now);
+        await StaffService.SeenAsync(db, lotte.Id, Now.AddSeconds(59));   // every poll of an open Office tab: no write
+        Assert.Equal(Now.ToString("O"), Stored());
+        await StaffService.SeenAsync(db, lotte.Id, Now.AddMinutes(1));
+        Assert.Equal(Now.AddMinutes(1).ToString("O"), Stored());
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => StaffService.SeenAsync(db, lotte.Id, Now.AddMinutes(2.5))));   // at once: one write
+        Assert.Equal(Now.AddMinutes(2.5).ToString("O"), Stored());
+    }
+
+    [Fact]   // #146 criteria 1, 2, 5: online = seen in the last 5 minutes, else the time; access off isn't shown; no e-mails;
+             // only an Admin sees it (working-time data)
+    public async Task Load_People_OnlineOrLastSeen()
+    {
+        var sp = await SeedAsync();
+        var db = sp.GetRequiredService<AppDbContext>();
+        var users = sp.GetRequiredService<UserManager<IdentityUser>>();
+        async Task<string> Id(string mail) => (await users.FindByEmailAsync(mail))!.Id;
+        await StaffService.SeenAsync(db, await Id("lotte@loopcasts.example"), Now.AddMinutes(-4));
+        await StaffService.SeenAsync(db, await Id("pieter@loopcasts.example"), Now.AddHours(-3));
+        await sp.GetRequiredService<StaffService>().InviteAsync("Tom Verhaeghe", "tom@loopcasts.example", [StaffService.IT], "seed");
+        var tom = (await users.FindByEmailAsync("tom@loopcasts.example"))!;
+        await StaffService.SeenAsync(db, tom.Id, Now);
+        await sp.GetRequiredService<StaffService>().SetAccessAsync(tom.Id, false, As(StaffService.Admin));
+
+        Assert.Empty((await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now)).People);
+        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now);
+        Office.Presence P(string name) => view.People.Single(p => p.Name == name);
+        Assert.Equal((true, DateTimeKind.Utc), (P("Lotte Janssens").Online, P("Lotte Janssens").LastSeen!.Value.Kind));
+        Assert.Equal((false, Now.AddHours(-3)), (P("Pieter Claes").Online, P("Pieter Claes").LastSeen));
+        Assert.Equal((false, (DateTime?)null), (P("Marieke De Smet").Online, P("Marieke De Smet").LastSeen));   // never: nothing
+        Assert.DoesNotContain(view.People, p => p.Name == "Tom Verhaeghe");   // access off: not in charge, not shown
+        Assert.False(StaffService.IsOnline(Now.AddMinutes(-5), Now));
+        Assert.DoesNotContain("@", JsonSerializer.Serialize(view.People));
+    }
+
+    [Fact]   // #146 review: a failed write (here: no such login) never stays tracked in the request's own context
+    public async Task Seen_FailedWrite_LeavesNothingTracked()
+    {
+        var sp = await SeedAsync();
+        var db = sp.GetRequiredService<AppDbContext>();
+        await Assert.ThrowsAnyAsync<DbUpdateException>(() => StaffService.SeenAsync(db, $"gone-{Guid.NewGuid()}", Now));
+        Assert.DoesNotContain(db.ChangeTracker.Entries(), e => e.State == EntityState.Added);
+    }
+
+    [Fact]   // #146 criteria 3, 4: every staff request marks them seen (after authorization, never failing it); the table,
+             // the row panel and the 3D row labels show the same words
+    public void Seen_OnEveryStaffRequest_ShownInListAnd3D()
+    {
+        var program = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Program.cs"));
+        Assert.True(program.IndexOf("app.UseAuthorization();", StringComparison.Ordinal) < program.IndexOf("StaffService.SeenAsync(", StringComparison.Ordinal));
+        Assert.Contains("StaffService.IsStaff(context.User)", program);   // customers aren't tracked
+        var js = File.ReadAllText(Web("js", "office.js"));
+        Assert.Contains("...lane.people.flatMap((n, i) => [i ? ', ' : '', ...person(n)])),", js);         // the table
+        Assert.Contains("'In charge: ', ...lane.people.flatMap((n, i) => [i ? ', ' : '', ...person(n)])", js);   // the row panel
+        Assert.Contains("...person(n, firstName(n), true)", js);   // the 3D row label (short words: it is narrow)
+        Assert.Contains("(presence(b)?.online ? 1 : 0) - (presence(a)?.online ? 1 : 0)).slice(0, 1)", js);   // room for one: online first
+        Assert.Contains("seenSig(state.lanes.flatMap(l => l.people))", js);   // the table redraws when someone comes or goes
     }
 
     [Fact]   // #129 criterion 4: the board is a table of the same rows and columns, filled from the JSON as text; phones and

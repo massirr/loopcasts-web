@@ -15,7 +15,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Review feedback 09/12** (checklist on #103): #141-#148 in order. Done: **#141** one login per handbook person
   (`StaffService.MergeAsync` at start-up); **#142** login "New here?" card (`ForgotPassword?first=1`); **#143** n8n
   reports to the site named in the event, silent a minute = failed; **#144** `.card-foot` (one rule in `site.css`);
-  **#145** the arm carries approved cards (saved board per tab, Done newest first). Next: #146.
+  **#145** the arm carries approved cards (saved board per tab, Done newest first); **#146** Office shows who is
+  online / last seen (Admins only, claim `last_seen`). Next: #147.
 - #103 phases done (#138 last). Demo: Admin › Office: a course in Agent working, "publish?" in Waiting; approve it.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
