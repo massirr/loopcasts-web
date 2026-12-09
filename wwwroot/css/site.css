@@ -36,7 +36,7 @@ main { flex: 1; }
 h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height: 1.15; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 h2 { font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
-h3 { font-size: 1.05rem; }
+h3, .h3 { font-size: 1.05rem; }   /* .h3: a section heading that must stay an h2 (#142) */
 p { margin: 0; }
 a { color: var(--enamel); text-underline-offset: 2px; }
 a:hover { color: var(--ink); }

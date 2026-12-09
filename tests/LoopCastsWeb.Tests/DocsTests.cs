@@ -72,4 +72,14 @@ public class DocsTests
 
         Assert.True(unticked.Count == 0, $"Tick the criteria (skill spec-close) in: {string.Join(", ", unticked)}");
     }
+
+    [Fact]   // #142: someone new finds the way in on the login page; there is still no free sign-up
+    public void LoginPage_OffersBothWaysIn_RegisterStaysAdminOnly()
+    {
+        var login = File.ReadAllText(Path.Combine(Root, "Areas/Identity/Pages/Account/Login.cshtml"));
+        Assert.Contains("asp-page=\"/Pricing\"", login);                  // new customer: the account comes with the payment
+        Assert.Contains("asp-route-first=\"1\">Set your password", login);   // invited staff / paid, no password yet
+        Assert.Contains("AuthorizeAreaPage(\"Identity\", \"/Account/Register\", \"AdminOnly\")",
+            File.ReadAllText(Path.Combine(Root, "Program.cs")));
+    }
 }

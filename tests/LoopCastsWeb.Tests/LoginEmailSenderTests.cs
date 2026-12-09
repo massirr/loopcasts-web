@@ -3,6 +3,8 @@ using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text;
 using LoopCastsWeb.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Configuration;
@@ -121,6 +123,51 @@ public class LoginEmailSenderTests
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();   // nobody listens there now → "connection refused", like Mailpit stopped
         return port;
+    }
+
+    // #142: a login that never chose a password (invited staff, a customer who paid) gets "Set your password",
+    // never "a new password"; a login with a password gets the usual mail. The page answers the same for both.
+    [Theory]
+    [InlineData(false, "Subject: Set your LoopCasts password")]
+    [InlineData(true, "Subject: Choose a new LoopCasts password")]
+    public async Task ResetLink_WordedByWhetherThereIsAPassword(bool hasPassword, string expected)
+    {
+        using var smtp = new FakeSmtp();
+        var services = TestDb.Services();
+        var users = services.GetRequiredService<UserManager<IdentityUser>>();
+        var user = new IdentityUser { UserName = "new@example.com", Email = "new@example.com", EmailConfirmed = true };
+        await (hasPassword ? users.CreateAsync(user, "A-strong-pass-1!") : users.CreateAsync(user));
+        var (sender, http, _) = Sender(smtp.Port);
+        http.RequestServices = services;
+
+        await sender.SendEmailAsync("new@example.com", "Reset your password", IdentityReset);
+
+        Assert.Contains(expected, await smtp.Received);
+    }
+
+    [Fact]   // #142 review: the account lookup failing never stops the mail; the usual words go out
+    public async Task ResetLink_LookupFails_UsualMailStillSent()
+    {
+        using var smtp = new FakeSmtp();
+        var services = TestDb.Services();
+        Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.CloseConnection(services.GetRequiredService<LoopCastsWeb.Data.AppDbContext>().Database);   // in-memory db gone
+        var (sender, http, _) = Sender(smtp.Port);
+        http.RequestServices = services;
+
+        await sender.SendEmailAsync("new@example.com", "Reset your password", IdentityReset);
+
+        Assert.Contains("Subject: Choose a new LoopCasts password", await smtp.Received);
+    }
+
+    [Fact]   // #142: the first-password mail keeps the link and never says "forgot" or "new password"
+    public void FirstPassword_InOurWords_NoForgotWording()
+    {
+        var (subject, html) = Sender(0).Sender.InOurWords("Reset your password", IdentityReset, firstPassword: true);
+
+        Assert.Equal("Set your LoopCasts password", subject);
+        Assert.Contains("https://shop.test/reset?code=abc", html);
+        Assert.DoesNotContain("forgot", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("new password", html, StringComparison.OrdinalIgnoreCase);
     }
 
     private class NoTempDataStore : ITempDataProvider
