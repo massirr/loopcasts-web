@@ -34,9 +34,9 @@ public class Office
     public record Column(string Key, string Name);
     public record Light(string Key, string Name, string State);   // an agent: running / failing / paused / idle
     /// #134: Since = since when it waits (UTC; a ticket: the customer's last message, a proposal: when it was made);
-    /// Late = waiting longer than Approvals.LateAfter.
+    /// Late = waiting longer than Approvals.LateAfter. #145: DoneAt = when it was done (a decision, an answer, a send).
     public record Card(string Key, string Label, string Column, bool Failed, string Detail, string? Link,
-        DateTime? Since = null, bool Late = false);
+        DateTime? Since = null, bool Late = false, DateTime? DoneAt = null);
     /// #134: People = who is in charge of the row (its department's staff; none of its own = the Admins).
     public record Lane(string Key, string Name, string? Link, List<Light> Agents, List<Card> Cards, Dictionary<string, int> More,
         List<string> People);
@@ -61,11 +61,13 @@ public class Office
                 .GroupBy(c => c.Key).Select(g =>
                 {
                     // the item waits since its earliest part (a ticket's customer, before the draft for it was made)
-                    var top = g.MinBy(c => Array.IndexOf(order, c.Column))! with { Since = g.Min(c => c.Since), Late = g.Any(c => c.Late) };
+                    var top = g.MinBy(c => Array.IndexOf(order, c.Column))! with { Since = g.Min(c => c.Since), Late = g.Any(c => c.Late),
+                        DoneAt = g.Max(c => c.DoneAt) };
                     return g.FirstOrDefault(c => c.Failed) is { } bad ? top with { Failed = true, Detail = bad.Detail } : top;
                 })
-                // red first, then what waits longest (#134): the cap never hides a failure or the oldest (stable: else source order)
-                .OrderByDescending(c => c.Failed).ThenBy(c => c.Since ?? DateTime.MaxValue)
+                // red first, then what waits longest (#134): the cap never hides a failure or the oldest; Done: the newest
+                // first (#145), so what was just approved is on the board for the arm to carry (stable: else source order)
+                .OrderByDescending(c => c.Failed).ThenBy(c => c.Since ?? DateTime.MaxValue).ThenByDescending(c => c.DoneAt)
                 .GroupBy(c => c.Column).ToList();
             return new Lane(r.Key, r.Name, r.Page is { } page ? link(page) : null, agents,
                 cells.SelectMany(g => g.Take(Cap)).ToList(), cells.Where(g => g.Count() > Cap).ToDictionary(g => g.Key, g => g.Count() - Cap),
@@ -134,11 +136,12 @@ public class Office
         var since = Schedule.StartUtc(Schedule.Today(nowUtc));
         var cards = new List<(string Lane, Card Card)>();
         // SQLite gives times back without "UTC" on them: say so, or a browser reads them as local time
-        Card New(string key, string label, string column, bool failed, string detail, string? link, DateTime? waiting) =>
-            new(key, label, column, failed, detail, link, waiting is { } w ? DateTime.SpecifyKind(w, DateTimeKind.Utc) : null,
-                waiting is { } x && Approvals.IsLate(x, nowUtc));
-        void Add(string lane, string key, string label, string column, string detail, string? page, bool failed = false, DateTime? waiting = null) =>
-            cards.Add((lane, New(key, label, column, failed, detail, LinkFor(user, page), waiting)));
+        static DateTime? Utc(DateTime? at) => at is { } t ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : null;
+        Card New(string key, string label, string column, bool failed, string detail, string? link, DateTime? waiting, DateTime? done = null) =>
+            new(key, label, column, failed, detail, link, Utc(waiting), waiting is { } x && Approvals.IsLate(x, nowUtc), Utc(done));
+        void Add(string lane, string key, string label, string column, string detail, string? page, bool failed = false,
+            DateTime? waiting = null, DateTime? done = null) =>
+            cards.Add((lane, New(key, label, column, failed, detail, LinkFor(user, page), waiting, done)));
 
         // Support: a new question is To do, unless the support rules say a person must answer it (#98: no draft then)
         foreach (var t in await _db.Tickets.AsNoTracking().Include(t => t.Messages).Where(t => t.Status == TicketStatus.New)
@@ -148,8 +151,9 @@ public class Office
             Add("support", $"ticket:{t.Id}", t.Reference, why is null ? "todo" : "waiting",
                 why is null ? "New question" : $"Needs a person: {why}", $"/Admin/Ticket?id={t.Id}", waiting: t.WaitingSince);
         }
-        foreach (var t in await _db.Tickets.Where(t => t.Messages.Any(m => m.FromStaff && m.At >= since)).Select(t => new Ticket { Id = t.Id }).ToListAsync())
-            Add("support", $"ticket:{t.Id}", t.Reference, "done", "Answered today", $"/Admin/Ticket?id={t.Id}");
+        foreach (var t in await _db.Tickets.Where(t => t.Messages.Any(m => m.FromStaff && m.At >= since))
+                     .Select(t => new { t.Id, At = t.Messages.Where(m => m.FromStaff).Max(m => m.At) }).ToListAsync())
+            Add("support", $"ticket:{t.Id}", new Ticket { Id = t.Id }.Reference, "done", "Answered today", $"/Admin/Ticket?id={t.Id}", done: t.At);
 
         foreach (var c in await CourseCatalogue.WithoutLessons(_db.Courses).Select(c => new { c.Id, c.Title }).ToListAsync())
             Add("content", $"course:{c.Id}", c.Title, "todo", "No lessons yet", $"/Admin/Course?id={c.Id}");
@@ -177,7 +181,7 @@ public class Office
         foreach (var sent in await _db.SentNewsletters.AsNoTracking().Where(n => n.SentAt >= since).Select(n => n.SentAt).ToListAsync())
         {
             var month = Schedule.Today(sent).ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            Add("marketing", $"newsletter:{month}", $"Newsletter {month}", "done", "Sent today", "/Admin/Newsletter");
+            Add("marketing", $"newsletter:{month}", $"Newsletter {month}", "done", "Sent today", "/Admin/Newsletter", done: sent);
         }
 
         // Proposals: pending = waiting for a human; decided today = done; a failed approval stays red in Waiting, an
@@ -219,7 +223,7 @@ public class Office
             // waiting for a person: a pending one since it was made, a failed one since it failed (#134)
             var waiting = column != "waiting" ? (DateTime?)null : p.Status == ProposalStatus.Pending ? p.CreatedAt : p.DecidedAt;
             cards.Add((RowOf(p.Department), New(key, label, column, failed, detail,
-                Approvals.MayDecide(user, p) ? LinkFor(user, "/Admin/Approvals") : null, waiting)));   // their inbox only lists their own
+                Approvals.MayDecide(user, p) ? LinkFor(user, "/Admin/Approvals") : null, waiting, column == "done" ? p.DecidedAt : null)));   // their inbox only lists their own
         }
         return cards;
     }

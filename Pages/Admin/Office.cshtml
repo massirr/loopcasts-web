@@ -10,7 +10,9 @@
         <p>Every department, its agents and what waits for a person, live. Click a card, a row or an agent to see more.</p>
     </header>
 
-    <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")">
+    @* #145: the saved board (office.js) belongs to whoever is logged in: someone else in the same tab starts fresh *@
+    <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")"
+         data-viewer="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
         <div class="office-stage" id="office-stage" aria-hidden="true">
             <p class="small muted office-loading" id="office-loading">Loading the board…</p>
             <div class="office-labels" id="office-labels"></div>

@@ -20,6 +20,24 @@ const WORDS = { running: 'working', failing: 'failed on its last run', paused: '
 let state = null, listSig = '', panelSig = '', selected = null, timer = null, scene3d = null, starting3d = null;
 let ended = false, lastActive = Date.now();
 
+// #145: approving happens on Admin › Approvals, often in this same tab. Coming back loads the page fresh, so this tab
+// keeps the board it last drew (sessionStorage: this tab only) and draws that first: the arm then carries what changed
+// meanwhile. Older than the idle pause: start from today's board as it is. Only what the 3D board needs is kept (no
+// agent instructions or logs), only while the 3D board shows, and another login's board in this tab is removed.
+const SAVED = `loopcasts-office-board:${root.dataset.viewer}`;   // per login (a shared computer)
+const saved = (() => {
+    try {
+        for (const k of Object.keys(sessionStorage)) if (k.startsWith('loopcasts-office-board:') && k !== SAVED) sessionStorage.removeItem(k);
+        const s = JSON.parse(sessionStorage.getItem(SAVED));
+        return s && Date.now() - s.at < IDLE_MS ? s.state : null;
+    } catch { return null; }
+})();
+const save = s => {
+    const board = { columns: s.columns, lanes: s.lanes, agents: s.agents.map(({ key, state, lastRunAt }) => ({ key, state, lastRunAt })) };
+    try { sessionStorage.setItem(SAVED, JSON.stringify({ at: Date.now(), state: board })); } catch { /* full or blocked: no carry after a reload */ }
+};
+const sameKeys = (a, b) => a.map(x => x.key).join() === b.map(x => x.key).join();
+
 const el = (tag, props = {}, ...kids) => {
     const e = Object.assign(document.createElement(tag), props);
     e.append(...kids.filter(k => k !== null && k !== undefined && k !== false));
@@ -68,9 +86,15 @@ async function poll() {
         renderPanel();
         // the stage shows (wide screen, motion allowed): load three.js now, not before, so the list never waits for it
         if (!starting3d && getComputedStyle(stage).display !== 'none')
-            starting3d = start3d(state).then(s => { scene3d = s; s?.update(null, state); })
+            starting3d = start3d(state).then(s => {
+                scene3d = s;
+                // #145: a board saved before a deploy (other rows or columns) or one that fails to draw: today's as it is
+                const from = saved && sameKeys(saved.lanes, state.lanes) && sameKeys(saved.columns, state.columns) ? saved : null;
+                try { s?.update(null, from ?? state); if (from) s?.update(from, state); } catch { s?.update(null, state); }
+            })
                 .catch(() => { stage.hidden = true; })   // no three.js, no WebGL or a first draw that fails: the table stays
                 .finally(() => document.getElementById('office-loading')?.remove());
+        if (starting3d && !stage.hidden) save(state);   // only the 3D board carries cards; the table needs no "before"
         scene3d?.update(prev, state);
         updated.textContent = `Updated at ${new Date().toLocaleTimeString('en-GB')}. Refreshes every few seconds.`;
     } catch {

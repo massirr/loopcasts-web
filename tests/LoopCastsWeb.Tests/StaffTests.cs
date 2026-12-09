@@ -288,7 +288,7 @@ public class StaffTests
 
         await Seed(SeedAdmins("tom@loopcasts.test"));
 
-        Assert.Empty((await Users.GetRolesAsync(tom)).Where(StaffService.Roles.Contains));
+        Assert.DoesNotContain(await Users.GetRolesAsync(tom), StaffService.Roles.Contains);
         Assert.True(await Users.IsLockedOutAsync(tom));
     }
 
