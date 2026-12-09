@@ -16,7 +16,8 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AddFolderApplicationModelConvention("/Admin", page => page.Filters.Add(
         new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
             .RequireRole(StaffService.RolesFor(page.ViewEnginePath)).Build())));
-    // Only admins may create new accounts (no public sign-up for staff logins)
+    // Only admins may open the old sign-up page (#167: our own RegisterModel sends them to People › Invite; Identity
+    // UI's model had [AllowAnonymous], which beat this line). Tested through the real app: RegisterPageTests.
     options.Conventions.AuthorizeAreaPage("Identity", "/Account/Register", "AdminOnly");
 });
 builder.Services.AddDbContext<AppDbContext>
@@ -107,6 +108,8 @@ using (var scope = app.Services.CreateScope())
     var csvPath = Path.Combine(app.Environment.ContentRootPath, "Data", "Seed", "course-catalogue.csv");
     await CourseCsvImporter.SeedAsync(db, csvPath, logger);
     await AdminSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, logger);
+    if (await StaffService.UnlockedWithoutRoleAsync(db, DateTimeOffset.UtcNow) is > 0 and var roleless)   // #167: a count only
+        logger.LogWarning("{Count} login(s) can sign in without any role (the old open sign-up page made such logins)", roleless);
     await McpScopes.RecordKeysAsync(db, app.Configuration);   // #101: MCP key ages (fingerprints only)
     try { await CourseCatalogue.RetireEmptyTestCourseAsync(db); }   // #148: once on live, audited; never stops the start
     catch (Exception ex) { logger.LogWarning(ex, "Could not retire the empty test course (#148)"); }

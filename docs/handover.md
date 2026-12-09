@@ -11,13 +11,11 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **MCP server** `/mcp` (#84, #93, docs/mcp.md): a key per client (`Mcp:Clients:<scope>:Key`, `-` → `_`), own tools
   only, changes = proposals. Only `content` has a key (local + Azure); Claude Desktop: `loopcasts-local` / `-live`.
 
-## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
-- **Review feedback 09/12** (#103 checklist, all done): **#141** one login per handbook person (`MergeAsync`); **#142**
-  "New here?" login card; **#143** n8n reports to the site in the event; **#144** `.card-foot`; **#145** the arm carries
-  approved cards; **#146** Office online/last seen (Admins); **#147** Admin › Simulation (ADR 0007, `@simulated.invalid`,
-  `SIM-` invoices, auto-stop; on live only while demoing, then Remove); **#148** live needs a live lesson (`CheckGoLive`),
-  course changes audited, course 61 retired at start-up (delete `RetireEmptyTestCourseAsync` after). Demo: Simulation
-  on, Office fills; a course in Agent working, "publish?" in Waiting; approve it.
+## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009 planned). Order: #167 → #157 → #158 → #159
+→ #160 → #161 → #162 → #163 → #164 → #165 → #166. Hermes agents act through the site's MCP; Marieke approves only
+refunds, discounts and promises. Freeze 27/12. Done: **#167** sign-up page AdminOnly (own `RegisterModel`; HTTP tests
+via `AppHost` = the real app in memory; start-up warning counts unlocked logins without a role).
+- Done before (#103, 02-09/12): #141-#148 (one login per person, Office online, Simulation ADR 0007, `CheckGoLive`).
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in

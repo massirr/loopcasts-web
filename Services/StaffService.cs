@@ -95,6 +95,14 @@ public class StaffService
     // ponytail: per app instance (F1 = one); scaled out, each instance writes once a minute, still bounded
     private static readonly ConcurrentDictionary<string, DateTime> SeenWritten = new();
 
+    /// #167: logins that can sign in but have no role at all (no department, not a customer). The open sign-up page made
+    /// such logins; offboarded staff have no role either but are locked, so they don't count. Logged at every start.
+    public static async Task<int> UnlockedWithoutRoleAsync(AppDbContext db, DateTimeOffset now)
+    {
+        var lockouts = await db.Users.Where(u => !db.UserRoles.Any(r => r.UserId == u.Id)).Select(u => u.LockoutEnd).ToListAsync();
+        return lockouts.Count(end => end is null || end <= now);   // client side: SQLite can't compare DateTimeOffset
+    }
+
     /// Stores "seen now" unless this person was stored less than a minute ago. Only the request that wins the
     /// dictionary update writes, so two requests at once never add two rows.
     public static async Task SeenAsync(AppDbContext db, string userId, DateTime nowUtc)
