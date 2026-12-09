@@ -82,7 +82,7 @@ expect 401 for about a minute.
 
 ## Connect n8n (MCP Client Tool)
 In an AI Agent node: add the tool **MCP Client Tool** → Endpoint `https://loopcasts-koze.azurewebsites.net/mcp`
-(or the local URL through Tailscale, docs/n8n.md), Server Transport **HTTP Streamable**, Authentication **Header
+(or a local URL through a tunnel), Server Transport **HTTP Streamable**, Authentication **Header
 Auth** with name `X-LoopCasts-Mcp-Key` and the client's key as value (an n8n credential, never in the workflow).
 Tools to include: **All** (the server only offers this client's tools anyway).
 
