@@ -94,6 +94,33 @@ public static partial class CourseCatalogue
     // #84: adding a course or lesson, shared by Admin → Courses and the MCP tools. Check* only reports problems
     // (the admin page shows them next to the fields); Add* checks again and saves.
     public record Problem(string Field, string Message);
+
+    /// #148: a course goes live only with at least one live lesson, whichever way (Admin › Courses and Course, the
+    /// publish approval, an MCP proposal), so customers never see an empty course. Only the STEP to live: a course that
+    /// is live already (the imported ones without lessons) stays live. The course must be loaded with its Videos.
+    public const string NeedsALesson = "A course goes live only with at least one live lesson. Add a lesson (or mark one live) first.";
+    public static string? CheckGoLive(Course course, string? status) =>
+        status != "live" || course.Status == "live" || course.Videos.Any(v => v.Status == VideoStatus.Live) ? null : NeedsALesson;
+
+    /// #148, the same rule the other way: the last live lesson of a live course can't go, or the course is empty again.
+    public static string? CheckDelete(Course course, Video lesson) =>
+        course.Status == "live" && lesson.Status == VideoStatus.Live && !course.Videos.Any(v => v != lesson && v.Status == VideoStatus.Live)
+            ? $"\"{lesson.Title}\" is the last live lesson of a live course. Set the course to draft first, or add another lesson."
+            : null;
+
+    /// #148, once on the live site (idempotent, audited): course 61, a test course that went live without lessons
+    /// before the rule existed, is retired. Anywhere else (another title, lessons, not live) it does nothing.
+    /// ponytail: a one-time fix; delete it once the audit log on live shows the line.
+    public static async Task<bool> RetireEmptyTestCourseAsync(AppDbContext db)
+    {
+        var course = await db.Courses.Include(c => c.Videos).FirstOrDefaultAsync(c => c.Id == 61 && c.Status == "live");
+        if (course is null || course.Videos.Count > 0 || !course.Title.Trim().Equals("jhbjhb", StringComparison.OrdinalIgnoreCase))
+            return false;
+        (course.Status, course.EditedInAdmin) = ("retired", true);
+        Audit.Add(db, "system", "course.changed", "61", "status live → retired (#148: a test course without lessons)");
+        await db.SaveChangesAsync();
+        return true;
+    }
     public record LessonInput(string? Title, int Position, string? Duration, string? Chapters, VideoStatus Status);
 
     public static async Task<List<Problem>> CheckCourseAsync(AppDbContext db, string? title, CourseLevel? level, string? status)
@@ -104,6 +131,7 @@ public static partial class CourseCatalogue
         else if (title.Length > 120) problems.Add(new("Title", "Keep the title under 120 characters."));
         if (level is null || !Enum.IsDefined(level.Value)) problems.Add(new("Level", "Choose a level: Beginner, Intermediate or Advanced."));
         if (status is null || !CourseStatuses.Contains(status)) problems.Add(new("Status", "Choose a status: draft, live or retired."));
+        else if (CheckGoLive(new Course { Title = title }, status) is { } notYet) problems.Add(new("Status", notYet));   // new = no lessons
         // Same title check as the catalogue import: case and spaces don't count
         var key = title.ToLowerInvariant();
         if (title.Length > 0 && (await db.Courses.Select(c => c.Title).ToListAsync()).Any(t => t.Trim().ToLowerInvariant() == key))

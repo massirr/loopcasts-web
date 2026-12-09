@@ -61,7 +61,7 @@ public class AdminCoursesTests
     [Fact]
     public async Task DeleteLastLesson_TotalsNoLongerStale()
     {
-        var course = await NewCourse();
+        var course = await NewCourse("draft");   // #148: a live course keeps its last live lesson
         await Page(new() { Title = "Intro", Position = 1, Duration = "05:30" }).OnPostAddAsync(course.Id);
 
         await Page(new()).OnPostDeleteAsync(course.Id, (await Db.Videos.SingleAsync()).Id);
@@ -100,9 +100,9 @@ public class AdminCoursesTests
         public void SaveTempData(HttpContext context, IDictionary<string, object> values) { }
     }
 
-    private async Task<Course> NewCourse()
+    private async Task<Course> NewCourse(string status = "live")
     {
-        var course = new Course { Title = "n8n basics", Status = "live", VideoCount = 12, DurationMinutes = 80 };
+        var course = new Course { Title = "n8n basics", Status = status, VideoCount = 12, DurationMinutes = 80 };
         Db.Courses.Add(course);
         await Db.SaveChangesAsync();
         return course;
@@ -187,7 +187,7 @@ public class AdminCoursesTests
     [InlineData("retired", false)]
     public async Task Details_Status_ShowsOrHidesOnCoursesPage(string status, bool shown)
     {
-        var course = new Course { Title = "New in admin", Status = "draft", Level = CourseLevel.Beginner };
+        var course = new Course { Title = "New in admin", Status = "draft", Level = CourseLevel.Beginner, Videos = [new() { Title = "Intro", Position = 1, DurationSeconds = 300 }] };   // #148
         Db.Courses.Add(course);
         await Db.SaveChangesAsync();
 

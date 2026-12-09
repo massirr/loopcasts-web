@@ -247,9 +247,9 @@ public class Approvals
 
     private static async Task<string?> CheckPublishAsync(AppDbContext db, Proposal p)
     {
-        var course = int.TryParse(p.Target, out var id) ? await db.Courses.FindAsync(id) : null;
+        var course = int.TryParse(p.Target, out var id) ? await db.Courses.Include(c => c.Videos).FirstOrDefaultAsync(c => c.Id == id) : null;
         if (course is null) return "This course doesn't exist.";
-        return course.Status == "draft" ? null : $"\"{course.Title}\" is already {course.Status}.";
+        return course.Status != "draft" ? $"\"{course.Title}\" is already {course.Status}." : CourseCatalogue.CheckGoLive(course, "live");   // #148
     }
 
     private static async Task<string> RunPublishAsync(AppDbContext db, Proposal p, IServiceProvider _)

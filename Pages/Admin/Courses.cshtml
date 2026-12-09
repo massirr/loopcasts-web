@@ -61,11 +61,8 @@
                 <select asp-for="Input.Level" asp-items="Html.GetEnumSelectList<CourseLevel>()"></select>
                 <span asp-validation-for="Input.Level"></span>
             </div>
-            <div class="field">
-                <label asp-for="Input.Status">Status <span class="field-hint">draft = not on the site yet</span></label>
-                <select asp-for="Input.Status" asp-items="@(new SelectList(LoopCastsWeb.Services.CourseCatalogue.CourseStatuses))"></select>
-                <span asp-validation-for="Input.Status"></span>
-            </div>
+            @* #148: a new course has no lessons, so it starts as a draft; it goes live on its own page once a lesson is live *@
+            <p class="small muted">It starts as a draft. Add its lessons, then set it live on the course page.</p>
             <div><button type="submit" class="btn-ink">Add course</button></div>
         </form>
     </section>

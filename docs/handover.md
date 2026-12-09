@@ -12,12 +12,12 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   only, changes = proposals. Only `content` has a key (local + Azure); Claude Desktop: `loopcasts-local` / `-live`.
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
-- **Review feedback 09/12** (checklist on #103): #141-#148 in order. Done: **#141** one login per handbook person
-  (`StaffService.MergeAsync`); **#142** login "New here?" card; **#143** n8n reports to the site named in the event;
-  **#144** `.card-foot`; **#145** the arm carries approved cards; **#146** Office online / last seen (Admins only);
-  **#147** Admin › Simulation (ADR 0007: `@simulated.invalid`, invoices `SIM-`, out of the books, auto-stop, Remove;
-  on live only while you demo, then Remove). Next: #148.
-- #103 phases done (#138 last). Demo: Admin › Office: a course in Agent working, "publish?" in Waiting; approve it.
+- **Review feedback 09/12** (#103 checklist, all done): **#141** one login per handbook person (`MergeAsync`); **#142**
+  "New here?" login card; **#143** n8n reports to the site in the event; **#144** `.card-foot`; **#145** the arm carries
+  approved cards; **#146** Office online/last seen (Admins); **#147** Admin › Simulation (ADR 0007, `@simulated.invalid`,
+  `SIM-` invoices, auto-stop; on live only while demoing, then Remove); **#148** live needs a live lesson (`CheckGoLive`),
+  course changes audited, course 61 retired at start-up (delete `RetireEmptyTestCourseAsync` after). Demo: Simulation
+  on, Office fills; a course in Agent working, "publish?" in Waiting; approve it.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
 - Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
@@ -46,7 +46,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 
 ## Known leftovers
 - Live data (09/12, via MCP): 29 of 54 live courses have no lessons (old CSV had totals only; content agent, 5/day →
-  approve). Course 61 "jhbjhb" live, 0 lessons: no "live needs a lesson" rule, course edits not audited. Retire it.
+  approve). They stay live (#148 guards only the step to live); the CSV seeder can still import a live one.
 - `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
 - Agents: F1 sleeps (daily runs at the first visit, #138 lessons only while awake). New n8n event = re-import (n8n.md §1).
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts

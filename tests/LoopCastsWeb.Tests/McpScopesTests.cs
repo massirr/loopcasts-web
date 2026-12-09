@@ -128,7 +128,7 @@ public class McpScopesTests : IAsyncLifetime
     [Fact]   // criteria 3 + 5: a proposal goes to the approvals inbox, proposed by the key's scope
     public async Task ProposeTool_MakesAProposal_ProposerFromTheKey()
     {
-        var course = Use(db => { var c = new Course { Title = "MCP basics", Status = "draft" }; db.Courses.Add(c); db.SaveChanges(); return c; });
+        var course = Use(db => { var c = new Course { Title = "MCP basics", Status = "draft", Videos = [new() { Title = "Intro", Position = 1, DurationSeconds = 300 }] }; db.Courses.Add(c); db.SaveChanges(); return c; });
 
         await using var content = await Client("content-key-not-real");
         var result = await content.CallToolAsync("propose_publish_course",
