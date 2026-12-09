@@ -27,6 +27,14 @@
         </form>
         <p class="small"><a asp-page="./ForgotPassword">Forgot your password?</a></p>
     </section>
+    @* #142: the two ways in for someone new. Customers get their login with the payment (no free sign-up);
+       invited staff and customers who never chose a password ask for a set-password link. *@
+    <section class="card" aria-labelledby="new-here">
+        <h2 id="new-here" class="h3">New here?</h2>
+        <p><strong>New customer?</strong> <a asp-area="" asp-page="/Pricing">Choose a plan</a>. Your login comes with the payment.</p>
+        <p><strong>First time logging in?</strong> <a asp-page="./ForgotPassword" asp-route-first="1">Set your password</a>.
+            For colleagues your team invited and customers who paid but never chose one.</p>
+    </section>
 </div>
 
 @section Scripts {

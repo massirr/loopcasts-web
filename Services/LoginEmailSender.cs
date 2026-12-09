@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
@@ -34,7 +35,7 @@ public class LoginEmailSender : IEmailSender
 
     public async Task SendEmailAsync(string email, string subject, string htmlMessage)
     {
-        (subject, htmlMessage) = InOurWords(subject, htmlMessage);
+        (subject, htmlMessage) = InOurWords(subject, htmlMessage, await NoPasswordYetAsync(email));
         try
         {
             if (_config["Smtp:Host"] is not { Length: > 0 } host) throw new InvalidOperationException("Smtp:Host is not set");
@@ -56,6 +57,20 @@ public class LoginEmailSender : IEmailSender
         }
     }
 
+    // #142: a login that never chose a password (invited staff, a customer who paid) asks for its FIRST password.
+    // Only the mail's words change; the page answers the same for every address.
+    private async Task<bool> NoPasswordYetAsync(string email)
+    {
+        if (_http.HttpContext?.RequestServices?.GetService(typeof(UserManager<IdentityUser>)) is not UserManager<IdentityUser> users)
+            return false;
+        try { return await users.FindByEmailAsync(email) is { } user && !await users.HasPasswordAsync(user); }
+        catch (Exception ex)   // never fail the mail over its wording: the usual words go out
+        {
+            _logger.LogWarning(ex, "Could not check whether the login has a password");
+            return false;
+        }
+    }
+
     // Smtp:User set (Mailtrap sandbox on the live site, #64) → log in, and only over TLS (STARTTLS): a password is never
     // sent in plain text. No user (Mailpit locally) → no login, no TLS, as before.
     public static SmtpClient Client(IConfiguration config, string host)
@@ -74,20 +89,24 @@ public class LoginEmailSender : IEmailSender
     // Recognised by the start of Identity's text, not the subject: the subject differs per Identity version (#21).
     private static readonly Dictionary<string, (string Subject, string Text, string Button)> OurWords = new()
     {
-        ["Please reset your password"] = ("Choose a new LoopCasts password",
+        [Reset] = ("Choose a new LoopCasts password",
             "You asked to choose a new password for your LoopCasts login. The button works for 24 hours. Didn't ask? Then ignore this e-mail; your password stays the same.",
             "Choose a new password"),
         ["Please confirm your account"] = ("Confirm your LoopCasts e-mail",
             "Click the button to use this address for your LoopCasts login and invoices. Didn't ask? Then ignore this e-mail; nothing changes.",
             "Confirm this e-mail"),
     };
+    private const string Reset = "Please reset your password";
+    private static readonly (string Subject, string Text, string Button) FirstPassword = ("Set your LoopCasts password",
+        "Welcome to LoopCasts. Click the button to choose the password for your login. The button works for 24 hours. Didn't expect this? Then ignore this e-mail.",
+        "Set my password");
     private static readonly Regex Href = new("href='([^']*)'");
 
-    public (string Subject, string Html) InOurWords(string subject, string html)
+    public (string Subject, string Html) InOurWords(string subject, string html, bool firstPassword = false)
     {
         var known = OurWords.FirstOrDefault(x => html.StartsWith(x.Key, StringComparison.Ordinal));
         if (known.Key is null || Href.Match(html) is not { Success: true } link) return (subject, html);
-        var w = known.Value;
+        var w = firstPassword && known.Key == Reset ? FirstPassword : known.Value;
         var url = link.Groups[1].Value;   // already HTML-encoded by Identity
         return (w.Subject,
             $"<p>Hi,</p><p>{w.Text}</p><p><a href=\"{url}\">{w.Button}</a></p>" +
