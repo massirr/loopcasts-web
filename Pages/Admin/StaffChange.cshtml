@@ -7,7 +7,11 @@
     ViewData["Title"] = (leaving ? "Offboarding " : "Onboarding ") + c.Name;
     var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
     string When(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, brussels).ToString("dd/MM/yyyy HH:mm");
-    var waiting = c.Steps.Any(s => s.System == StaffChangeStep.N8n && s.Status == StepStatus.Manual && s.Detail.StartsWith("Sent to n8n"));
+    var waiting = c.Steps.Any(LoopCastsWeb.Services.StaffChanges.IsWaiting);
+}
+@if (waiting)
+{
+    @section Head { <meta http-equiv="refresh" content="5"> } @* #143: n8n's line fills in by itself, failed after a minute *@
 }
 
 <div class="page admin">
@@ -42,7 +46,7 @@
                 </tbody>
             </table>
         </div>
-        @if (waiting) { <p class="small muted">n8n usually reports within seconds: <a href="@Url.Page("/Admin/StaffChange", new { id = c.Id })">reload</a>.</p> }
+        @if (waiting) { <p class="small muted" role="status">Waiting for n8n: this page updates by itself.</p> }
     </section>
 
     <section class="section" aria-labelledby="todo-title">

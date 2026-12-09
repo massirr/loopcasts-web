@@ -70,6 +70,7 @@ public class N8nNotifier
     {
         ["event"] = change.Kind == StaffChange.Offboard ? "staff.offboarded" : "staff.onboarded",
         ["id"] = change.Id, ["email"] = change.Email, ["name"] = change.Name,
+        ["site"] = _config["App:BaseUrl"],   // #143: one n8n serves the laptop and the live site; it reports back here
     });
 
     /// #99: an agent's report to staff (the Monday finance summary): plain text, nothing to approve.

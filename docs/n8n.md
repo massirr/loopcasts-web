@@ -91,7 +91,11 @@ joiner: **Invite n8n user** (`POST /users`, role member). A Code node turns the 
 
 The n8n API key lives on the n8n side, never in the site: n8n › Settings › n8n API → create a key → put it in `.env`
 as `LOOPCASTS_N8N_API_KEY=…` → `docker compose up -d n8n`. Without it, the report says ⚠️ manual with what to do.
-Note: with `LOOPCASTS_SITE_URL` pointing at the live site (§6), the report goes to the live site, not to localhost.
+#143: the event names the site that sent it (`site` = `App:BaseUrl`), and **Report to the site** posts back there:
+the laptop's site (`http://localhost:5180` → `http://host.docker.internal:5180`) or a known address (`LOOPCASTS_SITE_URL`,
+`LOOPCASTS_PUBLIC_URL`); anything else goes to `LOOPCASTS_SITE_URL` (compared without case or a trailing `/`: live's `App__BaseUrl` must be one of
+those two). So one n8n serves both sites. A line n8n never
+reports turns ❌ failed after a minute on the site (`StaffChanges.ReportWithin`), with what to do by hand.
 
 ## 4. Workflow "Renewal reminder" (`lcRenewalFlow001`)
 `Every day at 08:00` (Ghent time; or **Run now (test)** in the editor)

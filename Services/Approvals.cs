@@ -375,6 +375,9 @@ public class Approvals
         return summary;
     }
 
-    private static Task AfterOffboardAsync(IServiceProvider services, Proposal p) =>
-        services.GetRequiredService<StaffChanges>().NotifyLatestAsync(p.Target);
+    private static async Task AfterOffboardAsync(IServiceProvider services, Proposal p)
+    {
+        await services.GetRequiredService<StaffChanges>().NotifyLatestAsync(p.Target);
+        _ = services.GetService<AgentRunner>()?.Raise(SecurityAgent.StaffChanged);   // #143: as People does (#136)
+    }
 }

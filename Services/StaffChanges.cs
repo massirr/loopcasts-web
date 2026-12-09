@@ -168,7 +168,30 @@ public class StaffChanges
 
     // ---- n8n ----
 
-    private const string Waiting = "Sent to n8n, waiting for its report. Nothing after a few minutes? Do it in n8n › Settings › Users.";
+    private const string Waiting = "Sent to n8n, waiting for its report (it usually comes within seconds).";
+    private const string WaitingStart = "Sent to n8n";   // also the older wording of rows made before #143; n8n's own
+    // report never starts with it (a report is always a result: done, manual or failed)
+
+    /// #143: n8n reports within seconds. A line still waiting after this is failed, with what to do (never "waiting"
+    /// forever); a report that still comes later overwrites it.
+    public static readonly TimeSpan ReportWithin = TimeSpan.FromMinutes(1);
+
+    public static bool IsWaiting(StaffChangeStep step) =>
+        step.System == StaffChangeStep.N8n && step.Status == StepStatus.Manual && step.Detail.StartsWith(WaitingStart);
+
+    public static async Task SettleLateAsync(AppDbContext db, DateTime now)
+    {
+        var late = await db.StaffChanges.Include(c => c.Steps).Where(c => c.Steps.Any(s => s.System == StaffChangeStep.N8n
+            && s.Status == StepStatus.Manual && s.Detail.StartsWith(WaitingStart) && s.At < now - ReportWithin)).ToListAsync();
+        foreach (var change in late)
+        {
+            var step = change.Steps.Single(s => s.System == StaffChangeStep.N8n);
+            (step.Status, step.At) = (StepStatus.Failed, now);
+            step.Detail = "n8n didn't report back within a minute: check n8n › Executions (\"Staff changes\"), then " +
+                (change.Kind == StaffChange.Offboard ? "remove their user" : "invite them") + " in n8n › Settings › Users.";
+        }
+        if (late.Count > 0) await db.SaveChangesAsync();
+    }
 
     /// The n8n step already says "waiting" (saved before sending, so a quick report from n8n is never overwritten);
     /// only when n8n can't be reached it changes to "do it by hand".
@@ -176,7 +199,7 @@ public class StaffChanges
     {
         if (await _n8n.StaffChangedAsync(change)) return;
         var step = change.Steps.Single(s => s.System == StaffChangeStep.N8n);
-        (step.Status, step.Detail, step.At) = (StepStatus.Manual, change.Kind == StaffChange.Offboard
+        (step.Status, step.Detail, step.At) = (StepStatus.Failed, change.Kind == StaffChange.Offboard   // #143: failed, never silent
             ? "n8n didn't answer: remove their user in n8n › Settings › Users."
             : "n8n didn't answer: invite them in n8n › Settings › Users.", DateTime.UtcNow);
         await _db.SaveChangesAsync();
