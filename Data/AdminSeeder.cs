@@ -34,6 +34,10 @@ public static class AdminSeeder
             logger.LogInformation("Seeded the department roles and {Count} staff logins (no passwords)", StaffService.Team.Length);
         }
 
+        // #157: older logins of a handbook person merged into one, at <firstname>@loopcasts.admin (before the
+        // SeedAdmins below, so they find the login at its new address and never make a second one)
+        await services.GetRequiredService<StaffService>().TidyTeamAsync(logger);
+
         var people = config.GetSection("SeedAdmins").GetChildren().ToList();
         if (people.Count == 0)
         {
@@ -47,16 +51,24 @@ public static class AdminSeeder
         {
             var email = person["Email"];
             var password = person["Password"];
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            if (string.IsNullOrWhiteSpace(email))
             {
-                logger.LogWarning("SeedAdmins:{Key} is missing Email or Password, skipped", person.Key);
+                logger.LogWarning("SeedAdmins:{Key} has no Email, skipped", person.Key);
                 continue;
             }
+            // #141/#157: a handbook person's login is always their team address (marieke@loopcasts.test = Marieke)
+            var handbook = StaffService.HandbookPerson(email);
+            if (handbook is { } h) email = h.Email;
 
             var user = await users.FindByEmailAsync(email);
-            var created = user is null;
             if (user is null)
             {
+                // #157: a password is only needed to CREATE a login (live sets only the e-mail of an existing one)
+                if (string.IsNullOrWhiteSpace(password))
+                {
+                    logger.LogWarning("SeedAdmins:{Key}: no login {Email} yet and no Password to create it, skipped", person.Key, email);
+                    continue;
+                }
                 user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
                 var result = await users.CreateAsync(user, password);   // stored as a salted hash, not MD5
                 if (!result.Succeeded)
@@ -66,39 +78,23 @@ public static class AdminSeeder
                     continue;
                 }
                 logger.LogInformation("Created admin account {Email}", email);
+                if (handbook is { } created)   // only creation sets the department, so a later change in People sticks
+                {
+                    await users.AddToRoleAsync(user, created.Role);
+                    await services.GetRequiredService<MemberService>().SetNameAsync(user, created.Name);
+                }
             }
-            else
+            else if (!string.IsNullOrWhiteSpace(password) && !await users.HasPasswordAsync(user))
             {
-                logger.LogInformation("Admin account {Email} already exists", email);
+                var added = await users.AddPasswordAsync(user, password);   // the handbook team is seeded without passwords (#90)
+                if (added.Succeeded) logger.LogInformation("Set the configured password of {Email} (it had none)", email);
+                else logger.LogWarning("Could not set the configured password of {Email}: {Errors}", email,
+                    string.Join("; ", added.Errors.Select(e => e.Code)));   // codes only, never the password
             }
 
-            // #141: a seeded login of a handbook person (marieke@loopcasts.test) IS that person: their handbook login
-            // goes into it, and it works in their department. Only creation and the merge set the department, so a
-            // later change in People sticks. The handbook Admin and any other seeded login stay Admin at every start
-            // (the live admin, SeedAdmins:0, is never locked out).
-            if (StaffService.HandbookPerson(email) is { } handbook)
-            {
-                var twin = await users.FindByEmailAsync(handbook.Email);
-                if (twin is not null && twin.Id != user.Id)
-                {
-                    try
-                    {
-                        await services.GetRequiredService<StaffService>().MergeAsync(twin, user, handbook.Role);
-                        logger.LogInformation("Merged the handbook login of {Name} into its seeded login", handbook.Name);
-                    }
-                    catch (Exception ex)   // rolled back: both logins stay, the site still starts, the next start retries
-                    {
-                        logger.LogWarning(ex, "Could not merge the handbook login of {Name}", handbook.Name);
-                    }
-                }
-                else if (created)
-                {
-                    await users.AddToRoleAsync(user, handbook.Role);
-                    await services.GetRequiredService<MemberService>().SetNameAsync(user, handbook.Name);
-                }
-                if (handbook.Role != AdminRole) continue;
-            }
-
+            // The handbook Admin and any other seeded login stay Admin at every start (the live admin, SeedAdmins:0, is
+            // never locked out); another handbook person works in their own department, never as Admin.
+            if (handbook is { Role: not AdminRole }) continue;
             if (!await users.IsInRoleAsync(user, AdminRole))
                 await users.AddToRoleAsync(user, AdminRole);
         }
