@@ -46,40 +46,46 @@
                         <dt>E-mail</dt><dd>@p.User.Email</dd>
                         <dt>Last login</dt><dd>@LastLogin(p)</dd>
                     </dl>
-                    <form method="post" asp-page-handler="Roles" asp-route-id="@id" class="stack">
-                        <fieldset>
-                            <legend>Departments</legend>
-                            @foreach (var role in StaffService.Roles)
-                            {
-                                <label class="check"><input type="checkbox" name="roles" value="@role" checked="@p.Roles.Contains(role)" /> @role</label>
-                            }
-                        </fieldset>
-                        <div><button type="submit" class="btn-ink btn-small" aria-label="Save departments for @p.Name">Save departments</button></div>
-                    </form>
-                    <div class="people-actions">
-                        @if (!p.HasPassword)
-                        {
-                            <form method="post" asp-page-handler="SetupLink" asp-route-id="@id">
-                                <button class="btn-quiet btn-small" aria-label="New setup link for @p.Name">New setup link</button>
-                            </form>
-                        }
-                        <form method="post" asp-page-handler="Access" asp-route-id="@id" asp-route-on="@(p.AccessOff ? "true" : "false")">
-                            <button class="btn-quiet btn-small @(p.AccessOff ? "" : "btn-danger-quiet")" aria-label="@(p.AccessOff ? "Switch access on" : "Switch access off") for @p.Name">
-                                @(p.AccessOff ? "Switch access on" : "Switch access off")
-                            </button>
+                    <div class="card-foot stack">
+                        <form method="post" asp-page-handler="Roles" asp-route-id="@id" class="stack">
+                            <fieldset>
+                                <legend>Departments</legend>
+                                @foreach (var role in StaffService.Roles)
+                                {
+                                    <label class="check"><input type="checkbox" name="roles" value="@role" checked="@p.Roles.Contains(role)" /> @role</label>
+                                }
+                            </fieldset>
+                            <div><button type="submit" class="btn-ink btn-small" aria-label="Save departments for @p.Name">Save departments</button></div>
                         </form>
-                    </div>
-                    @if (id != Model.MyId)
-                    {
-                        @* #95: two deliberate clicks, no JavaScript needed; "Switch access off" stays for a short absence *@
-                        <details class="offboard">
-                            <summary>Offboard @p.Name…</summary>
-                            <p class="small">They left for good: login off, departments removed, the MCP keys they knew refused, their n8n user removed. You get a report.</p>
-                            <form method="post" asp-page-handler="Offboard" asp-route-id="@id">
-                                <button class="btn-danger btn-small" data-busy-text="Offboarding…">Offboard @p.Name</button>
+                        <div class="people-actions">
+                            @if (!p.HasPassword)
+                            {
+                                <form method="post" asp-page-handler="SetupLink" asp-route-id="@id">
+                                    <button class="btn-quiet btn-small" aria-label="New setup link for @p.Name">New setup link</button>
+                                </form>
+                            }
+                            <form method="post" asp-page-handler="Access" asp-route-id="@id" asp-route-on="@(p.AccessOff ? "true" : "false")">
+                                <button class="btn-quiet btn-small @(p.AccessOff ? "" : "btn-danger-quiet")" aria-label="@(p.AccessOff ? "Switch access on" : "Switch access off") for @p.Name">
+                                    @(p.AccessOff ? "Switch access on" : "Switch access off")
+                                </button>
                             </form>
-                        </details>
-                    }
+                        </div>
+                        @if (id != Model.MyId)
+                        {
+                            @* #95: two deliberate clicks, no JavaScript needed; "Switch access off" stays for a short absence *@
+                            <details class="offboard">
+                                <summary>Offboard @p.Name…</summary>
+                                <p class="small">They left for good: login off, departments removed, the MCP keys they knew refused, their n8n user removed. You get a report.</p>
+                                <form method="post" asp-page-handler="Offboard" asp-route-id="@id">
+                                    <button class="btn-danger btn-small" data-busy-text="Offboarding…">Offboard @p.Name</button>
+                                </form>
+                            </details>
+                        }
+                        else
+                        {
+                            <p class="offboard muted">You can't offboard yourself.</p>   @* #144: keeps your card's foot as tall as the others *@
+                        }
+                    </div>
                 </article>
             }
         </div>

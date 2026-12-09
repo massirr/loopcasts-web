@@ -72,6 +72,12 @@ input[readonly] { background: var(--thumb); }
 .section-head { display: flex; justify-content: space-between; align-items: end; gap: 12px 24px; flex-wrap: wrap; }
 .section-head > * { min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px; }
+/* #144: cards in one row line up their actions (the #18 Pricing fix, now for every card grid). A grid stretches each
+   card to its row's height; a card with a .card-foot is a column, and the foot (its form or buttons) sits at the bottom,
+   whatever the text above it. Global CSS, so it also reaches tag-helper elements (no ::deep needed).
+   Browsers without :has() (Safari < 15.4, Firefox < 121) just show the old, unaligned cards. */
+.card:has(> .card-foot) { display: flex; flex-direction: column; }
+.card-foot { margin-top: auto; }
 .stack { display: grid; gap: 12px; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 /* a list without bullets: People (#95) and the ticket page (#96) */

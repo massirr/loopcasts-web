@@ -13,10 +13,10 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 
 ## Roadmap (since 02/12/2026; Koze demos every week, the final exam is the big presentation)
 - **Review feedback 09/12** (Koze tested the app; checklist on #103): #141-#148, built in order. Done: **#141** one
-  login per handbook person (a SeedAdmins login with the same mailbox name at a loopcasts domain IS that person:
-  `StaffService.MergeAsync` at start-up, audit `staff.merged`; only Marieke Admin); **#142** login "New here?" card
-  (plans, or `ForgotPassword?first=1` → "Set your LoopCasts password" mail); **#143** n8n reports to the site named in
-  the event (`site`; one n8n for laptop + live), a line silent for a minute = failed. Next: #144.
+  login per handbook person (`StaffService.MergeAsync` at start-up, audit `staff.merged`; only Marieke Admin);
+  **#142** login "New here?" card (plans, or `ForgotPassword?first=1` → "Set your LoopCasts password" mail); **#143**
+  n8n reports to the site named in the event, a line silent for a minute = failed; **#144** card actions sit in
+  `.card-foot` (one rule in `site.css`, every card grid with actions). Next: #145.
 - #103 phases done (#138 last). Demo: Admin › Office: a course in Agent working, "publish?" in Waiting; approve it.
 - Done: **#89**, **#88**, **#90** roles, **#91** audit + approvals (ADR 0006; new action = `Approvals.Catalogue` entry
   + test), **#104** agents, **#92** dashboard; new admin page = PageDepartments + Navigation line.
