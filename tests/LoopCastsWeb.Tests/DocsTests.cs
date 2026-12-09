@@ -82,4 +82,21 @@ public class DocsTests
         Assert.Contains("AuthorizeAreaPage(\"Identity\", \"/Account/Register\", \"AdminOnly\")",
             File.ReadAllText(Path.Combine(Root, "Program.cs")));
     }
+
+    // #144: card actions line up through ONE rule in site.css, not a copy per page (Pricing had its own since #18)
+    [Theory]
+    [InlineData("Pages/Pricing.cshtml")]
+    [InlineData("Pages/My.cshtml")]
+    [InlineData("Pages/Admin/Agents.cshtml")]
+    [InlineData("Pages/Admin/Approvals.cshtml")]
+    [InlineData("Pages/Admin/People.cshtml")]
+    [InlineData("Pages/Admin/Customer.cshtml")]
+    public void CardGrid_ActionsUseTheSharedCardFoot(string page)
+    {
+        // a real class attribute (not a comment), and the one rule in site.css (spacing may change, the rule may not)
+        Assert.Matches(@"class=""[^""]*\bcard-foot\b", File.ReadAllText(Path.Combine(Root, page)));
+        Assert.Matches(@"\.card-foot\s*\{\s*margin-top:\s*auto", File.ReadAllText(Path.Combine(Root, "wwwroot/css/site.css")));
+        var isolated = Path.Combine(Root, page + ".css");
+        if (File.Exists(isolated)) Assert.DoesNotContain("margin-top: auto", File.ReadAllText(isolated));
+    }
 }

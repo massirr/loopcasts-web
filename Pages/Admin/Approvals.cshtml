@@ -61,14 +61,16 @@
                         {
                             <p class="small"><a href="@edit">Change it first: edit it and send it yourself</a></p>
                         }
-                        <form method="post" asp-page-handler="Approve" asp-route-id="@p.Id">
-                            <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @Title(p), @Model.Names[p.Id]">Approve</button>
-                        </form>
-                        <form method="post" asp-page-handler="Reject" asp-route-id="@p.Id" class="stack">
-                            <label for="note-@p.Id">Or reject, with a note</label>
-                            <input id="note-@p.Id" name="note" required maxlength="500" autocomplete="off" />
-                            <div><button class="btn-quiet btn-small btn-danger-quiet" aria-label="Reject: @Title(p), @Model.Names[p.Id]">Reject</button></div>
-                        </form>
+                        <div class="card-foot stack">   @* #144: Approve and Reject line up across a row *@
+                            <form method="post" asp-page-handler="Approve" asp-route-id="@p.Id">
+                                <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @Title(p), @Model.Names[p.Id]">Approve</button>
+                            </form>
+                            <form method="post" asp-page-handler="Reject" asp-route-id="@p.Id" class="stack">
+                                <label for="note-@p.Id">Or reject, with a note</label>
+                                <input id="note-@p.Id" name="note" required maxlength="500" autocomplete="off" />
+                                <div><button class="btn-quiet btn-small btn-danger-quiet" aria-label="Reject: @Title(p), @Model.Names[p.Id]">Reject</button></div>
+                            </form>
+                        </div>
                     </article>
                 }
             </div>

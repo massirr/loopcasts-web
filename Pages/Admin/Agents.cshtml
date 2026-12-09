@@ -45,38 +45,40 @@
                         <dt>May propose</dt><dd>@string.Join(", ", agent.Actions.Select(ActionTitle))</dd>
                     </dl>
 
-                    @if (isAdmin)
-                    {
-                        <form method="post" asp-page-handler="Instructions" asp-route-key="@a.Key" class="stack">
-                            <div class="field">
-                                <label for="instructions-@a.Key">Instructions</label>
-                                <textarea id="instructions-@a.Key" name="instructions" rows="5" required maxlength="@AgentRunner.MaxInstructions">@a.Instructions</textarea>
+                    <div class="card-foot stack">   @* #144: instructions and buttons line up across a row *@
+                        @if (isAdmin)
+                        {
+                            <form method="post" asp-page-handler="Instructions" asp-route-key="@a.Key" class="stack">
+                                <div class="field">
+                                    <label for="instructions-@a.Key">Instructions</label>
+                                    <textarea id="instructions-@a.Key" name="instructions" rows="5" required maxlength="@AgentRunner.MaxInstructions">@a.Instructions</textarea>
+                                </div>
+                                <div><button class="btn-quiet btn-small" data-busy-text="Saving…">Save instructions</button></div>
+                            </form>
+                        }
+                        else
+                        {
+                            <div class="stack">
+                                <h4 class="small muted">Instructions</h4>
+                                <p>@a.Instructions</p>
                             </div>
-                            <div><button class="btn-quiet btn-small" data-busy-text="Saving…">Save instructions</button></div>
-                        </form>
-                    }
-                    else
-                    {
-                        <div class="stack">
-                            <h4 class="small muted">Instructions</h4>
-                            <p>@a.Instructions</p>
-                        </div>
-                    }
+                        }
 
-                    @if (may)
-                    {
-                        <div class="row">
-                            <form method="post" asp-page-handler="Run" asp-route-key="@a.Key">
-                                <button class="btn-ink btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Run now: @a.Name">Run now</button>
-                            </form>
-                            <form method="post" asp-page-handler="DryRun" asp-route-key="@a.Key">
-                                <button class="btn-quiet btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Dry run (proposes nothing): @a.Name">Dry run</button>
-                            </form>
-                            <form method="post" asp-page-handler="@(a.Paused ? "Resume" : "Pause")" asp-route-key="@a.Key">
-                                <button class="btn-quiet btn-small" aria-label="@(a.Paused ? "Resume" : "Pause"): @a.Name">@(a.Paused ? "Resume" : "Pause")</button>
-                            </form>
-                        </div>
-                    }
+                        @if (may)
+                        {
+                            <div class="row">
+                                <form method="post" asp-page-handler="Run" asp-route-key="@a.Key">
+                                    <button class="btn-ink btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Run now: @a.Name">Run now</button>
+                                </form>
+                                <form method="post" asp-page-handler="DryRun" asp-route-key="@a.Key">
+                                    <button class="btn-quiet btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Dry run (proposes nothing): @a.Name">Dry run</button>
+                                </form>
+                                <form method="post" asp-page-handler="@(a.Paused ? "Resume" : "Pause")" asp-route-key="@a.Key">
+                                    <button class="btn-quiet btn-small" aria-label="@(a.Paused ? "Resume" : "Pause"): @a.Name">@(a.Paused ? "Resume" : "Pause")</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
                 </article>
             }
         </div>
