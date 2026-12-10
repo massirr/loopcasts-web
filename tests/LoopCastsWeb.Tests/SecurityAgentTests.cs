@@ -93,8 +93,15 @@ public class SecurityAgentTests
 
         var run = (await runner.RunOnceAsync(Definition, "schedule"))!;
 
-        var c = Assert.Single(db.Cases.AsNoTracking());   // #159: a case for IT, not a proposal
+        var c = Assert.Single(db.Cases.AsNoTracking(), x => x.About.StartsWith("staff."));   // #159: a case for IT, not a proposal
         Assert.Equal(($"staff.offboard {u["pieter"].Id}", StaffService.IT, CaseStage.WithDepartment), (c.About, c.Department, c.Stage));
+        // #163: the rest that needs attention (High, Medium without an offboarding) = one case for IT a day
+        var check = Assert.Single(db.Cases.AsNoTracking().Include(x => x.Events), x => x.About.StartsWith("security.check "));
+        Assert.Matches(@"^security\.check \d{4}-\d{2}-\d{2}$", check.About);   // one a day (not today's date here: midnight flake)
+        Assert.Equal(StaffService.IT, check.Department);
+        Assert.Contains("[High] lea@loopcasts.example was offboarded", check.Events.Single().Text);
+        Assert.DoesNotContain("pieter@loopcasts.example (Content)", check.Events.Single().Text);   // his has its own case
+        Assert.DoesNotContain("[Low]", check.Events.Single().Text);
         Assert.Empty(db.Proposals);
         Assert.Contains("[High] lea@loopcasts.example was offboarded", run.Log);
         var mail = Assert.Single(n8n.Requests.Select(r => JsonNode.Parse(r.Body!)!), j => (string?)j["event"] == "agent.report");
@@ -106,7 +113,7 @@ public class SecurityAgentTests
 
         await runner.RunOnceAsync(Definition, "schedule");   // later the same day
         await runner.RunOnceAsync(Definition, "event " + SecurityAgent.StaffChanged);   // #136: a staff change after that
-        Assert.Single(db.Cases.AsNoTracking());
+        Assert.Equal(2, db.Cases.AsNoTracking().Count());   // the offboarding and the day's check, once
         Assert.Single(n8n.Requests, r => r.Body!.Contains("agent.report"));
 
         // scope: any other action is refused, whatever its code would try

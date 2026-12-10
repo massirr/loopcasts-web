@@ -254,8 +254,15 @@ public static partial class Cases
         + @"vandaag|morgen|overmorgen|binnen|straks|volgende week|eind van|tegen (" + Day + @")|voor (" + Day + @"))\b", RegexOptions.IgnoreCase)]
     private static partial Regex Specifics();
 
-    public static bool NeedsMarieke(string text, bool covered = false) =>
-        Specifics().IsMatch(text) || (!covered && MoneyWords().IsMatch(text));
+    // #163 live: "n8n" (what LoopCasts teaches) held almost every reply and newsletter for its digit; the name goes first
+    [GeneratedRegex(@"\bn8n\b", RegexOptions.IgnoreCase)]
+    private static partial Regex OurTopic();
+
+    public static bool NeedsMarieke(string text, bool covered = false)
+    {
+        text = OurTopic().Replace(text, "x");   // "x", not "": "n8n.com" stays a link (x.com)
+        return Specifics().IsMatch(text) || (!covered && MoneyWords().IsMatch(text));
+    }
 
     /// The approved requests that cover the money words in what an agent tells the customer on this case.
     public static readonly string[] Covering = ["order.refund", "case.promise"];

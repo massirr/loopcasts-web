@@ -170,6 +170,11 @@ public static class SecurityAgent
         }
         if (lines.Count == 0) ctx.Log(AllClear);
         if (findings.Any(f => f.Severity == Severity.High)) ctx.Signal(CoderAgent.SecurityHigh);   // #106: an issue for Tom
+        // #163: what needs attention (High, Medium) and has no offboarding case of its own goes on IT's board, once a day
+        var attention = findings.Where(f => f.Severity != Severity.Low && f.Offboard is null).ToList();
+        if (attention.Count > 0)
+            await ctx.OpenNoteCaseAsync($"security.check {Dashboard.Today(ctx.NowUtc):yyyy-MM-dd}",
+                $"Security check: {attention.Count} thing(s) to look at", string.Join(" ", attention.Select(f => $"[{f.Severity}] {f.Text}")));
 
         var day = Dashboard.Today(ctx.NowUtc).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var subject = $"LoopCasts security check, {day}";

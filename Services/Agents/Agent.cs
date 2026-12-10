@@ -152,6 +152,23 @@ public class AgentContext
         return new(null, "Case opened.", Created: true);
     }
 
+    /// #163: a finding without an action of its own (a lockout, late actions): a case for this agent's department to
+    /// look at, once per subject (also after it was closed); that department's AI agent decides what to tell Marieke.
+    public async Task<bool> OpenNoteCaseAsync(string about, string title, string text)
+    {
+        if (await Db.Cases.AnyAsync(c => c.About == about)) { Log($"On the board already: {title}"); return false; }
+        if (DryRun)
+        {
+            Log($"Dry run, would open a case for {Agent.Department}: {title}");
+            return false;
+        }
+        await Cases.OpenAsync(Db, about, title, Agent.Department, $"{Agent.Name}: {text}");
+        await Db.SaveChangesAsync();
+        Proposals++;
+        Log($"Opened a case for {Agent.Department}: {title}");
+        return true;
+    }
+
     /// Targets of this action that are on the board, or were closed this week: not opened again (a "no" isn't asked daily).
     public async Task<List<string>> AskedAsync(string type)
     {
