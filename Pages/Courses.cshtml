@@ -8,10 +8,19 @@
     <header class="section-head">
         <div class="page-head">
             <h1>Courses</h1>
-            <p>@Model.Courses.Count courses you can watch today. Buy one from @($"€{VatCalculator.ConsumerPrice(Model.SinglePrice):0.00}") incl. VAT (@($"€{Model.SinglePrice:0.00}") excl. VAT for companies), depending on the level, or get all of them with a subscription.</p>
+            <p>@Model.Live courses you can watch today. Buy one from @($"€{VatCalculator.ConsumerPrice(Model.SinglePrice):0.00}") incl. VAT (@($"€{Model.SinglePrice:0.00}") excl. VAT for companies), depending on the level, or get all of them with a subscription.</p>
         </div>
         <a class="btn-sign" asp-page="/Pricing">See plans</a>
     </header>
+
+    <div class="filters">
+        <partial name="_ListSearch" model='("Search course titles", "A course title, like n8n or webhooks")' />
+        <partial name="_FilterLinks" model='new FilterLinks("Level", "level", (null, "All levels"), ("Beginner", "Beginner"), ("Intermediate", "Intermediate"), ("Advanced", "Advanced"))' />
+    </div>
+    @if (Model.Courses.Count == 0)
+    {
+        <p class="section">No course matches. <a asp-page="/Courses">Show all courses</a> or <a asp-page="/Contact">ask us</a> what you need.</p>
+    }
 
     @foreach (var level in Model.Courses.GroupBy(c => c.Level))
     {

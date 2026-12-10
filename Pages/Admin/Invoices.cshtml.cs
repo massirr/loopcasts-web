@@ -15,6 +15,9 @@ public class InvoicesModel : PageModel
 
     public List<Invoice> Invoices { get; set; } = [];
     public List<Account> Accounts { get; set; } = [];
+    public const int Shown = 50;   // #165: the first 50 of each list; search or filter for the rest
+    public int InvoiceTotal { get; set; }
+    public int AccountTotal { get; set; }
     public DateOnly Today { get; set; }
     public decimal MonthRevenue { get; set; }
     public int MonthInvoices { get; set; }
@@ -44,10 +47,12 @@ public class InvoicesModel : PageModel
         if (Q is not null)
             invoices = invoices.Where(i => EF.Functions.Like(i.Number, like) || EF.Functions.Like(i.BillingName, like)
                 || EF.Functions.Like(i.BillingCompany ?? "", like) || EF.Functions.Like(i.BillingVatNumber ?? "", like));
-        Invoices = await invoices.OrderByDescending(i => i.Number).ToListAsync();
+        InvoiceTotal = await invoices.CountAsync();
+        Invoices = await invoices.OrderByDescending(i => i.Number).Take(Shown).ToListAsync();
 
-        Accounts = await CustomerData.FilterAccounts(_db.Accounts.AsNoTracking(), AccountFilter, Q, Today)
-            .OrderBy(a => a.EndsOn).ToListAsync();
+        var accounts = CustomerData.FilterAccounts(_db.Accounts.AsNoTracking(), AccountFilter, Q, Today);
+        AccountTotal = await accounts.CountAsync();
+        Accounts = await accounts.OrderByDescending(a => a.IsActive).ThenBy(a => a.EndsOn).Take(Shown).ToListAsync();   // active first
     }
 
     [TempData] public string? Message { get; set; }

@@ -44,7 +44,8 @@
     @* One live region for "busy" news (#57): screen readers hear "Paying…" or "Thinking…" while the loader turns *@
     <p id="busy-status" class="visually-hidden" role="status"></p>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <partial name="_Chat" />
+    @* #165: the chat is for visitors and customers; on admin pages its round button covered controls *@
+    @if (ViewContext.RouteData.Values["page"] is not string page || !page.StartsWith("/Admin/")) { <partial name="_Chat" /> }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

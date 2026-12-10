@@ -67,13 +67,15 @@
             @foreach (var p in Model.People)
             {
                 var id = p.User.Id;
+                var mail = p.User.Email ?? "";
+                var split = Math.Max(0, mail.IndexOf('@'));   // #165: the line may break before the @, never inside a word
                 <article class="card" aria-labelledby="name-@id">
                     <div class="section-head">
                         <h3 id="name-@id" class="wrap-any">@p.Name</h3>
                         <p class="status @(p.AccessOff ? "status-off" : "status-ok")">@(p.AccessOff ? "Access off" : "Active")</p>
                     </div>
                     <dl class="facts">
-                        <dt>E-mail</dt><dd>@p.User.Email</dd>
+                        <dt>E-mail</dt><dd class="mail">@(mail[..split])<wbr />@(mail[split..])</dd>
                         @if (Model.AgentOf(p) is { } agent)
                         {
                             <dt>Last check-in</dt><dd>@(agent.LastCheckIn is { } at ? Cases.Time(at) : "Not since the site started")</dd>
@@ -88,10 +90,12 @@
                         <form method="post" asp-page-handler="Roles" asp-route-id="@id" class="stack">
                             <fieldset>
                                 <legend>Departments</legend>
-                                @foreach (var role in StaffService.Roles)
-                                {
-                                    <label class="check"><input type="checkbox" name="roles" value="@role" checked="@p.Roles.Contains(role)" /> @role</label>
-                                }
+                                <div class="dept-grid">
+                                    @foreach (var role in StaffService.Roles)
+                                    {
+                                        <label class="check"><input type="checkbox" name="roles" value="@role" checked="@p.Roles.Contains(role)" /> @role</label>
+                                    }
+                                </div>
                             </fieldset>
                             <div><button type="submit" class="btn-ink btn-small" aria-label="Save departments for @p.Name">Save departments</button></div>
                         </form>
@@ -99,11 +103,11 @@
                             @if (!p.HasPassword)
                             {
                                 <form method="post" asp-page-handler="SetupLink" asp-route-id="@id">
-                                    <button class="btn-quiet btn-small" aria-label="New setup link for @p.Name">New setup link</button>
+                                    <button class="btn-outline btn-small" aria-label="New setup link for @p.Name">New setup link</button>
                                 </form>
                             }
                             <form method="post" asp-page-handler="Access" asp-route-id="@id" asp-route-on="@(p.AccessOff ? "true" : "false")">
-                                <button class="btn-quiet btn-small @(p.AccessOff ? "" : "btn-danger-quiet")" aria-label="@(p.AccessOff ? "Switch access on" : "Switch access off") for @p.Name">
+                                <button class="btn-outline btn-small @(p.AccessOff ? "" : "btn-danger-quiet")" aria-label="@(p.AccessOff ? "Switch access on" : "Switch access off") for @p.Name">
                                     @(p.AccessOff ? "Switch access on" : "Switch access off")
                                 </button>
                             </form>
@@ -142,10 +146,12 @@
             </div>
             <fieldset>
                 <legend>Departments</legend>
-                @foreach (var role in StaffService.Roles)
-                {
-                    <label class="check"><input type="checkbox" name="roles" value="@role" /> @role</label>
-                }
+                <div class="dept-grid">
+                    @foreach (var role in StaffService.Roles)
+                    {
+                        <label class="check"><input type="checkbox" name="roles" value="@role" /> @role</label>
+                    }
+                </div>
             </fieldset>
             <p class="muted small">They get no password: you get a link to send them, and they choose one themselves. n8n invites them too; you get a report.</p>
             <div><button type="submit" class="btn-ink" data-busy-text="Adding…">Add employee</button></div>

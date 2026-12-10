@@ -1,7 +1,12 @@
-/* Admin › People (#90): department checkboxes as a wrapping row, actions under each card */
-fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+/* Admin › People (#90): departments, then the actions under each card */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
-.check { font-weight: 400; }
+/* #165 (Koze 10/12): the departments as a small table: two fixed columns with lines, the same on every card, so
+   nothing shifts with a label's length; a ticked department is tinted, never bolder (bold would move the text) */
+.dept-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; max-width: 360px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-btn); overflow: hidden; }
+.dept-grid .check { background: var(--surface); padding: 8px 12px; min-height: 40px; font-weight: 400; cursor: pointer; }
+.dept-grid .check:has(:checked) { background: var(--thumb); }
+.mail { overflow-wrap: break-word; }   /* #165: break at the <wbr> before the @, not mid-word */
 .people-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* #95: Offboard sits folded under the card (two deliberate clicks); joiners and leavers as a plain list */
