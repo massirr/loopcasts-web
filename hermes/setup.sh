@@ -32,11 +32,14 @@ PY
 # #164: Hermes keeps an MCP server's tool list from its first connect (cache without expiry) and reconciles servers by
 # NAME every 30 s: a changed tool list only arrives when the server leaves the config for a tick and comes back.
 readd_mcp() {
+  grep -q '^mcp_servers:' "$1/config.yaml" || { echo "$1: no mcp_servers block, nothing to re-add" >&2; return; }
   cp "$1/config.yaml" "$1/config.yaml.full"
+  trap "mv -f '$1/config.yaml.full' '$1/config.yaml'" EXIT INT TERM   # interrupted: the full config comes back
   sed '/^mcp_servers:/,$d' "$1/config.yaml.full" > "$1/config.yaml"
   rm -f "$1/cache/mcp_schema_cache.json"
   sleep 75   # two reconcile ticks: the server is dropped
   mv "$1/config.yaml.full" "$1/config.yaml"   # ...and on the next tick added again, with the site's tools of now
+  trap - EXIT INT TERM
 }
 
 umask 077

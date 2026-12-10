@@ -8,16 +8,12 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   mode (ADR 0004); login e-mail `Smtp__*` → Mailtrap sandbox (50/month): test with Mailpit, never a live test mail.
 - **n8n + Mailpit (production):** Docker on the Hermes VM behind Caddy (#158, ADR 0009, n8n.md §6; only `/webhook/*`
   public; editor + Mailpit via SSH tunnel). RAM 09/12: 6.0 GiB of 7.7 free with everything on. Laptop = development.
-- **MCP server** `/mcp` (#84, #93, docs/mcp.md): a key per client (`Mcp:Clients:<scope>:Key`, `-` → `_`), own tools
-  only. `content` = Marieke's Claude Desktop (`loopcasts-local` / `-live`). #159: one key per Hermes agent
-  (`agent-orchestrator/-support/-finance/-content/-marketing/-it`) + `GET /api/agents/inbox` = "anything for me?".
+- **MCP server** `/mcp` (docs/mcp.md): a key per client (`Mcp:Clients:<scope>:Key`), own tools only. `content` =
+  Marieke's Claude Desktop; one key per Hermes agent (`agent-*`) + `GET /api/agents/inbox` = "anything for me?".
 - **Work board** (#159, ADR 0008, `Services/Cases.cs`): every piece of work is a case (New → WithDepartment → Working
-  → WaitingForMarieke → Done) with a timeline (`CaseEvent`). Tickets open at New (orchestrator triages); the in-app
-  agents open cases for their department with a suggestion (`accept_suggestion`). Agents act themselves via MCP
-  (`Approvals.RunNowAsync`, same checks); refunds/discounts/promises and a held customer text (guard: money, digits,
-  deadlines) wait in Admin › Approvals (= the gate). Pause one/all + 300 calls/day per agent (`Cases.PausedAsync`,
-  `DailyLimit`). Test: `WorkBoardTests`, `python3 hermes/fake_agent.py` (keys from user-secrets). **#160**: People =
-  AI agents table + Pause all; Admin › Agent/<scope> (now, queue, with Marieke, steps, hand-offs, pause), Admin › Case/<id>.
+  → WaitingForMarieke → Done) + timeline. Agents act via MCP (same checks); refunds/discounts/promises/FAQ entries and
+  held customer text (money, digits, deadlines) wait in Admin › Approvals (= the gate). Pause + 300 calls/day per
+  agent. Test: `WorkBoardTests`, `hermes/fake_agent.py`. #160: People = agents; Admin › Agent/<scope>, Case/<id>.
 - **Office = Marieke's home** (#162, Admin only, `Services/Office.cs` + `wwwroot/js/office.js`): "Waiting for you"
   (gate requests), the latest 12 steps, and the board: a column per stage, a row per agent, a card per case (4 a cell);
   3D with the arm (carries a hand-off) or an HTML grid (phones, Reduce motion, toggle). Approvals' history = the gate.
@@ -28,14 +24,18 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Flows on live** (#163, `docs/specs/done/163-live-flows.md`): Simulation "A customer wants a refund" (~6 min) and
   Course "Ask Content to write the lessons" (→ newsletter, ~12 min); IT: a `security.check` case a day. F1 19.0
   CPU-min / 24 h (of 60), $0.015 a refund, $0.022 a course (Haiku), VM 1.3 / 7.9 GB.
+- **Chat → board + FAQ** (#164, `docs/specs/done/164-chat-feeds-board.md`): the chat's "Ask a person" = /Contact
+  ?from=chat → ticket "Chat: …" → case. Support reads `recent_questions` (last 30 tickets + approved FAQ answers);
+  a question 2+ others asked → `propose_faq` → the gate → `FaqEntry` → `/api/public/faq` (Admin › Tickets: Remove).
+  Live: 8 pause tickets → Marieke decided once → entry approved → the next one answered in 2 min 46 s, ≈ $0.008.
+- **Hermes keeps an MCP server's first tool list** (reconciles by name): after a deploy that changes an agent's
+  tools, re-run `bash setup.sh` on the VM; it takes that profile's server out for ~75 s and back (`readd_mcp`).
 
 ## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009). Order: #167 → #157 → #158 → #159
-→ #160 → #161 → #162 → #163 → **#164 next** (chat "Ask a person" → a ticket on the board; FAQ proposals through the
-gate, `/api/public/faq` from the db) → #165 (UI pass; People's department checkboxes as a fixed table) → #166. Freeze
-27/12. Done: #167 sign-up AdminOnly (`AppHost` = the app in memory for HTTP tests), #157 one login each
-(`<firstname>@loopcasts.admin`), #158 n8n on the VM, #159-#162 (above). Before (details in `docs/log/`): new action =
-`Approvals.Catalogue` entry + test; new admin page = PageDepartments + Navigation line; new MCP tool = `McpTools.cs` +
-`McpScopes.Tools` + docs/mcp.md row; Erase `CustomerRemoval.cs`, Offboard `StaffChanges.cs`, in-app agents #98-#106.
+→ #160 → #161 → #162 → #163 → #164 → **#165 next** (UI pass; People's department checkboxes as a fixed table, the
+chat bubble over cards at 1280; full list in the issue) → #166 (orchestration doc, demo, cost table). Freeze 27/12.
+New action = `Approvals.Catalogue` entry + test; new admin page = PageDepartments + Navigation line; new MCP tool =
+`McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - Done 09/12: MCP `content` key + the six `agent_*` keys (Azure + VM env file, chmod 600); n8n `.env` (#95).
@@ -48,13 +48,13 @@ gate, `/api/public/faq` from the db) → #165 (UI pass; People's department chec
 - 29 of 54 live courses had no lessons (09/12; Content opens lesson cases). `Course.Price` unused: Koze confirms #68, #62.
 - #163 Left: a finding that stays true = a new IT case each day; simulated subscribers count until Simulation › Remove.
 - #162 Left: a case into a full cell counts in "N more"; "last seen" (#146) not shown (#165); Approvals in dept menus.
-- The VM powers off at 22:00 UTC (Koze's root crontab) and was deallocated on 10/12 (restarted): n8n mails and the
-  agents only run while it is on (it was also off 13-15 UTC on 10/12). Static IP + DNS name. Koze decides the hours.
-- Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
-  Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
-- #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked.
-- #159: a refund has no credit note; the guard holds any digit except the word "n8n" (#163); check-ins in memory.
+- The VM powers off at 22:00 UTC (Koze's crontab; also off 13-15 UTC on 10/12): n8n and the agents run only while
+  it is on. Koze decides the hours.
+- Business dates are UTC app-wide, the dashboard counts Brussels months (00:00-02:00 on the 1st = previous month).
+- #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
+  note; the guard holds any digit except "n8n", also in Marieke's own decision text ("12 months" held 5 replies on
+  10/12: she writes policy without digits); check-ins in memory.
+- #164 Left: no cap on approved FAQ entries in `recent_questions` (cut at ~20); VM backups `loopcasts-support/*.bak-164`.
 
 ## Team (handbook)
-Marieke De Smet (founder, Admin, finance), Lotte Janssens (support), Pieter Claes (content), Yasmine El Amrani
-(marketing), Tom Verhaeghe (IT). One login each, `<firstname>@loopcasts.admin` (#157); only Marieke is Admin.
+Marieke De Smet (Admin), Lotte (support), Pieter (content), Yasmine (marketing), Tom (IT): `<firstname>@loopcasts.admin`.
