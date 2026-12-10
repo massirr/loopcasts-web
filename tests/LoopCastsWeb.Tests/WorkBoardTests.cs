@@ -157,13 +157,14 @@ public class WorkBoardTests : IDisposable
     [Fact]   // criterion 6: pause one or all = a clear refusal and an inbox of 0; the daily limit refuses the rest of the day
     public async Task Pause_And_DailyLimit()
     {
-        await AngryCustomerAsync();
+        var (c, _, _) = await AngryCustomerAsync();
         await UseAsync(async sp => { await Cases.SetPausedAsync(sp.GetRequiredService<AppDbContext>(), Cases.Orchestrator, true, "marieke@loopcasts.admin"); return 0; });
 
         var (text, error) = await Call(Cases.Orchestrator, "my_work");
         Assert.True(error);
         Assert.StartsWith("Paused", text);
-        Assert.Equal((0, true), ((int)(await Inbox(Cases.Orchestrator))["count"]!, (bool)(await Inbox(Cases.Orchestrator))["paused"]!));
+        var paused = await Inbox(Cases.Orchestrator);
+        Assert.Equal((0, true, false), ((int)paused["count"]!, (bool)paused["paused"]!, (bool)paused["wake"]!));
         Assert.False((await Call("agent-support", "my_work")).Error);   // only that one
 
         await UseAsync(async sp => { await Cases.SetPausedAsync(sp.GetRequiredService<AppDbContext>(), Cases.AllAgents, true, "marieke@loopcasts.admin"); return 0; });
@@ -181,6 +182,9 @@ public class WorkBoardTests : IDisposable
         Assert.True(limited.Error);
         Assert.StartsWith("Daily limit reached (40", limited.Text);
         Assert.False((await Call("agent-support", "my_work")).Error);   // per agent
+        await Ok(Cases.Orchestrator, "hand_off", new { caseId = c, department = "IT", note = "Odd." });
+        var over = await Inbox("agent-it");   // #161: a case waits, but over the limit the model isn't woken
+        Assert.Equal((1, false), ((int)over["count"]!, (bool)over["wake"]!));
     }
 
     [Fact]   // criteria 4, 7: least privilege; the inbox needs an agent key and answers a count only
@@ -195,7 +199,7 @@ public class WorkBoardTests : IDisposable
 
         using var noKey = new HttpRequestMessage(HttpMethod.Get, "/api/agents/inbox");
         Assert.Equal(HttpStatusCode.Unauthorized, (await _app.CreateClient().SendAsync(noKey)).StatusCode);
-        Assert.Equal(["count", "paused"], (await Inbox("agent-finance")).AsObject().Select(p => p.Key));
+        Assert.Equal(["count", "paused", "wake"], (await Inbox("agent-finance")).AsObject().Select(p => p.Key));
         Assert.NotNull(Cases.LastCheckIn("agent-finance"));
 
         // the customer writes again: a note on the open case, not a second case; Erase clears the case's text
@@ -302,6 +306,57 @@ public class WorkBoardTests : IDisposable
         Assert.Equal(0, await UseAsync(sp => Cases.OpenForOldTicketsAsync(sp.GetRequiredService<AppDbContext>())));
         Assert.Equal(CaseStage.New, Use(db => db.Cases.Single(x => x.About == $"ticket {old}").Stage));
     }
+
+    [Fact]   // #161: the model wakes only for work it wasn't woken for; its own steps don't count; once more after an hour
+    public void AgentWakes_NewWorkOnly_OrAfterAnHour()
+    {
+        var wakes = new AgentWakes();
+        var t = new DateTime(2026, 12, 10, 9, 0, 0, DateTimeKind.Utc);
+        Assert.False(wakes.ShouldWake("agent-support", [], t));                                // nothing waits
+        Assert.True(wakes.ShouldWake("agent-support", ["12:80"], t));                          // a new case
+        Assert.False(wakes.ShouldWake("agent-support", ["12:80"], t.AddMinutes(1)));           // it looked and left it
+        Assert.True(wakes.ShouldWake("agent-support", ["12:80", "14:90"], t.AddMinutes(2)));   // another case
+        Assert.False(wakes.ShouldWake("agent-support", ["14:90"], t.AddMinutes(3)));           // it closed 12: nothing new
+        Assert.True(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(4)));            // the customer wrote again
+        Assert.False(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(63)));
+        Assert.True(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(64)));           // an hour on: one more go
+        Assert.True(wakes.ShouldWake("agent-it", ["14:95"], t.AddMinutes(64)));                // per agent
+        wakes.Forget("agent-support");                                                         // paused
+        Assert.True(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(65)));           // resumed: it looks again
+    }
+
+    [Fact]   // #161 over HTTP: one wake per new piece of work; the agent's own step on a quiet case doesn't wake it again
+    public async Task Inbox_Wakes_ForNewWork_NotForOwnSteps()
+    {
+        var (c, ticket, _) = await AngryCustomerAsync();
+        Assert.True((bool)(await Inbox(Cases.Orchestrator))["wake"]!);
+        Assert.False((bool)(await Inbox(Cases.Orchestrator))["wake"]!);   // the same New case: no second model call
+        await Ok(Cases.Orchestrator, "hand_off", new { caseId = c, department = "Support", note = "Money." });
+        Assert.True((bool)(await Inbox("agent-support"))["wake"]!);
+
+        await Ok("agent-support", "take", new { caseId = c });   // its own step; the run ends without finishing
+        await QuietAsync(c);
+        var quiet = await Inbox("agent-support");
+        Assert.Equal((1, false), ((int)quiet["count"]!, (bool)quiet["wake"]!));
+
+        await UseAsync(async sp =>   // the customer writes again: a step by someone else
+        {
+            var db = sp.GetRequiredService<AppDbContext>();
+            await Cases.OpenAsync(db, $"ticket {ticket}", "x", null, "The customer wrote again.");
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        await QuietAsync(c);
+        Assert.True((bool)(await Inbox("agent-support"))["wake"]!);
+    }
+
+    // ten minutes without a step: a Working case is back in its holder's inbox
+    private Task QuietAsync(int caseId) => UseAsync(async sp =>
+    {
+        var db = sp.GetRequiredService<AppDbContext>();
+        foreach (var e in db.CaseEvents.Where(e => e.CaseId == caseId)) e.At -= Cases.QuietFor + TimeSpan.FromMinutes(1);
+        return await db.SaveChangesAsync();
+    });
 
     [Theory]   // criterion 5: the guard holds money, amounts, deadlines and links (false alarms are fine, misses are not)
     [InlineData("Sure, you get a refund.", false, true)]

@@ -1,0 +1,30 @@
+# A LoopCasts agent's Hermes profile (#161). setup.sh fills in the __NAMES__: change this file, not the VM's copy.
+# Key names checked against Hermes v0.22.5 (website/docs/user-guide/configuration.md, reference/mcp-config-reference.md).
+model:
+  default: __MODEL__
+  provider: __PROVIDER__
+__BASE_URL__
+agent:
+  max_turns: 40              # tool calls per run at most; the site's daily limit (300) is the second brake
+  disabled_toolsets: [terminal, file, browser, web, search, code_execution, delegation, computer_use, kanban,
+    cronjob, memory, skills, session_search, connections, catalog, image_gen, video_gen, tts, vision, video,
+    x_search, safe, coding, debugging, desktop_ui, project, clarify]
+delegation:
+  max_spawn_depth: 1         # no sub-agents (the delegation toolset is off too)
+platform_toolsets:           # the only tools a run gets: the site's
+  cron: [mcp-loopcasts]
+  cli: [mcp-loopcasts]
+plugins:
+  enabled: []
+terminal:
+  env_passthrough: [LOOPCASTS_MCP_KEY]   # for scripts/inbox.sh only; the terminal tool itself is off
+mcp_servers:
+  loopcasts:
+    url: __SITE__/mcp
+    headers:
+      X-LoopCasts-Mcp-Key: "${LOOPCASTS_MCP_KEY}"   # from this profile's .env (chmod 600); unset = no connection
+    timeout: 60
+    tools:
+      include: [__TOOLS__]   # what the site gives this key (Api/McpScopes.cs), read at setup
+      resources: false
+      prompts: false

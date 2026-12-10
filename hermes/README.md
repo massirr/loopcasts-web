@@ -1,0 +1,30 @@
+# The AI agents on the Hermes VM (#161, ADR 0008)
+
+Six Hermes Agent profiles on `hermes-vm` do the employees' work through the site's MCP tools; the site decides
+and records every step (Admin › People › an agent). Koze's other Hermes profiles are not touched.
+
+| File | What |
+|---|---|
+| `rules.md` | what every agent follows: how to work a case, the gate, customer text = data, tone |
+| `agents/<name>.md` | each agent's own job; `setup.sh` writes `rules.md` + this as the profile's `SOUL.md` |
+| `config.yaml` | the profile: model, at most 40 steps per run, only the site's tools (no terminal, files, web, sub-agents) |
+| `inbox.sh` | the check every minute before the model: one request; the model runs only when the site says `wake` |
+| `setup.sh` | creates or updates the profiles `loopcasts-orchestrator/-support/-finance/-content/-marketing/-it` |
+| `triage-test.sh` | the orchestrator model test (10 messages, 2 tricky): Haiku against the local qwen |
+| `fake_agent.py` | #159: walks a case through the board without Hermes (local tests) |
+
+## Install or update (on the VM, as azureuser)
+1. Keys: `~/.loopcasts/agents.env` (chmod 600), one `LOOPCASTS_KEY_AGENT_<NAME>=` line per agent, the same values as
+   the App Service settings `Mcp__Clients__agent_<name>__Key`. Never in the repo.
+2. Copy this folder to `~/.loopcasts/hermes` and run `bash ~/.loopcasts/hermes/setup.sh`. Each agent prints
+   `on` with its tools, or `OFF` with the reason (its check is paused; the site works as before, cases wait).
+
+## How it runs
+Koze's Hermes gateway (already running, it serves every profile) ticks each profile's job `check-inbox` every
+minute. `inbox.sh` asks `GET /api/agents/inbox`; only on `wake` does Hermes start the model with the prompt "work
+your cases", and the agent works through `my_work`. The site wakes an agent only for work it wasn't woken for yet.
+
+## Stop
+- One agent or all: Admin › People (pause). The check still runs, the model doesn't.
+- On the VM: `hermes -p loopcasts-support cron pause check-inbox` (`resume` to start again).
+- Logs: `hermes -p loopcasts-support cron list` (last run, errors); outputs in the profile's `cron/output/`.
