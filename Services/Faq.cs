@@ -81,9 +81,9 @@ public static partial class Faq
         return text.ToString();
     }
 
-    /// What the FAQ covers already: faq.md's headings and the approved questions (the agent doesn't propose those).
-    public static IEnumerable<string> Topics(string faqFile, IEnumerable<string> questions) =>
-        Regex.Matches(faqFile, @"^##+ (.+)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value.Trim()).Concat(questions);
+    /// What the FAQ file covers already: its headings.
+    public static IEnumerable<string> Topics(string faqFile) =>
+        Regex.Matches(faqFile, @"^##+ (.+)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value.Trim());
 
     public static async Task<string?> RemoveAsync(AppDbContext db, int id, string who)
     {

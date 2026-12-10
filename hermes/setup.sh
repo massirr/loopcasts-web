@@ -29,6 +29,16 @@ sys.exit(0 if any(j.get("name") == "check-inbox" for j in jobs) else 1)
 PY
 }
 
+# #164: Hermes keeps an MCP server's tool list from its first connect (cache without expiry) and reconciles servers by
+# NAME every 30 s: a changed tool list only arrives when the server leaves the config for a tick and comes back.
+readd_mcp() {
+  cp "$1/config.yaml" "$1/config.yaml.full"
+  sed '/^mcp_servers:/,$d' "$1/config.yaml.full" > "$1/config.yaml"
+  rm -f "$1/cache/mcp_schema_cache.json"
+  sleep 75   # two reconcile ticks: the server is dropped
+  mv "$1/config.yaml.full" "$1/config.yaml"   # ...and on the next tick added again, with the site's tools of now
+}
+
 umask 077
 for agent in orchestrator support finance content marketing it; do
   p=loopcasts-$agent; home=$HOME/.hermes/profiles/$p; off=""
@@ -40,6 +50,7 @@ for agent in orchestrator support finance content marketing it; do
     model=$ORCH_MODEL; provider=custom; base="  base_url: http://127.0.0.1:11434/v1"   # Ollama, localhost only
   fi
   tools=$(tools_for "$key" 2>/dev/null) && [ -n "$tools" ] || off="the site refused its key"
+  before=$(grep -o 'include: \[[^]]*\]' "$home/config.yaml" 2>/dev/null)
 
   touch "$home/.env"   # only our line changes: another key Koze adds there (ANTHROPIC_API_KEY) stays
   { grep -v '^LOOPCASTS_MCP_KEY=' "$home/.env"; printf 'LOOPCASTS_MCP_KEY=%s\n' "$key"; } > "$home/.env.new" \
@@ -48,6 +59,9 @@ for agent in orchestrator support finance content marketing it; do
     -e "s|__TOOLS__|$tools|" config.yaml > "$home/config.yaml"
   cat rules.md "agents/$agent.md" > "$home/SOUL.md"
   chmod 600 "$home/.env" "$home/config.yaml" "$home/SOUL.md"
+  if [ -n "$before" ] && [ "$before" != "$(grep -o 'include: \[[^]]*\]' "$home/config.yaml")" ]; then
+    readd_mcp "$home"; echo "$p: its tools changed: MCP server re-added"
+  fi
   mkdir -p "$home/scripts" && sed "s|__SITE__|$SITE|" inbox.sh > "$home/scripts/inbox.sh" && chmod 700 "$home/scripts/inbox.sh"
 
   [ -n "$off" ] || hermes -p "$p" chat -Q --oneshot -t todo -q "Reply with the one word: ready" 2>/dev/null |

@@ -363,6 +363,7 @@ public class WorkBoardTests : IDisposable
         var faq = await _app.CreateClient().GetStringAsync("/api/public/faq");
         Assert.Contains("## More answers from our support team\n\n### Can I pause my plan?\nNot yet: you can cancel", faq);
 
+        Assert.Contains("<data>Not yet: you can cancel", await Ok("agent-support", "recent_questions"));   // her answer, for the next one who asks
         var entry = Use(db => db.FaqEntries.Single());
         Assert.Equal("marieke@loopcasts.admin", entry.AddedBy);
         Assert.Null(await UseAsync(sp => LoopCastsWeb.Services.Faq.RemoveAsync(sp.GetRequiredService<AppDbContext>(), entry.Id, "marieke@loopcasts.admin")));

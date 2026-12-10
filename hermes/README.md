@@ -18,6 +18,9 @@ and records every step (Admin › People › an agent). Koze's other Hermes prof
    the App Service settings `Mcp__Clients__agent_<name>__Key`. Never in the repo.
 2. Copy this folder to `~/.loopcasts/hermes` and run `bash ~/.loopcasts/hermes/setup.sh`. Each agent prints
    `on` with its tools, or `OFF` with the reason (its check is paused; the site works as before, cases wait).
+   Run it again after a deploy that changes an agent's tools (`Api/McpScopes.cs`): for that profile it takes the MCP
+   server out for ~75 s and back in (#164: Hermes keeps a server's first tool list and reconciles servers by name only;
+   without this the agent runs with no tools at all and says so).
 
 ## How it runs
 Koze's Hermes gateway (already running, it serves every profile) ticks each profile's job `check-inbox` every
