@@ -1,5 +1,6 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Services;
+using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -12,7 +13,7 @@ public class SimulationModel(AppDbContext db, Simulation simulation, UserManager
 {
     public Simulation.Run? Running { get; private set; }
     public List<string> Recent { get; private set; } = [];
-    public Simulation.Counts Made { get; private set; } = new(0, 0, 0, 0);
+    public Simulation.Counts Made { get; private set; } = new(0, 0, 0, 0, 0);
 
     [TempData] public string? Message { get; set; }
     [TempData] public string? Error { get; set; }
@@ -42,6 +43,23 @@ public class SimulationModel(AppDbContext db, Simulation simulation, UserManager
             await Audit.WriteAsync(db, Audit.Who(User), "simulation.stopped", "", "Stopped by hand.");
             Message = "The simulation stopped. What it made stays until you remove it.";
         }
+        return RedirectToPage();
+    }
+
+    /// #163: the refund flow's start; the agents take it from there (the Office shows each step).
+    public async Task<IActionResult> OnPostRefundAsync()
+    {
+        Simulation.Step step;
+        try { step = await simulation.RefundCustomerAsync(HttpContext.RequestServices, DateTime.UtcNow); }
+        catch (Exception ex)   // review #163: like a failed step, never a 500; Remove cleans up a half-made customer
+        {
+            logger.LogWarning(ex, "The refund customer failed");
+            Error = "The refund customer couldn't be made. Try again in a moment.";
+            return RedirectToPage();
+        }
+        _ = HttpContext.RequestServices.GetService<AgentRunner>()?.Raise(CustomerServiceAgent.Event);   // like the contact form
+        await Audit.WriteAsync(db, Audit.Who(User), "simulation.refund", "", step.Line);
+        Message = $"{step.Line} Watch the Office: you decide the refund under \"Waiting for you\".";
         return RedirectToPage();
     }
 

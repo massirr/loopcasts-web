@@ -307,6 +307,21 @@ public class WorkBoardTests : IDisposable
         Assert.Equal(CaseStage.New, Use(db => db.Cases.Single(x => x.About == $"ticket {old}").Stage));
     }
 
+    [Fact]   // #163: nobody subscribed = refused at once; before, the tool said "sent" and only the audit log knew
+    public async Task SendNewsletter_NobodySubscribed_NotSent()
+    {
+        var c = await UseAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<AppDbContext>();
+            var opened = await Cases.OpenAsync(db, "newsletter.send 2026-12", "The newsletter", StaffService.Marketing, "Time for one.");
+            await db.SaveChangesAsync();
+            return opened.Id;
+        });
+
+        Assert.StartsWith("Not sent: nobody to send it to yet", await Ok("agent-marketing", "send_newsletter", new { caseId = c, opening = "Hello from Ghent." }));
+        Assert.Empty(Use(db => db.SentNewsletters.ToList()));
+    }
+
     [Fact]   // #161: the model wakes only for work it wasn't woken for; its own steps don't count; once more after an hour
     public void AgentWakes_NewWorkOnly_OrAfterAnHour()
     {

@@ -208,8 +208,30 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
         .Where(c => char.IsAsciiLetter(c)).ToArray());
 
     /// An order like the Order page makes (price from Plans, never from outside), paid with the test payment of /Pay
-    /// (PaymentService: invoice, account, login, mail via n8n), except one in ten that stays unpaid.
+    /// (PaymentService: invoice, account, login, mail via n8n), except one in ten that stays unpaid. #163: half the new
+    /// customers also take the newsletter, so the course flow's newsletter has someone to go to (the VM's Mailpit).
     private static async Task<Step> OrderAsync(IServiceProvider sp, Random rnd, Person who, DateTime nowUtc, bool returning)
+    {
+        var order = await NewOrderAsync(sp, rnd, who, nowUtc);
+        var what = $"{(returning ? "came back and " : "")}ordered {order.ProductName} ({Finance.Money(order.Price)})";
+        if (!returning && rnd.Next(2) == 0 && await SubscribeAsync(sp.GetRequiredService<AppDbContext>(), who.Email, nowUtc))
+            what += ", took the newsletter";
+        if (rnd.Next(10) == 0) return new($"{who.Name} {what}, not paid yet.");
+        await sp.GetRequiredService<PaymentService>().MarkPaidAsync(order.Id);
+        return new($"{who.Name} {what}, paid with the test payment.");
+    }
+
+    /// Confirmed at once: a made-up person can't click the confirmation mail. False = on the list already.
+    private static async Task<bool> SubscribeAsync(AppDbContext db, string email, DateTime nowUtc)
+    {
+        if (await db.NewsletterSubscribers.AnyAsync(s => s.Email == email)) return false;
+        db.NewsletterSubscribers.Add(new() { Email = email, Token = RandomNumberGenerator.GetHexString(32, lowercase: true),
+            SubscribedAt = nowUtc, ConfirmedAt = nowUtc });
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    private static async Task<Order> NewOrderAsync(IServiceProvider sp, Random rnd, Person who, DateTime nowUtc)
     {
         var db = sp.GetRequiredService<AppDbContext>();
         var roll = rnd.Next(10);
@@ -233,24 +255,43 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync();
-        var what = $"{(returning ? "came back and " : "")}ordered {order.ProductName} ({Finance.Money(order.Price)})";
-        if (rnd.Next(10) == 0) return new($"{who.Name} {what}, not paid yet.");
-        await sp.GetRequiredService<PaymentService>().MarkPaidAsync(order.Id);
-        return new($"{who.Name} {what}, paid with the test payment.");
+        return order;
+    }
+
+    /// #163: the refund flow in one click. A made-up customer orders, pays with the test payment and asks for the money
+    /// back; the agents do the rest (triage, Finance, Marieke, Support). No Stripe payment, so an approved refund is
+    /// marked and the access ends; nothing goes back at Stripe. Behind the gate, like a step: never after Remove.
+    public async Task<Step> RefundCustomerAsync(IServiceProvider sp, DateTime nowUtc)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var rnd = new Random();
+            var who = NewPerson(rnd);
+            var order = await NewOrderAsync(sp, rnd, who, nowUtc);
+            await sp.GetRequiredService<PaymentService>().MarkPaidAsync(order.Id);
+            var ticket = await sp.GetRequiredService<Tickets>().OpenAsync(who.Name, who.Email, "Money back, please",
+                $"Hi, I paid for {order.ProductName} today, but it isn't what I need. I want my money back, please.", Ticket.Form);
+            var step = new Step($"{who.Name} paid for {order.ProductName} and asks for the money back ({ticket.Reference}).", Ticket: true);
+            Note(step.Line, nowUtc);
+            return step;
+        }
+        finally { _gate.Release(); }
     }
 
     // ---- what is there, and Remove ----------------------------------------------------------------------------------------
 
-    public record Counts(int Orders, int Invoices, int Tickets, int Logins)
+    public record Counts(int Orders, int Invoices, int Tickets, int Logins, int Subscribers = 0)
     {
-        public bool Any => Orders + Invoices + Tickets + Logins > 0;
+        public bool Any => Orders + Invoices + Tickets + Logins + Subscribers > 0;
     }
 
     public static async Task<Counts> CountAsync(AppDbContext db) => new(
         await db.Orders.CountAsync(o => o.Email.EndsWith(At)),
         await db.Invoices.CountAsync(i => i.Number.StartsWith(InvoicePrefix)),
         await db.Tickets.CountAsync(t => t.Email.EndsWith(At)),
-        await db.Users.CountAsync(u => u.Email!.EndsWith(At)));
+        await db.Users.CountAsync(u => u.Email!.EndsWith(At)),
+        await db.NewsletterSubscribers.CountAsync(s => s.Email.EndsWith(At)));
 
     /// Remove for the page: stops the run and waits for a step that is still busy, so nothing is made after the list.
     /// Item1 = it was running.
@@ -285,15 +326,16 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
         await db.Set<TicketMessage>().Where(m => tickets.Contains(m.TicketId)).ExecuteDeleteAsync();
         await db.Tickets.Where(t => tickets.Contains(t.Id)).ExecuteDeleteAsync();
         await db.Orders.Where(o => orders.Contains(o.Id)).ExecuteDeleteAsync();
+        var subscribers = await db.NewsletterSubscribers.Where(s => s.Email.EndsWith(At)).ExecuteDeleteAsync();   // #163
         foreach (var user in logins)   // through Identity: its claims and roles go with it
             if (await users.DeleteAsync(user) is { Succeeded: false } r)
                 throw new InvalidOperationException(string.Join("; ", r.Errors.Select(e => e.Description)));
         await tx.CommitAsync();
-        return new(orders.Count, invoices, tickets.Count, logins.Count);
+        return new(orders.Count, invoices, tickets.Count, logins.Count, subscribers);
     }
 
     private static string Key(int id) => id.ToString(CultureInfo.InvariantCulture);
 
     public static string Words(Counts c) =>
-        $"{c.Orders} order(s), {c.Invoices} invoice(s), {c.Tickets} ticket(s), {c.Logins} login(s)";
+        $"{c.Orders} order(s), {c.Invoices} invoice(s), {c.Tickets} ticket(s), {c.Logins} login(s), {c.Subscribers} subscriber(s)";
 }

@@ -18,6 +18,7 @@ public class CourseModel : PageModel
     public CourseModel(AppDbContext db, AgentRunner? agents = null) => (_db, _agents) = (db, agents);
 
     public Course Course { get; set; } = null!;
+    public Case? LessonsCase { get; private set; }   // #163: Content is writing this course's lessons (an open case)
 
     [BindProperty] public NewLesson Input { get; set; } = new();
     [TempData] public string? Message { get; set; }
@@ -42,6 +43,7 @@ public class CourseModel : PageModel
         if (course is null) return false;
         course.Videos = course.Videos.OrderBy(v => v.Position).ToList();
         Course = course;
+        LessonsCase = await _db.Cases.AsNoTracking().FirstOrDefaultAsync(c => c.About == $"course.lessons {id}" && c.Stage != CaseStage.Done);
         return true;
     }
 
@@ -99,7 +101,8 @@ public class CourseModel : PageModel
             Course.Status != status ? $"status {Course.Status} → {status}" : null,
         }.OfType<string>());
         if (changes.Length == 0) return Changed(id, "Nothing changed.", raise: false);
-        (Course.Level, Course.Status, Course.EditedInAdmin) = (level!.Value, status!, true);
+        (Course.Level, Course.EditedInAdmin) = (level!.Value, true);
+        CourseCatalogue.SetStatus(Course, status!, Dashboard.Today(DateTime.UtcNow));   // #163: the step to live dates it
         Audited(id, changes);
         await _db.SaveChangesAsync();
         return Changed(id, status == "live" ? "Saved. The course is on the site now." : $"Saved. Status: {status}, not on the site.");
@@ -146,6 +149,20 @@ public class CourseModel : PageModel
 
     // #148: every real change here is audited (who, which course, what), in the same save as the change
     private void Audited(int id, string what) => Audit.Add(_db, Audit.Who(User), "course.changed", id.ToString(), what);
+
+    /// #163: the course flow's start: Content's AI agent gets the outline case now (the Office shows each step).
+    public async Task<IActionResult> OnPostAskContentAsync(int id)
+    {
+        if (!await LoadAsync(id)) return NotFound();
+        if (await ContentAgent.AskAsync(_db, Course, Audit.Who(User)) is { } problem) Message = $"Not asked: {problem}";
+        else
+        {
+            await Audit.WriteAsync(_db, Audit.Who(User), "course.asked", id.ToString(), "Content asked to write the lessons.");
+            Message = "Asked. Content's AI agent writes the lessons (about a minute each), publishes the course and hands it to Marketing."
+                + (User.IsInRole(StaffService.Admin) ? " Watch the Office." : "");   // the Office is Admin only
+        }
+        return RedirectToPage(new { id });
+    }
 
     private IActionResult Changed(int id, string message, bool raise = true)   // raise = false: nothing changed
     {
