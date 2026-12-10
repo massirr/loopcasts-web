@@ -90,6 +90,8 @@ public static class SecurityAgent
         {
             if (changes.Any(c => c.Kind == StaffChange.Onboard && c.UserId == off.UserId && c.At > off.At)) continue;
             var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == off.UserId);
+            // #163: a #141 merge after it moved a twin's offboarding here and decided the access (the admin login stays on)
+            if (user is not null && staffAudit.Any(a => a.Action == "staff.merged" && a.At > off.At && a.Target.EndsWith($"→ {user.Email}"))) continue;
             var on = new List<string>();
             if (user is not null && !(user.LockoutEnd is { } end && end > now)) on.Add("the site login is on");
             if (staff.FirstOrDefault(s => s.Id == off.UserId) is { } back) on.Add($"departments {string.Join(", ", back.Roles)}");

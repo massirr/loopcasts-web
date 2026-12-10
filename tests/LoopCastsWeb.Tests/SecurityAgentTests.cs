@@ -84,6 +84,24 @@ public class SecurityAgentTests
         Assert.Equal(found.OrderBy(f => f.Severity), found);                                   // the most serious first
     }
 
+    [Fact]   // #163 live: the #141 merge moved an offboarded twin's history onto the admin login, which stays on by design
+    public async Task Find_OffboardedTwinMergedIntoTheAdmin_NotStillOn()
+    {
+        var (_, db, _, u) = await SeedAsync();
+        db.StaffChanges.Add(new()
+        {
+            Kind = StaffChange.Offboard, UserId = u["marieke"].Id, Email = "marieke@loopcasts.example", Name = "Marieke",
+            By = "marieke@loopcasts.example", At = DateTime.UtcNow.AddDays(-2),
+        });
+        Audit.Add(db, "seed", "staff.merged", "twin@loopcasts.example → marieke@loopcasts.example", "same person, one login (#141)");
+        await db.SaveChangesAsync();
+
+        var found = await FindAsync(db, DateTime.UtcNow);
+
+        Assert.DoesNotContain(found, f => f.Text.StartsWith("marieke@loopcasts.example was offboarded"));
+        Assert.Contains(found, f => f.Text.StartsWith("lea@loopcasts.example was offboarded"));   // no merge: still flagged
+    }
+
     [Fact]   // criteria 2, 3, 5 (#159): one case for IT (only offboarding), one mail a day, nothing about access changed by the agent
     public async Task Run_OffboardingCaseForIT_MailsOnce_NeverChangesAccess()
     {
