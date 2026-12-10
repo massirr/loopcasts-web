@@ -37,22 +37,25 @@ public class StaffService
         ["/Admin/Approvals"] = [Finance, Support, Content, Marketing, IT],   // #91: each sees its own department's
         ["/Admin/Audit"] = [IT],                                             // #91: Tom (security) + Admin
         ["/Admin/Agents"] = [Finance, Support, Content, Marketing, IT],   // #104: all see the agents; who may act: AgentRunner.MayManage
-        ["/Admin/Office"] = [Finance, Support, Content, Marketing, IT],   // #105: the whole office for everyone; links follow this map
     };
 
     public static string[] RolesFor(string page) => [Admin, .. PageDepartments.GetValueOrDefault(page, [])];
     public static bool MayOpen(ClaimsPrincipal user, string page) => RolesFor(page).Any(user.IsInRole);
     public static bool IsStaff(ClaimsPrincipal user) => Roles.Any(user.IsInRole);
 
-    /// Where the header's "Admin" link goes: the dashboard (#92) for every staff member, null for a customer.
-    public static string? Home(ClaimsPrincipal user) => MayOpen(user, "/Admin/Index") ? "/Admin/Index" : null;
+    /// Where the header's "Admin" link goes: #162 the Office for Marieke (an Admin: what waits for her, what the agents
+    /// did, every case), the dashboard (#92) for other staff, null for a customer.
+    public static string? Home(ClaimsPrincipal user) =>
+        MayOpen(user, "/Admin/Office") ? "/Admin/Office" : MayOpen(user, "/Admin/Index") ? "/Admin/Index" : null;
 
     /// #92: the admin side nav, grouped by department. Each person sees only the links they may open (MayOpen) and
     /// only the groups that keep a link. A new admin page = one line here + its departments in PageDepartments.
     public record NavLink(string Page, string Text);
     public static readonly (string Group, NavLink[] Links)[] Navigation =
     [
-        ("Overview", [new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"), new("/Admin/Agents", "Agents"), new("/Admin/Office", "Office"),
+        // #162: the Office (Admin only) is Marieke's home; the agents are under People (#160), Admin › Agents (the site's
+        // own checks) is reached from the dashboard
+        ("Overview", [new("/Admin/Office", "Office"), new("/Admin/Index", "Dashboard"), new("/Admin/Approvals", "Approvals"),
             new("/Admin/Simulation", "Simulation")]),   // #147: Admin only (not in PageDepartments)
         ("Finance", [new("/Admin/Finance", "Income and Stripe"), new("/Admin/Invoices", "Invoices & accounts")]),
         ("Customers and support", [new("/Admin/Tickets", "Tickets"), new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),

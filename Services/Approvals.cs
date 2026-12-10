@@ -82,6 +82,9 @@ public class Approvals
             Details: MarketingAgent.Details, Preview: MarketingAgent.Preview, Gate: true),
     };
 
+    /// #159: the action types only Marieke decides (ADR 0008); the rest agents do themselves.
+    public static readonly string[] GateTypes = Catalogue.Where(a => a.Value.Gate).Select(a => a.Key).ToArray();
+
     public const string HeldReply = "ticket.held", HeldNewsletter = "newsletter.held";
 
     /// Created = a new proposal was made (false when the same one was already waiting).
@@ -151,8 +154,7 @@ public class Approvals
     /// start-up: the agents' sources open a case for the same work. Audited; a second start finds none.
     public async Task<int> RetireAsync()
     {
-        var gate = Catalogue.Where(a => a.Value.Gate).Select(a => a.Key).ToList();
-        var old = await _db.Proposals.Where(p => p.Status == ProposalStatus.Pending && !gate.Contains(p.Type)).ToListAsync();
+        var old = await _db.Proposals.Where(p => p.Status == ProposalStatus.Pending && !GateTypes.Contains(p.Type)).ToListAsync();
         foreach (var p in old) Settle(_db, p, ProposalStatus.Expired, "system", "ADR 0008: the agents do this themselves now, on the work board.");
         await _db.SaveChangesAsync();
         return old.Count;
@@ -171,7 +173,10 @@ public class Approvals
     public static bool MayDecide(ClaimsPrincipal user, Proposal p) =>
         user.IsInRole(StaffService.Admin) || user.IsInRole(p.Department);
 
-    /// What this person sees in Admin › Approvals: pending ones they may decide, and the latest decisions.
+    /// What this person sees in Admin › Approvals: pending ones they may decide, and the latest decisions. #162: the gate
+    /// (ADR 0008: refunds, promises, held messages); what agents did themselves is on the cases and the audit log. Since
+    /// #159 only the gate is proposed and RetireAsync clears older ones at start-up; a pending one of another type would
+    /// still show here, so nothing waits where nobody can see it.
     public async Task<(List<Proposal> Pending, List<Proposal> Decided)> ListAsync(ClaimsPrincipal user)
     {
         await ExpireAsync();
@@ -183,7 +188,7 @@ public class Approvals
         var pending = (await mine.Where(p => p.Status == ProposalStatus.Pending).ToListAsync())   // newest first
             .OrderByDescending(p => IsLate(p.CreatedAt, now)).ThenBy(p => IsLate(p.CreatedAt, now) ? p.CreatedAt : default)
             .ToList();   // #134: the late ones first, the one that waits longest on top
-        return (pending, await mine.Where(p => p.Status != ProposalStatus.Pending).Take(20).ToListAsync());
+        return (pending, await mine.Where(p => p.Status != ProposalStatus.Pending && GateTypes.Contains(p.Type)).Take(20).ToListAsync());
     }
 
     /// Pending for more than 7 days → Expired (nobody approves an old idea by accident).

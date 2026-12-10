@@ -1,127 +1,196 @@
 using System.Security.Claims;
-using System.Text.Json;
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
-using LoopCastsWeb.Services.Agents;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LoopCastsWeb.Tests;
 
-/// #105: the live office's JSON. Everyone sees every room's counts, the people and the agents; links and
-/// instructions follow the viewer's pages; no e-mails or customer data in it.
+/// #162: the Office is Marieke's home: one card per case (a column per stage, a row per agent), what waits for her
+/// (the gate) and the latest steps. Plus the page's own rules that live in office.js (read as text).
 public class OfficeTests
 {
-    private static readonly DateTime Now = new(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Now = new(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);   // 11:00 in Brussels
 
     private static ClaimsPrincipal As(string role) =>
         new(new ClaimsIdentity([new Claim(ClaimTypes.Name, "x@loopcasts.example"), new Claim(ClaimTypes.Role, role)], "test"));
 
-    private static async Task<IServiceProvider> SeedAsync()
+    private static (IServiceProvider, AppDbContext) Db()
     {
         var sp = TestDb.Services();
-        foreach (var role in StaffService.Roles) await sp.GetRequiredService<RoleManager<IdentityRole>>().CreateAsync(new IdentityRole(role));
-        var staff = sp.GetRequiredService<StaffService>();
-        await staff.InviteAsync("Marieke De Smet", "marieke@loopcasts.example", [StaffService.Admin], "seed");
-        await staff.InviteAsync("Pieter Claes", "pieter@loopcasts.example", [StaffService.Content], "seed");
-        await staff.InviteAsync("Lotte Janssens", "lotte@loopcasts.example", [StaffService.Support], "seed");
+        return (sp, sp.GetRequiredService<AppDbContext>());
+    }
 
-        var db = sp.GetRequiredService<AppDbContext>();
-        db.Courses.AddRange(new Course { Title = "Empty one", Status = "live" }, new Course { Title = "Empty two", Status = "draft" },
-            new Course { Title = "Full", Status = "live", Videos = [new Video { Title = "One", Position = 1, DurationSeconds = 60 }] });
-        db.Tickets.Add(new Ticket { Email = "ann@example.com", Name = "Ann", Subject = "Invoice?", Source = "form", Status = TicketStatus.New, CreatedAt = Now, WaitingSince = Now });
-        db.Orders.Add(new Order { Name = "Ann", Email = "ann@example.com", Country = "BE", PlanCode = "yearly", Price = 149m, AccessKey = "k" });
-        Proposal P(string department, string by, int daysAgo) => new()
+    private static Case C(string title, CaseStage stage, string? department, string? holder, double hoursAgo, DateTime? closed = null) => new()
+    {
+        Title = title, About = $"test {title}", Stage = stage, Department = department, Holder = holder,
+        CreatedAt = Now.AddHours(-hoursAgo), Since = Now.AddHours(-hoursAgo), ClosedAt = closed,
+    };
+
+    [Fact]   // criterion 1: columns = stages, rows = the orchestrator + five departments with their agent; a card says
+             // what (reference + title), who has it and since when, and links to its case
+    public async Task Load_CasesInStageColumns_AgentRows()
+    {
+        var (sp, db) = Db();
+        var cases = new[]
         {
-            Type = "course.publish", Target = "1", Payload = "", Reason = "r", Department = department, ProposedBy = by,
-            CreatedAt = Now.AddDays(-daysAgo), Status = ProposalStatus.Pending,
+            C("T-1: Invoice?", CaseStage.New, null, null, 1),
+            C("T-2: Login", CaseStage.WithDepartment, StaffService.Support, null, 2),
+            C("Stripe: paid, order unpaid", CaseStage.Working, StaffService.Finance, "agent-finance", 3),
+            C("T-3: Refund please", CaseStage.WaitingForMarieke, StaffService.Support, "agent-support", 30),
+            C("Course without lessons", CaseStage.Done, StaffService.Content, "agent-content", 5, Now.AddHours(-1)),
+            C("Closed yesterday", CaseStage.Done, StaffService.Support, null, 50, Now.AddDays(-1)),
         };
-        db.Proposals.AddRange(P(StaffService.Content, "agent: Content agent", 0), P(StaffService.Support, "mcp: customer_service", 1),
-            P(StaffService.Content, "agent: Content agent", 8));   // older than 7 days: expired, not counted
+        db.Cases.AddRange(cases);
         await db.SaveChangesAsync();
-        return sp;
+
+        var view = await sp.GetRequiredService<Office>().LoadAsync(Now);
+        Office.Lane Lane(string key) => view.Lanes.Single(l => l.Key == key);
+        Office.Card Card(Case c) => view.Lanes.SelectMany(l => l.Cards).Single(x => x.Key == $"case:{c.Id}");
+
+        Assert.Equal(["New", "WithDepartment", "Working", "WaitingForMarieke", "Done"], view.Columns.Select(c => c.Key));
+        Assert.Equal(["New", "With a department", "Working", "Waiting for Marieke", "Done today"], view.Columns.Select(c => c.Name));
+        Assert.Equal(["triage", "support", "finance", "content", "marketing", "it"], view.Lanes.Select(l => l.Key));
+        Assert.Equal(["Triage", "Support", "Finance", "Content", "Marketing", "IT"], view.Lanes.Select(l => l.Name));
+        Assert.Equal(Cases.Agents.Select(a => (a.Scope, a.Name, $"/Admin/Agent/{a.Scope}")),
+            view.Lanes.Select(l => (l.Agent.Key, l.Agent.Name, l.Agent.Link)));
+
+        Assert.Equal(("triage", $"C-{cases[0].Id}", "T-1: Invoice?", "New", "Orchestrator", $"/Admin/Case/{cases[0].Id}"),
+            ("triage", Card(cases[0]).Ref, Card(cases[0]).Title, Card(cases[0]).Column, Card(cases[0]).Who, Card(cases[0]).Link));
+        Assert.Equal(["WithDepartment", "WaitingForMarieke"], Lane("support").Cards.Select(c => c.Column));
+        Assert.Equal("Lotte Janssens", Card(cases[1]).Who);                     // nobody took it yet: the row's agent
+        Assert.Equal(("Finance agent", "Working"), (Card(cases[2]).Who, Card(cases[2]).Column));
+        Assert.Equal(("Marieke", true), (Card(cases[3]).Who, Card(cases[3]).Late));   // more than a day in this stage
+        Assert.Equal((Now.AddHours(-2), DateTimeKind.Utc, false), (Card(cases[1]).Since, Card(cases[1]).Since.Kind, Card(cases[1]).Late));
+        Assert.Equal(("Done", Now.AddHours(-1), false), (Card(cases[4]).Column, Card(cases[4]).DoneAt, Card(cases[4]).Late));
+        Assert.DoesNotContain(view.Lanes.SelectMany(l => l.Cards), c => c.Key == $"case:{cases[5].Id}");   // not today
+        Assert.Empty(Lane("marketing").Cards);
     }
 
-    [Fact]   // #105/#129: the agents for the panel, their lights in their department's row, links by role
-    public async Task Load_AgentsAndTheirLightsPerRow()
+    [Fact]   // criterion 1: a cell shows at most Cap cards: open work oldest first, Done the newest first; the rest is counted
+    public async Task Load_CapPerCell_OldestFirst_DoneNewestFirst()
     {
-        var sp = await SeedAsync();
-        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
+        var (sp, db) = Db();
+        db.Cases.AddRange(Enumerable.Range(1, Office.Cap + 2).Select(i => C($"Open {i}", CaseStage.WithDepartment, StaffService.Support, null, i)));
+        db.Cases.AddRange(Enumerable.Range(1, Office.Cap + 1).Select(i => C($"Done {i}", CaseStage.Done, StaffService.Support, null, 3, Now.AddMinutes(-i))));
+        await db.SaveChangesAsync();
 
-        Assert.Equal(["content", "finance", "security", "coder", "marketing"], view.Agents.Select(a => a.Key));   // #159: no drafting agent
-        Assert.Equal(Office.Rows.Select(r => r.Key), view.Lanes.Select(l => l.Key));
-        Assert.Equal([("content", "content"), ("marketing", "marketing"), ("finance", "finance"),
-                ("it", "security"), ("it", "coder")],   // #106: the coder agent works for IT
-            view.Lanes.SelectMany(l => l.Agents.Select(a => (l.Key, a.Key))));
-        Assert.Equal(("/Admin/Tickets", (string?)null), (view.Lanes[0].Link, view.Lanes[1].Link));   // Lotte can't open Courses
-        var agent = view.Agents[0];
-        Assert.Equal(("content", "idle", 1, "/Admin/Agents"), (agent.Key, agent.State, agent.Pending, agent.Link));
-        Assert.Equal(ContentAgent.Definition.Instructions, agent.Instructions);
-        Assert.DoesNotContain("@", JsonSerializer.Serialize(view));   // no e-mails (staff or customers) on the board
+        var lane = (await sp.GetRequiredService<Office>().LoadAsync(Now)).Lanes.Single(l => l.Key == "support");
+        Assert.Equal(["Open 6", "Open 5", "Open 4", "Open 3"], lane.Cards.Where(c => c.Column == "WithDepartment").Select(c => c.Title));
+        Assert.Equal(["Done 1", "Done 2", "Done 3", "Done 4"], lane.Cards.Where(c => c.Column == "Done").Select(c => c.Title));
+        Assert.Equal(new Dictionary<string, int> { ["WithDepartment"] = 2, ["Done"] = 1 }, lane.More);
     }
 
-    [Fact]   // criteria 2, 3, 8: failing with its runs, paused wins; someone who may not open Agents gets no details or links
-    public async Task Load_ShowsAgentStatesAndHidesDetailsFromOthers()
+    [Fact]   // criterion 1: each row's agent has one light: paused wins, then away (no check-in), working (holds a case), idle
+    public async Task Light_PausedAwayWorkingIdle()
     {
-        var sp = await SeedAsync();
-        var db = sp.GetRequiredService<AppDbContext>();
-        db.AgentRuns.Add(new AgentRun { Agent = "content", Trigger = "schedule", StartedAt = Now.AddHours(-1), EndedAt = Now.AddHours(-1),
-            Status = AgentRunStatus.Failed, Log = "Looked at 3 courses\n\nFailed (IOException)." });
+        Assert.Equal("paused", Office.LightState(true, Now, true, Now));
+        Assert.Equal("away", Office.LightState(false, Now.AddMinutes(-3), true, Now));
+        Assert.Equal("away", Office.LightState(false, null, false, Now));
+        Assert.Equal("working", Office.LightState(false, Now.AddSeconds(-30), true, Now));
+        Assert.Equal("idle", Office.LightState(false, Now.AddSeconds(-30), false, Now));
+
+        var (sp, db) = Db();   // the real pauses (check-ins are static, shared by parallel tests: only the pure rule above)
+        db.AgentSettings.Add(new AgentSetting { Agent = "agent-content", Paused = true });
         await db.SaveChangesAsync();
-        var office = sp.GetRequiredService<Office>();
-
-        var agent = (await office.LoadAsync(As(StaffService.Content), Now)).Agents.Single(a => a.Key == "content");
-        Assert.Equal("failing", agent.State);
-        Assert.Equal(Now.AddHours(-1), Assert.Single(agent.Runs).At);
-        Assert.Equal(["Looked at 3 courses", "Failed (IOException)."], agent.LastLog);   // #134: what its last run did
-
-        db.AgentSettings.Add(new AgentSetting { Agent = "content", Paused = true });
+        var lanes = (await sp.GetRequiredService<Office>().LoadAsync(Now)).Lanes;
+        Assert.Equal(["content"], lanes.Where(l => l.Agent.State == "paused").Select(l => l.Key));
+        db.AgentSettings.Add(new AgentSetting { Agent = Cases.AllAgents, Paused = true });
         await db.SaveChangesAsync();
-        Assert.Equal("paused", (await office.LoadAsync(As(StaffService.Content), Now)).Agents.Single(a => a.Key == "content").State);
-
-        var outsider = await office.LoadAsync(As("Member"), Now);   // the page is staff-only; the JSON holds back anyway
-        Assert.Equal(((string?)null, 0, (string?)null), (outsider.Agents[0].Instructions, outsider.Agents[0].Runs.Count, outsider.Agents[0].Link));
-        Assert.Equal(((string?)null, (List<string>?)null), (outsider.Agents[0].Now, outsider.Agents[0].LastLog));
-        Assert.All(outsider.Lanes, l => Assert.Null(l.Link));
-        Assert.Equal([StaffService.Admin, StaffService.Finance, StaffService.Support, StaffService.Content, StaffService.Marketing, StaffService.IT],
-            StaffService.RolesFor("/Admin/Office"));   // criterion 1: every staff role opens the office
+        Assert.All((await sp.GetRequiredService<Office>().LoadAsync(Now)).Lanes, l => Assert.Equal("paused", l.Agent.State));
     }
+
+    [Fact]   // criterion 4: "Waiting for you" = the gate's pending requests (not other proposals, not decided, not expired),
+             // the one that waits longest first, each linking to its request
+    public async Task Load_WaitingForYou_OnlyTheGate()
+    {
+        var (sp, db) = Db();
+        var refund = C("T-3: Refund please", CaseStage.Done, StaffService.Support, "agent-support", 50, Now.AddDays(-2));   // closed: not on the board
+        db.Cases.Add(refund);
+        await db.SaveChangesAsync();
+        Proposal P(string type, double hoursAgo, ProposalStatus status = ProposalStatus.Pending, int? caseId = null) => new()
+        {
+            Type = type, Target = "1", Payload = "", Reason = "r", Department = StaffService.Admin, ProposedBy = "agent-support",
+            CreatedAt = Now.AddHours(-hoursAgo), Status = status, CaseId = caseId,
+        };
+        var ask = P("order.refund", 1, caseId: refund.Id);
+        var promise = P("case.promise", 30);
+        db.Proposals.AddRange(ask, promise, P("course.publish", 2), P("order.refund", 3, ProposalStatus.Approved),
+            P(Approvals.HeldReply, 8 * 24));   // older than 7 days: expired, Approvals marks it
+        await db.SaveChangesAsync();
+
+        var waiting = (await sp.GetRequiredService<Office>().LoadAsync(Now)).Waiting;
+        Assert.Equal([promise.Id, ask.Id], waiting.Select(w => w.Id));
+        Assert.Equal(("Allow a promise to a customer (a discount, credit or deadline)", (string?)null, true, $"/Admin/Approvals#prop-{promise.Id}"),
+            (waiting[0].What, waiting[0].Case, waiting[0].Late, waiting[0].Link));
+        Assert.Equal(("Refund an order", $"C-{refund.Id} T-3: Refund please", false, DateTimeKind.Utc),
+            (waiting[1].What, waiting[1].Case, waiting[1].Late, waiting[1].Since.Kind));
+    }
+
+    [Fact]   // criterion 4: the feed = the latest steps of every case, newest first: when, who (an agent links to its page),
+             // what kind, which case, and the text shortened
+    public async Task Load_Feed_LatestStepsNewestFirst()
+    {
+        var (sp, db) = Db();
+        var c = C("T-4: Adding a colleague", CaseStage.Working, StaffService.Support, "agent-support", 1);
+        db.Cases.Add(c);
+        await db.SaveChangesAsync();
+        db.CaseEvents.AddRange(Enumerable.Range(1, Office.FeedSize + 2).Select(i => new CaseEvent
+            { CaseId = c.Id, At = Now.AddMinutes(i - 30), Actor = Cases.Site, Kind = "created", Text = $"step {i}" }));
+        await db.SaveChangesAsync();
+        db.CaseEvents.AddRange(
+            new CaseEvent { CaseId = c.Id, At = Now.AddMinutes(-2), Actor = "marieke@loopcasts.admin", Kind = "approved", Text = "Yes." },
+            new CaseEvent { CaseId = c.Id, At = Now.AddMinutes(-1), Actor = "agent-support", Kind = "taken", Text = new string('x', 300) });
+        await db.SaveChangesAsync();
+
+        var feed = (await sp.GetRequiredService<Office>().LoadAsync(Now)).Feed;
+        Assert.Equal(Office.FeedSize, feed.Count);
+        Assert.Equal(feed.Select(s => s.Id).OrderDescending(), feed.Select(s => s.Id));
+        Assert.Equal(("Lotte Janssens", "/Admin/Agent/agent-support", "taken", $"C-{c.Id}", "T-4: Adding a colleague", $"/Admin/Case/{c.Id}"),
+            (feed[0].Who, feed[0].WhoLink, feed[0].Kind, feed[0].Case, feed[0].Title, feed[0].Link));
+        Assert.Equal((160, '…', DateTimeKind.Utc), (feed[0].Text.Length, feed[0].Text[^1], feed[0].At.Kind));
+        Assert.Equal(("Marieke De Smet", (string?)null), (feed[1].Who, feed[1].WhoLink));   // her name, never her address
+        Assert.Equal(("the site", "step 14"), (feed[2].Who, feed[2].Text));
+    }
+
+    [Fact]   // criterion 5: Approvals lists the gate; a pending proposal of another type (none are made since #159) still
+             // shows, so nothing waits unseen; the decided history is the gate only
+    public async Task Approvals_OnlyTheGate()
+    {
+        var (sp, db) = Db();
+        Proposal P(string type, ProposalStatus status) => new()
+        {
+            Type = type, Target = "1", Payload = "", Reason = "r", Department = StaffService.Admin, ProposedBy = "agent-support",
+            CreatedAt = DateTime.UtcNow.AddHours(-1), Status = status, DecidedAt = status == ProposalStatus.Pending ? null : DateTime.UtcNow,
+        };
+        var (pending, decided) = (P("order.refund", ProposalStatus.Pending), P("case.promise", ProposalStatus.Approved));
+        var other = P("course.publish", ProposalStatus.Pending);
+        db.Proposals.AddRange(pending, decided, other, P("ticket.reply", ProposalStatus.Approved));
+        await db.SaveChangesAsync();
+
+        var list = await sp.GetRequiredService<Approvals>().ListAsync(As(StaffService.Admin));
+        Assert.Equal([pending.Id, other.Id], list.Pending.Select(p => p.Id).Order());
+        Assert.Equal([decided.Id], list.Decided.Select(p => p.Id));
+        Assert.Equal(new[] { "order.refund", "case.promise", Approvals.HeldReply, Approvals.HeldNewsletter }.Order(), Approvals.GateTypes.Order());
+    }
+
+    [Fact]   // criteria 4, 5: "Admin" leads Marieke to the Office (Admin only); the menu starts with it and has no Agents
+    public void Home_IsTheOffice_MenuWithoutAgents()
+    {
+        Assert.Equal("/Admin/Office", StaffService.Home(As(StaffService.Admin)));
+        Assert.Equal("/Admin/Index", StaffService.Home(As(StaffService.Support)));   // other staff: the dashboard
+        Assert.False(StaffService.MayOpen(As(StaffService.Support), "/Admin/Office"));   // case titles quote customers
+        Assert.Equal("/Admin/Office", StaffService.Navigation[0].Links[0].Page);
+        Assert.DoesNotContain(StaffService.Navigation.SelectMany(g => g.Links), l => l.Page == "/Admin/Agents");
+    }
+
+    // ---- the page (office.js, read as text) ------------------------------------------------------------------------
 
     private static string Web(params string[] path) => Path.Combine([PublicApiTests.RepoRoot(), "wwwroot", .. path]);
-
-    [Fact]   // #129 criterion 5: every row has its colour in office.js; the office model, its loader, decoder, import map
-             // and credit are gone (three.js itself stays vendored, one exact version)
-    public void EveryRow_HasAColour_NoModelLeft()
-    {
-        var js = File.ReadAllText(Web("js", "office.js"));
-        var start = js.IndexOf("const COLOR = {", StringComparison.Ordinal);
-        var colors = js[start..js.IndexOf("};", start, StringComparison.Ordinal)];
-        Assert.All(Office.Rows, r => Assert.Contains($"{r.Key}: '#", colors));
-
-        Assert.Empty(Directory.GetFiles(Web("models"), "*.glb"));
-        Assert.False(Directory.Exists(Web("lib", "three", "addons")));
-        Assert.Equal(["three.core.js", "three.module.js"], Directory.GetFiles(Web("lib", "three"), "*.js").Select(Path.GetFileName).Order());
-        var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml"));
-        Assert.All(new[] { "importmap", "Companion_Cube", "sketchfab", "isometric-office" }, gone => Assert.DoesNotContain(gone, page));
-        Assert.DoesNotContain("GLTFLoader", js);
-        Assert.Contains("import('/lib/three/three.module.js')", js);   // lazy: only when the stage shows
-    }
-
-    [Fact]   // #129 criterion 6: the arm (2-bone IK) carries a card only when its column really changed; idle = look only
-    public void Arm_CarriesOnlyARealChange()
-    {
-        var js = File.ReadAllText(Web("js", "office.js"));
-        Assert.Contains("if (prev && e?.data && e.data.column !== c.column", js);   // not on the first draw, not on a reflow
-        Assert.Contains("Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)", js);   // law of cosines: the elbow
-        var carry = Body(js, "function carry(e)");
-        Assert.True(carry.IndexOf("tip.attach(e.group)", StringComparison.Ordinal)                // grab
-                    < carry.IndexOf("scene.attach(e.group)", StringComparison.Ordinal));          // then drop
-        Assert.Contains("check(e.target)", carry);
-        Assert.DoesNotContain("attach", Body(js, "function review(e)"));                          // idle never moves a card
-
-    }
+    private static string Js() => File.ReadAllText(Web("js", "office.js"));
+    private static string Page(string file) => File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", file));
 
     private static string Body(string js, string start)
     {
@@ -130,324 +199,99 @@ public class OfficeTests
         return js[i..js.IndexOf("\n    }", i, StringComparison.Ordinal)];
     }
 
-    [Fact]   // #134 criteria 4, 6: the idle arm reviews what waits longest (no random looks) and only points; real depth
-    public void Arm_ReviewsTheOldest_BoardHasDepth()
+    [Fact]   // criterion 1 (#129): every row has its colour, the 3D board shows as many cards a cell as the server sends,
+             // three.js loads only when the stage shows (one vendored version, no models)
+    public void Js_RowColours_CellSize_LazyThree()
     {
-        var js = File.ReadAllText(Web("js", "office.js"));
+        var js = Js();
+        var start = js.IndexOf("const COLOR = {", StringComparison.Ordinal);
+        var colors = js[start..js.IndexOf("};", start, StringComparison.Ordinal)];
+        Assert.All(Cases.Agents, a => Assert.Contains($"{Office.RowOf(a.Department)}: '#", colors));
+        Assert.Contains($"const LINES = {Office.Cap};", js);
+        Assert.Contains("import('/lib/three/three.module.js')", js);
+        Assert.Empty(Directory.GetFiles(Web("models"), "*.glb"));
+        Assert.Equal(["three.core.js", "three.module.js"], Directory.GetFiles(Web("lib", "three"), "*.js").Select(Path.GetFileName).Order());
+    }
+
+    [Fact]   // criterion 2: the arm carries a card when its case changes row (a hand-off) or column (a stage), never on the
+             // first draw; idle, it only points at what waits longest for Marieke
+    public void Arm_CarriesAHandOff_ReviewsWhatWaitsForMarieke()
+    {
+        var js = Js();
+        Assert.Contains("if (prev && e?.data && (e.data.column !== c.column || e.data.lane !== lane.key)", js);
+        Assert.Contains("const back = lane === e.data.lane && col === e.data.column;", js);   // A→B→A while it waited
+        Assert.Contains("Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)", js);   // law of cosines: the elbow
+        var carry = Body(js, "function carry(e)");
+        Assert.True(carry.IndexOf("tip.attach(e.group)", StringComparison.Ordinal) < carry.IndexOf("scene.attach(e.group)", StringComparison.Ordinal));
+        Assert.Contains("paint(e);", carry);   // lands in its new row's colour
+        Assert.DoesNotContain("attach", Body(js, "function review(e)"));
+        Assert.Contains("e.data.column === MARIEKE", Body(js, "const oldest = ()"));
+        Assert.Contains("Date.parse(a.data.since) - Date.parse(b.data.since)", Body(js, "const oldest = ()"));
         Assert.DoesNotContain("Math.random", js);
-        Assert.Contains("Date.parse(a.data.since) - Date.parse(b.data.since)", Body(js, "const oldest = ()"));   // oldest first
-        Assert.Contains("e.data.column === 'waiting'", Body(js, "const oldest = ()"));   // only what waits for a person
-        Assert.Contains("const forWhom = people => people.length ? ", js);             // nobody in charge: no "for ." 
-        Assert.Contains("${forWhom(lane?.people.map(firstName)", Body(js, "function review(e)"));             // and for whom
-        Assert.Contains("new THREE.PerspectiveCamera(", js);
-        Assert.DoesNotContain("OrthographicCamera", js);
-        Assert.Contains("c.setAttribute('aria-hidden', 'true')", js);   // the chip; the name is written next to it
+        Assert.Contains(".filter(s => s.id > last)", Body(js, "function update(prev, next)"));   // a new step: its agent's light pulses
     }
 
-    [Fact]   // #136 criterion 5: an agent that ran between two polls flashes "just ran"; its new cards come out of its light
-    public void Board_ShowsAnAgentThatJustRan()
+    [Fact]   // criteria 2, 3: a card is a link to its case (3D label and grid), clicking the 3D card goes there too; the grid
+             // is the same board for phones and Reduce motion; data only as text
+    public void Page_CardsAreLinks_GridIsTheAccessibleBoard()
     {
-        var update = Body(File.ReadAllText(Web("js", "office.js")), "function update(prev, next)");
-        Assert.Contains("const ran = new Set(!prev ? [] : next.agents.filter(a => a.state === 'idle'", update);   // not on the first draw
-        Assert.Contains("a.lastRunAt !== before.get(a.key)?.lastRunAt", update);   // a run started since the last poll
-        Assert.Contains("'just ran'", update);
-        Assert.Contains("makeCard(lane.key, id, origin(lane) ?? at)", update);    // a new card starts at the light, then slides
+        var js = Js();
+        Assert.Contains("label('lbl-card', null, group, 'a')", js);
+        Assert.Contains("l.setAttribute('aria-label', words);", js);
+        Assert.Contains("if (o) location.href = o.userData.link;", js);
+        Assert.Contains("link(c.link, c.key,", Body(js, "function renderGrid()"));
+        Assert.DoesNotContain("innerHTML", js);
+        var page = Page("Office.cshtml");
+        Assert.All(new[] { "id=\"office-waiting\" aria-live=\"polite\"", "id=\"office-feed\"", "id=\"office-grid\"", "aria-pressed=\"false\" hidden" },
+            s => Assert.Contains(s, page));
+        var css = Page("Office.cshtml.css");
+        Assert.Contains("@media (max-width: 720px), (prefers-reduced-motion: reduce) {\n    .office-stage, .office-toggle { display: none !important; }", css);
+        Assert.Contains("text-overflow: ellipsis; color: var(--ink)", css);   // a long title ends in "…": the full text is in its tooltip
     }
 
-    // ---- #129: the swimlane board ---------------------------------------------------------------------------------
-
-    private static Office.Card C(string key, string column, bool failed = false, string detail = "") => new(key, key, column, failed, detail, null);
-
-    [Fact]   // #129 criteria 1, 2, 3, 8: one card per item, open work wins, red stays, running agent, at most 8 a cell
-    public void Board_MergesCardsPerItem()
-    {
-        List<(string, Office.Card)> cards =
-        [
-            ("support", C("ticket:1", "done")), ("support", C("ticket:1", "todo")),                  // answered, but asked again
-            ("support", C("ticket:2", "done")), ("support", C("ticket:2", "waiting")),
-            ("finance", C("order:5", "todo")), ("finance", C("order:5", "done", true, "follow-up failed")),
-            .. Enumerable.Range(1, 10).Select(i => ("content", C($"course:{i}", "todo", i == 10))),
-        ];
-        List<(string, Office.Light)> lights = [("support", new("customer-service", "Customer service agent", "running")),
-            ("content", new("content", "Content agent", "idle")), ("finance", new("finance", "Finance agent", "failing"))];
-
-        var lanes = Office.Board(cards, lights, page => page == "/Admin/Tickets" ? page : null);
-        Office.Lane Lane(string key) => lanes.Single(l => l.Key == key);
-
-        Assert.Equal(["support", "content", "marketing", "finance", "approvals", "it"], lanes.Select(l => l.Key));
-        Assert.Equal([("ticket:1", "working"), ("ticket:2", "waiting")],   // the lane's agent runs: its To do is being worked on
-            Lane("support").Cards.Select(c => (c.Key, c.Column)).OrderBy(c => c.Key));
-        Assert.Equal(("todo", true, "follow-up failed"), (Lane("finance").Cards[0].Column, Lane("finance").Cards[0].Failed, Lane("finance").Cards[0].Detail));
-        Assert.Equal((8, 2), (Lane("content").Cards.Count, Lane("content").More["todo"]));
-        Assert.Equal("course:10", Lane("content").Cards[0].Key);   // a red card is never behind "2 more"
-        Assert.Equal(["failing"], Lane("finance").Agents.Select(a => a.State));   // only "running" makes To do "Agent working"
-        Assert.Equal(["idle"], Lane("content").Agents.Select(a => a.State));
-        Assert.Equal(("/Admin/Tickets", (string?)null), (Lane("support").Link, Lane("content").Link));
-        Assert.Empty(Lane("marketing").Cards);
-    }
-
-    [Fact]   // #129 criteria 1, 2, 3, 8: real data in rows and columns, references only, links by role
-    public async Task Load_BuildsTheBoardFromRealData()
-    {
-        var sp = await SeedAsync();
-        var db = sp.GetRequiredService<AppDbContext>();
-        var pieter = (await sp.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("pieter@loopcasts.example"))!;
-        db.Tickets.AddRange(
-            new Ticket { Email = "bo@example.com", Name = "Bo Peeters", Subject = "This is unacceptable", Status = TicketStatus.New, CreatedAt = Now, WaitingSince = Now },
-            new Ticket { Email = "cas@example.com", Name = "Cas", Subject = "Login", Status = TicketStatus.Answered, CreatedAt = Now.AddDays(-1),
-                WaitingSince = Now.AddDays(-1), Messages = [new TicketMessage { FromStaff = true, Author = "Lotte", Body = "Fixed", At = Now.AddHours(-1) }] });
-        Proposal P(string type, string target, string department, ProposalStatus status) => new()
-        {
-            Type = type, Target = target, Payload = "", Reason = "r", Department = department, ProposedBy = "agent: x", CreatedAt = Now.AddHours(-2),
-            Status = status, DecidedAt = status == ProposalStatus.Pending ? null : Now.AddHours(-1),
-        };
-        var markPaid = P("order.markpaid", "1", StaffService.Finance, ProposalStatus.Approved);
-        var moved = P(CoderAgent.DoneAction, "42", StaffService.IT, ProposalStatus.Approved);
-        var offboard = P("staff.offboard", pieter.Id, StaffService.Admin, ProposalStatus.Pending);
-        var yesterday = P("course.publish", "3", StaffService.Content, ProposalStatus.Approved);
-        yesterday.DecidedAt = Now.AddDays(-1);   // not today
-        db.Proposals.AddRange(markPaid, moved, offboard,
-            P("customer.disable", "some-login-id", StaffService.Support, ProposalStatus.Failed),
-            P(MarketingAgent.SendAction, "2026-12", StaffService.Marketing, ProposalStatus.Approved),
-            P("ticket.reply", "1", StaffService.Support, ProposalStatus.Rejected), yesterday);
-        db.SentNewsletters.Add(new SentNewsletter { Subject = "s", Text = "t", SentAt = Now.AddMinutes(-30), SentBy = "x", Recipients = 2 });
-        db.StripeTransactions.AddRange(new StripeTransaction { StripeId = "cs_1", AmountCents = 14900, CreatedAt = Now.AddDays(-1) },
-            new StripeTransaction { StripeId = "re_1", Kind = StripeTransaction.Refund, AmountCents = 1000, CreatedAt = Now.AddDays(-1) });
-        db.Orders.Single().PaymentId = "cs_1";   // Stripe has the payment, the order is still unpaid
-        db.AuditEntries.Add(new AuditEntry { At = Now.AddHours(-3), Actor = "system", Action = Finance.SyncAction, Target = "stripe", Result = "ok" });
-        await db.SaveChangesAsync();
-        db.AuditEntries.AddRange(new AuditEntry { At = Now.AddMinutes(-50), Actor = "system", Action = "proposal.failed", Target = $"proposal {markPaid.Id}", Result = "x" },
-            new AuditEntry { At = Now.AddMinutes(-40), Actor = "system", Action = "proposal.failed", Target = $"proposal {moved.Id}", Result = "x" });
-        await db.SaveChangesAsync();
-
-        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
-        Office.Lane Lane(string key) => view.Lanes.Single(l => l.Key == key);
-        Office.Card Card(string lane, string key) => Lane(lane).Cards.Single(c => c.Key == key);
-
-        Assert.Equal(["todo", "working", "waiting", "done"], view.Columns.Select(c => c.Key));
-        Assert.Equal(("T-2", "waiting", "Needs a person: the tone is angry", "/Admin/Ticket?id=2"),
-            (Card("support", "ticket:2").Label, Card("support", "ticket:2").Column, Card("support", "ticket:2").Detail, Card("support", "ticket:2").Link));
-        Assert.Equal(("done", "Answered today"), (Card("support", "ticket:3").Column, Card("support", "ticket:3").Detail));
-        Assert.NotEqual("done", Card("support", "ticket:1").Column);   // a rejected reply: the question is still open
-        Assert.Equal(("Disable a customer", "waiting", true, "/Admin/Approvals"),
-            (Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Label, Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Column,
-             Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Failed, Lane("support").Cards.Single(c => c.Key.StartsWith("proposal:")).Link));
-
-        Assert.Equal(("Empty one", "waiting", (string?)null), (Card("content", "course:1").Label, Card("content", "course:1").Column, Card("content", "course:1").Link));
-        Assert.Equal("todo", Card("content", "course:2").Column);
-        Assert.DoesNotContain(Lane("content").Cards, c => c.Key == "course:3");   // decided yesterday, has lessons
-
-        Assert.Equal(("Order 1", "todo", true), (Card("finance", "order:1").Label, Card("finance", "order:1").Column, Card("finance", "order:1").Failed));
-        Assert.Equal("Refund without credit note", Assert.Single(Lane("finance").Cards, c => c.Key.StartsWith("mismatch:")).Label);
-        Assert.Equal("done", Assert.Single(Lane("marketing").Cards).Column);   // the approved draft and the sent mail: one card
-        Assert.Equal(("An employee", "waiting", (string?)null), (Card("approvals", $"proposal:{offboard.Id}").Label,
-            Card("approvals", $"proposal:{offboard.Id}").Column, Card("approvals", $"proposal:{offboard.Id}").Link));   // only an Admin decides
-        Assert.Equal(("done", true), (Card("it", "issue:42").Column, Card("it", "issue:42").Failed));   // approved, the follow-up failed
-        var admin = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now);
-        Assert.Equal(("Pieter Claes", "/Admin/Approvals"), (admin.Lanes.Single(l => l.Key == "approvals").Cards[0].Label,
-            admin.Lanes.Single(l => l.Key == "approvals").Cards[0].Link));   // the one who decides sees the name
-
-        Assert.Equal(["security", "coder"], Lane("it").Agents.Select(a => a.Key));   // the coder's light sits in IT
-        Assert.Empty(Lane("support").Agents);   // #159: tickets are cases; the Support agent works from the board
-        var json = JsonSerializer.Serialize(view.Lanes.SelectMany(l => l.Cards));   // the cards; staff in charge are named (#134)
-        Assert.All(new[] { "@", "Bo Peeters", "Ann", "unacceptable", "149", "some-login-id", "Pieter", pieter.Id }, s => Assert.DoesNotContain(s, json));
-        Assert.DoesNotContain("@", JsonSerializer.Serialize(view));
-    }
-
-    [Fact]   // #134 criteria 1, 2, 3: who is in charge of each row; since when a card waits, late after a day, oldest first
-    public async Task Load_PeopleInCharge_WaitingSinceAndLate()
-    {
-        var sp = await SeedAsync();
-        var users = sp.GetRequiredService<UserManager<IdentityUser>>();
-        await sp.GetRequiredService<StaffService>().InviteAsync("Yasmine El Amrani", "yasmine@loopcasts.example", [StaffService.Marketing], "seed");
-        await users.SetLockoutEndDateAsync((await users.FindByEmailAsync("yasmine@loopcasts.example"))!, DateTimeOffset.MaxValue);   // access off
-        var db = sp.GetRequiredService<AppDbContext>();
-        db.Tickets.Add(new Ticket { Email = "c@example.com", Name = "C", Subject = "This is unacceptable", Status = TicketStatus.New,
-            CreatedAt = Now.AddDays(-2), WaitingSince = Now.AddHours(-30) });
-        await db.SaveChangesAsync();
-
-        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now);
-        Office.Lane Lane(string key) => view.Lanes.Single(l => l.Key == key);
-        Assert.Equal(["Lotte Janssens"], Lane("support").People);
-        Assert.Equal(["Pieter Claes"], Lane("content").People);
-        Assert.Equal(["Marieke De Smet"], Lane("finance").People);     // no Finance login of its own: the Admin
-        Assert.Equal(["Marieke De Smet"], Lane("marketing").People);   // Yasmine's access is off
-        Assert.Equal(["Marieke De Smet"], Lane("approvals").People);
-
-        var waiting = Lane("support").Cards.Where(c => c.Column == "waiting").ToList();
-        Assert.Equal(("ticket:2", Now.AddHours(-30), DateTimeKind.Utc, true), (waiting[0].Key, waiting[0].Since, waiting[0].Since!.Value.Kind, waiting[0].Late));
-        Assert.Equal((Now.AddDays(-1), false), (waiting[1].Since, waiting[1].Late));   // the support proposal: exactly a day, not late yet
-        Assert.Equal((Now, false), (Lane("support").Cards.Single(c => c.Key == "ticket:1").Since, Lane("support").Cards.Single(c => c.Key == "ticket:1").Late));
-        Assert.Null(Lane("content").Cards.Single(c => c.Key == "course:2").Since);   // nobody waits for a person here
-    }
-
-    [Fact]   // #134 criterion 5: who may open Agents sees what a running agent does now, and the end of its last run
-    public async Task Load_RunningAgent_TellsWhatItDoesNow()
-    {
-        var sp = await SeedAsync();
-        var db = sp.GetRequiredService<AppDbContext>();
-        db.AgentRuns.Add(new AgentRun { Agent = "content", Trigger = "schedule", StartedAt = Now.AddHours(-2), EndedAt = Now.AddHours(-2),
-            Status = AgentRunStatus.Ok, Log = string.Join("\n", Enumerable.Range(1, 8).Select(i => $"Step {i}")) });
-        await db.SaveChangesAsync();
-        var runner = sp.GetRequiredService<AgentRunner>();
-        TaskCompletionSource logged = new(), gate = new();
-        var stand = ContentAgent.Definition with { Run = async ctx => { ctx.Log("Reading course 5"); logged.SetResult(); await gate.Task; } };
-        var run = runner.RunOnceAsync(stand, "test");   // the content agent's key, a test body that waits
-        await logged.Task;
-
-        var agent = (await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now)).Agents.Single(a => a.Key == "content");
-        Assert.Equal(("running", "Reading course 5"), (agent.State, agent.Now));
-        Assert.Equal(["Step 3", "Step 4", "Step 5", "Step 6", "Step 7", "Step 8"], agent.LastLog);   // the finished run's last lines
-        Assert.Null((await sp.GetRequiredService<Office>().LoadAsync(As("Member"), Now)).Agents.Single(a => a.Key == "content").Now);
-        gate.SetResult();
-        await run;
-        Assert.Null((await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now)).Agents.Single(a => a.Key == "content").Now);
-    }
-
-    [Fact]   // #134 criterion 2: an item waits since its earliest part; in a cell red first, then the oldest
-    public void Board_OldestFirst_SinceOfTheEarliestPart()
-    {
-        Office.Card W(string key, int hoursAgo, bool late = false) => C(key, "waiting") with { Since = Now.AddHours(-hoursAgo), Late = late };
-        List<(string, Office.Card)> cards = [("support", W("ticket:1", 2)), ("support", W("ticket:2", 30, true)),
-            ("support", C("ticket:1", "todo") with { Since = Now.AddHours(-5) }), ("support", C("ticket:3", "waiting", true))];
-        var lane = Office.Board(cards, [], _ => null, d => d == StaffService.Support ? ["Lotte Janssens"] : ["Marieke De Smet"])[0];
-        Assert.Equal(["ticket:3", "ticket:2", "ticket:1"], lane.Cards.Select(c => c.Key));   // red, then 30 h, then 5 h
-        Assert.Equal((Now.AddHours(-5), false), (lane.Cards[2].Since, lane.Cards[2].Late));     // the customer waits since the todo part
-        Assert.Equal(["Lotte Janssens"], lane.People);
-    }
-
-    [Fact]   // #145 criterion 1: Done shows the newest first (an item: its latest part), so the cap keeps what was just
-             // approved on the board for the arm to carry; red still first
-    public void Board_Done_NewestFirst_CapKeepsTheLatest()
-    {
-        List<(string, Office.Card)> cards = [.. Enumerable.Range(1, 10).Select(i => ("support", C($"ticket:{i}", "done") with { DoneAt = Now.AddMinutes(i) })),
-            ("support", C("ticket:2", "done") with { DoneAt = Now.AddHours(1) }), ("support", C("ticket:0", "done", failed: true) with { DoneAt = Now.AddHours(-5) })];
-        var lane = Office.Board(cards, [], _ => null)[0];
-        Assert.Equal(["ticket:0", "ticket:2", "ticket:10", "ticket:9", "ticket:8", "ticket:7", "ticket:6", "ticket:5"], lane.Cards.Select(c => c.Key));
-        Assert.Equal(3, lane.More["done"]);
-    }
-
-    [Fact]   // #145 criteria 1-3: approving keeps the card's key (the board sees it change column), and on a busy day it is
-             // first in Done instead of hidden in "N more"
-    public async Task Load_ApprovedCard_SameKey_FirstInDone()
-    {
-        var sp = await SeedAsync();
-        var db = sp.GetRequiredService<AppDbContext>();
-        for (var i = 0; i < Office.Cap; i++)   // a full Done cell: questions answered earlier today
-            db.Tickets.Add(new Ticket { Email = "c@example.com", Name = "C", Subject = "s", Status = TicketStatus.Waiting, CreatedAt = Now.AddDays(-1),
-                WaitingSince = Now.AddDays(-1), Messages = [new TicketMessage { FromStaff = true, Author = "Lotte", Body = "b", At = Now.AddHours(-2).AddMinutes(i) }] });
-        var ann = db.Tickets.Single(t => t.Subject == "Invoice?");
-        var reply = new Proposal { Type = "ticket.reply", Target = ann.Id.ToString(), Payload = "", Reason = "r", Department = StaffService.Support,
-            ProposedBy = "agent: Customer service agent", CreatedAt = Now.AddMinutes(-30), Status = ProposalStatus.Pending };
-        db.Proposals.Add(reply);
-        await db.SaveChangesAsync();
-        var office = sp.GetRequiredService<Office>();
-        Office.Lane Support(Office.View v) => v.Lanes.Single(l => l.Key == "support");
-        Assert.Equal("waiting", Support(await office.LoadAsync(As(StaffService.Support), Now)).Cards.Single(c => c.Key == $"ticket:{ann.Id}").Column);
-
-        (reply.Status, reply.DecidedAt, ann.Status) = (ProposalStatus.Approved, Now, TicketStatus.Waiting);   // what the approval does
-        ann.Messages.Add(new TicketMessage { FromStaff = true, Author = "Lotte", Body = "reply", At = Now });
-        await db.SaveChangesAsync();
-
-        var lane = Support(await office.LoadAsync(As(StaffService.Support), Now));
-        var done = lane.Cards.Where(c => c.Column == "done").ToList();
-        Assert.Equal(($"ticket:{ann.Id}", Office.Cap, 1), (done[0].Key, done.Count, lane.More["done"]));
-        Assert.Equal(DateTimeKind.Utc, done[0].DoneAt!.Value.Kind);   // the browser reads it as UTC
-    }
-
-    [Fact]   // #145 criteria 1, 2: approving on Admin › Approvals in the same tab reloads the board: the tab draws the board it
-             // left first, so the arm carries what changed meanwhile; per login (someone else in that tab starts fresh)
+    [Fact]   // #145: approving on Approvals in the same tab reloads the board: the tab draws the board it left first, so
+             // the arm carries what changed meanwhile; per login, and not after a deploy changed the rows or columns
     public void Arm_TabComesBack_CarriesWhatChangedMeanwhile()
     {
-        var js = File.ReadAllText(Web("js", "office.js"));
+        var js = Js();
         Assert.Contains("try { s?.update(null, from ?? state); if (from) s?.update(from, state); } catch { s?.update(null, state); }", js);
-        Assert.Contains("sameKeys(saved.lanes, state.lanes) && sameKeys(saved.columns, state.columns)", js);   // saved before a deploy
+        Assert.Contains("sameKeys(saved.lanes, state.lanes) && sameKeys(saved.columns, state.columns)", js);
         Assert.Contains("loopcasts-office-board:${root.dataset.viewer}", js);
-        Assert.Contains("Date.now() - s.at < IDLE_MS", js);   // an old board: start from today's as it is
-        Assert.Contains("if (starting3d && !stage.hidden) save(state);", js);   // phones / reduced motion keep nothing
-        Assert.Contains("agents: s.agents.map(({ key, state, lastRunAt }) => ({ key, state, lastRunAt }))", js);   // no instructions or logs
-        Assert.Contains("data-viewer=", File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml")));
+        Assert.Contains("Date.now() - s.at < IDLE_MS", js);
+        Assert.Contains("if (starting3d && !stage.hidden) save(state);", js);
+        Assert.Contains("data-viewer=", Page("Office.cshtml"));
     }
 
-    [Fact]   // #146 criterion 3: "last seen" is written at most once a minute per person, one row each
+    // ---- #146: "last seen" (any staff request, at most once a minute) --------------------------------------------------
+
+    [Fact]
     public async Task Seen_WrittenAtMostOnceAMinute()
     {
-        var sp = await SeedAsync();
+        var sp = TestDb.Services();
+        foreach (var role in StaffService.Roles) await sp.GetRequiredService<RoleManager<IdentityRole>>().CreateAsync(new IdentityRole(role));
+        await sp.GetRequiredService<StaffService>().InviteAsync("Lotte Janssens", "lotte@loopcasts.example", [StaffService.Support], "seed");
         var db = sp.GetRequiredService<AppDbContext>();
         var lotte = (await sp.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("lotte@loopcasts.example"))!;
         string? Stored() => db.UserClaims.AsNoTracking().SingleOrDefault(c => c.UserId == lotte.Id && c.ClaimType == StaffService.LastSeenClaim)?.ClaimValue;
 
         await StaffService.SeenAsync(db, lotte.Id, Now);
-        await StaffService.SeenAsync(db, lotte.Id, Now.AddSeconds(59));   // every poll of an open Office tab: no write
+        await StaffService.SeenAsync(db, lotte.Id, Now.AddSeconds(59));
         Assert.Equal(Now.ToString("O"), Stored());
         await StaffService.SeenAsync(db, lotte.Id, Now.AddMinutes(1));
         Assert.Equal(Now.AddMinutes(1).ToString("O"), Stored());
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => StaffService.SeenAsync(db, lotte.Id, Now.AddMinutes(2.5))));   // at once: one write
         Assert.Equal(Now.AddMinutes(2.5).ToString("O"), Stored());
-    }
-
-    [Fact]   // #146 criteria 1, 2, 5: online = seen in the last 5 minutes, else the time; access off isn't shown; no e-mails;
-             // only an Admin sees it (working-time data)
-    public async Task Load_People_OnlineOrLastSeen()
-    {
-        var sp = await SeedAsync();
-        var db = sp.GetRequiredService<AppDbContext>();
-        var users = sp.GetRequiredService<UserManager<IdentityUser>>();
-        async Task<string> Id(string mail) => (await users.FindByEmailAsync(mail))!.Id;
-        await StaffService.SeenAsync(db, await Id("lotte@loopcasts.example"), Now.AddMinutes(-4));
-        await StaffService.SeenAsync(db, await Id("pieter@loopcasts.example"), Now.AddHours(-3));
-        await sp.GetRequiredService<StaffService>().InviteAsync("Tom Verhaeghe", "tom@loopcasts.example", [StaffService.IT], "seed");
-        var tom = (await users.FindByEmailAsync("tom@loopcasts.example"))!;
-        await StaffService.SeenAsync(db, tom.Id, Now);
-        await sp.GetRequiredService<StaffService>().SetAccessAsync(tom.Id, false, As(StaffService.Admin));
-
-        Assert.Empty((await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Support), Now)).People);
-        var view = await sp.GetRequiredService<Office>().LoadAsync(As(StaffService.Admin), Now);
-        Office.Presence P(string name) => view.People.Single(p => p.Name == name);
-        Assert.Equal((true, DateTimeKind.Utc), (P("Lotte Janssens").Online, P("Lotte Janssens").LastSeen!.Value.Kind));
-        Assert.Equal((false, Now.AddHours(-3)), (P("Pieter Claes").Online, P("Pieter Claes").LastSeen));
-        Assert.Equal((false, (DateTime?)null), (P("Marieke De Smet").Online, P("Marieke De Smet").LastSeen));   // never: nothing
-        Assert.DoesNotContain(view.People, p => p.Name == "Tom Verhaeghe");   // access off: not in charge, not shown
         Assert.False(StaffService.IsOnline(Now.AddMinutes(-5), Now));
-        Assert.DoesNotContain("@", JsonSerializer.Serialize(view.People));
     }
 
-    [Fact]   // #146 review: a failed write (here: no such login) never stays tracked in the request's own context
+    [Fact]   // a failed write (no such login) never stays tracked in the request's own context; written after authorization
     public async Task Seen_FailedWrite_LeavesNothingTracked()
     {
-        var sp = await SeedAsync();
-        var db = sp.GetRequiredService<AppDbContext>();
+        var db = TestDb.Create();
         await Assert.ThrowsAnyAsync<DbUpdateException>(() => StaffService.SeenAsync(db, $"gone-{Guid.NewGuid()}", Now));
         Assert.DoesNotContain(db.ChangeTracker.Entries(), e => e.State == EntityState.Added);
-    }
-
-    [Fact]   // #146 criteria 3, 4: every staff request marks them seen (after authorization, never failing it); the table,
-             // the row panel and the 3D row labels show the same words
-    public void Seen_OnEveryStaffRequest_ShownInListAnd3D()
-    {
         var program = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Program.cs"));
         Assert.True(program.IndexOf("app.UseAuthorization();", StringComparison.Ordinal) < program.IndexOf("StaffService.SeenAsync(", StringComparison.Ordinal));
         Assert.Contains("StaffService.IsStaff(context.User)", program);   // customers aren't tracked
-        var js = File.ReadAllText(Web("js", "office.js"));
-        Assert.Contains("...lane.people.flatMap((n, i) => [i ? ', ' : '', ...person(n)])),", js);         // the table
-        Assert.Contains("'In charge: ', ...lane.people.flatMap((n, i) => [i ? ', ' : '', ...person(n)])", js);   // the row panel
-        Assert.Contains("...person(n, firstName(n), true)", js);   // the 3D row label (short words: it is narrow)
-        Assert.Contains("(presence(b)?.online ? 1 : 0) - (presence(a)?.online ? 1 : 0)).slice(0, 1)", js);   // room for one: online first
-        Assert.Contains("seenSig(state.lanes.flatMap(l => l.people))", js);   // the table redraws when someone comes or goes
-    }
-
-    [Fact]   // #129 criterion 4: the board is a table of the same rows and columns, filled from the JSON as text; phones and
-             // reduced motion get only that table (no 3D stage)
-    public void Page_ListIsTheBoard_StageHiddenOnPhones()
-    {
-        var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml"));
-        var css = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin", "Office.cshtml.css"));
-        var js = File.ReadAllText(Web("js", "office.js"));
-        Assert.Contains("<section class=\"office-board\" aria-labelledby=\"list-title\">", page);
-        Assert.Contains("<div id=\"office-list\">", page);
-        Assert.Contains("@media (max-width: 720px), (prefers-reduced-motion: reduce) { .office-stage", css);
-        Assert.Contains("state.lanes.map(lane =>", js);
-        Assert.Contains("...state.columns.map(col =>", js);
-        Assert.DoesNotContain("innerHTML", js);   // data only as text
     }
 }

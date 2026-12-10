@@ -363,7 +363,9 @@ public static partial class Cases
             : null;
 
     /// Who did a step, in words: an agent's name, "the site", or the person (Marieke's e-mail).
-    public static string ActorName(string actor) => actor == Site ? "the site" : Agent(actor)?.Name ?? actor;
+    // #162: Marieke acts under her e-mail: her name in the Office feed and the timeline, not her address
+    public static string ActorName(string actor) =>
+        actor == Site ? "the site" : Agent(actor)?.Name ?? StaffService.HandbookPerson(actor)?.Name ?? actor;
 
     // ---- what an agent reads ----
 

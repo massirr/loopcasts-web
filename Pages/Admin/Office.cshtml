@@ -7,27 +7,37 @@
 <div class="page admin">
     <header class="page-head">
         <h1>Office</h1>
-        <p>Every department, its agents and what waits for a person, live. Click a card, a row or an agent to see more.</p>
+        <p>What waits for you, what the agents just did, and every case on the board. Click a card to open its case.</p>
     </header>
 
     @* #145: the saved board (office.js) belongs to whoever is logged in: someone else in the same tab starts fresh *@
-    <div class="office" id="office" data-state="@Url.Page("/Admin/Office", "State")"
+    <div class="office" id="office" data-view="grid" data-state="@Url.Page("/Admin/Office", "State")"
          data-viewer="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
-        <div class="office-stage" id="office-stage" aria-hidden="true">
-            <p class="small muted office-loading" id="office-loading">Loading the board…</p>
-            <div class="office-labels" id="office-labels"></div>
-        </div>
-        <aside class="office-side">
-            <section class="card card-tight office-panel" id="office-panel" aria-live="polite" aria-labelledby="panel-title">
-                <h2 id="panel-title" class="small muted">Details</h2>
-                <p class="muted">Click a card, a row or an agent on the board to see its details here.</p>
+        <div class="office-top">
+            @* #162: the gate (ADR 0008): only Marieke decides these; each links to its request on Approvals *@
+            <section class="card office-waiting" aria-labelledby="waiting-title">
+                <h2 id="waiting-title">Waiting for you</h2>
+                <div id="office-waiting" aria-live="polite"><p class="muted">Loading…</p></div>
             </section>
-        </aside>
-        @* #129: the board as a table, rows = departments, columns = stages: the accessible version of the 3D board *@
-        <section class="office-board" aria-labelledby="list-title">
-            <h2 id="list-title">The board</h2>
-            <div id="office-list"><p class="muted">Loading…</p></div>
-            <noscript><p>This page needs JavaScript. The same information is on Dashboard, Agents and Approvals.</p></noscript>
+            <section class="card office-feed" aria-labelledby="feed-title">
+                <h2 id="feed-title">Latest steps</h2>
+                <ol class="feed" id="office-feed"><li class="muted">Loading…</li></ol>
+            </section>
+        </div>
+
+        <section class="office-board" aria-labelledby="board-title">
+            <div class="office-board-head">
+                <h2 id="board-title">The board</h2>
+                <button type="button" class="btn-outline office-toggle" id="office-view" aria-pressed="false" hidden>3D board</button>
+            </div>
+            @* the 3D board: wide screens with motion allowed; its card labels are the case links *@
+            <div class="office-stage" id="office-stage">
+                <p class="small muted office-loading" id="office-loading">Loading the board…</p>
+                <div class="office-labels" id="office-labels"></div>
+            </div>
+            @* #162: the same cards as an HTML grid: phones, Reduce motion, no WebGL, or chosen with the button *@
+            <div class="office-grid" id="office-grid"></div>
+            <noscript><p>This page needs JavaScript. Every case is also on its agent's page under People.</p></noscript>
             <p class="small muted" id="office-updated"></p>
         </section>
     </div>
