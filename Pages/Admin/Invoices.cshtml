@@ -22,6 +22,7 @@
         }
         else
         {
+        if (Model.InvoiceTotal > Model.Invoices.Count) { <p class="num muted small">The newest @Model.Invoices.Count of @Model.InvoiceTotal invoices; search or filter to narrow it down.</p> }
         <div class="table-scroll">
             <table class="table table-dense">
                 <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th class="end">Excl.</th><th class="end">VAT</th><th class="end">Total</th><th><span class="visually-hidden">Note</span></th></tr></thead>
@@ -62,6 +63,7 @@
         }
         else
         {
+        if (Model.AccountTotal > Model.Accounts.Count) { <p class="num muted small">The first @Model.Accounts.Count of @Model.AccountTotal accounts (active first); search or filter to narrow it down.</p> }
         <div class="table-scroll">
             <table class="table table-dense">
                 <thead><tr><th>E-mail</th><th>Order</th><th>Start</th><th>Ends</th><th>Status</th></tr></thead>

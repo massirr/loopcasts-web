@@ -59,7 +59,7 @@ public class StaffService
             new("/Admin/Simulation", "Simulation")]),   // #147: Admin only (not in PageDepartments)
         ("Finance", [new("/Admin/Finance", "Income and Stripe"), new("/Admin/Invoices", "Invoices & accounts")]),
         ("Customers and support", [new("/Admin/Tickets", "Tickets"), new("/Admin/Orders", "Orders"), new("/Admin/Customers", "Customers"), new("/Admin/Import", "Import old data")]),
-        ("Content", [new("/Admin/Courses", "Courses")]),
+        ("Content", [new("/Admin/Courses", "Course editor")]),   // #165: the top bar's "Courses" is the public catalogue
         ("Marketing", [new("/Admin/Newsletter", "Newsletter")]),
         ("People and security", [new("/Admin/People", "People"), new("/Admin/Audit", "Audit log")]),
     ];

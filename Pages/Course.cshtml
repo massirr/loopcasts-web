@@ -1,0 +1,46 @@
+@page "/Courses/{id:int}"
+@model LoopCastsWeb.Pages.CourseModel
+@{
+    var c = Model.Course;
+    ViewData["Title"] = c.Title;
+    var single = Plans.Find("single");
+}
+
+<div class="page">
+    <p><a asp-page="/Courses">All courses</a></p>
+    <div class="course-head">
+        <partial name="_WorkflowThumb" model="c" />
+        <div class="page-head stack">
+            <h1 class="wrap-any">@c.Title</h1>
+            <p class="meta">
+                <span class="lvl lvl-@c.Level.ToString().ToLowerInvariant()">@c.Level</span>
+                @if (c.VideoCount is int videos) { <span>@videos videos</span> }
+                @if (c.DurationText is string duration) { <span>@duration</span> }
+            </p>
+            <div class="row">
+                @if (single is not null)
+                {
+                    <a class="btn-sign" asp-page="/Order" asp-route-plan="single" asp-route-course="@c.Id">Buy for @($"€{VatCalculator.ConsumerPrice(Plans.SingleCoursePrice(c.Level)):0.00}") incl. VAT</a>
+                }
+                <a asp-page="/Pricing">Or every course with a plan</a>
+            </div>
+        </div>
+    </div>
+
+    <section class="section" aria-labelledby="inside-title">
+        <h2 id="inside-title">What's inside</h2>
+        @if (Model.Lessons.Count == 0)
+        {
+            <p>We're recording the lessons of this course now. Buy it today and you can watch each one as soon as it's ready.</p>
+        }
+        else
+        {
+            <ol class="inside">
+                @foreach (var v in Model.Lessons)
+                {
+                    <li><span class="wrap-any">@v.Title</span> <span class="muted num">@CourseCatalogue.FormatDuration(v.DurationSeconds)</span></li>
+                }
+            </ol>
+        }
+    </section>
+</div>

@@ -1,0 +1,6 @@
+/* /Courses/{id} (#165): thumbnail beside the title on wide screens, the lessons as a numbered list with their length */
+.course-head { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 720px) { .course-head { grid-template-columns: minmax(0, 1fr); } }
+.inside { margin: 0; padding-left: 36px; display: grid; gap: 4px; max-width: 65ch; }
+.inside li { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.inside li > span:first-child { margin-right: 12px; }

@@ -165,15 +165,15 @@
         {
             <div class="table-scroll">
                 <table class="table">
-                    <thead><tr><th>Number</th><th>Date</th><th class="end">Total</th><th class="end"><span class="visually-hidden">Open</span></th></tr></thead>
+                    <thead><tr><th>Number</th><th>Date</th><th class="end">Total</th></tr></thead>
                     <tbody>
                         @foreach (var i in Model.Invoices)
                         {
                             <tr>
-                                <td><strong>@i.Number</strong></td>
+                                @* #165: the number is the link: a separate "View or print" column fell off a phone screen *@
+                                <td><a asp-page="/Invoice" asp-route-number="@i.Number" aria-label="View or print invoice @i.Number"><strong>@i.Number</strong></a></td>
                                 <td>@i.IssuedOn.ToString("dd/MM/yyyy")</td>
                                 <td class="end">@($"€{i.Total:0.00}")</td>
-                                <td class="end"><a asp-page="/Invoice" asp-route-number="@i.Number" aria-label="View or print invoice @i.Number">View or print</a></td>
                             </tr>
                         }
                     </tbody>

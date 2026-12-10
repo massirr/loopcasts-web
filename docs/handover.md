@@ -24,16 +24,16 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Flows on live** (#163, `docs/specs/done/163-live-flows.md`): Simulation "A customer wants a refund" (~6 min) and
   Course "Ask Content to write the lessons" (→ newsletter, ~12 min); IT: a `security.check` case a day. F1 19.0
   CPU-min / 24 h (of 60), $0.015 a refund, $0.022 a course (Haiku), VM 1.3 / 7.9 GB.
-- **Chat → board + FAQ** (#164, `docs/specs/done/164-chat-feeds-board.md`): the chat's "Ask a person" = /Contact
-  ?from=chat → ticket "Chat: …" → case. Support reads `recent_questions` (last 30 tickets + approved FAQ answers);
-  a question 2+ others asked → `propose_faq` → the gate → `FaqEntry` → `/api/public/faq` (Admin › Tickets: Remove).
-  Live: 8 pause tickets → Marieke decided once → entry approved → the next one answered in 2 min 46 s, ≈ $0.008.
-- **Hermes keeps an MCP server's first tool list** (reconciles by name): after a deploy that changes an agent's
-  tools, re-run `bash setup.sh` on the VM; it takes that profile's server out for ~75 s and back (`readd_mcp`).
+- **Chat → board + FAQ** (#164, spec in done/): "Ask a person" → /Contact?from=chat → ticket → case. Support reads
+  `recent_questions`; a question 2+ others asked → `propose_faq` → the gate → `/api/public/faq` (Admin › Tickets).
+- **UI pass** (#165, `docs/specs/done/165-ui-pass.md`): public Courses search + level, `/Courses/{id}` = what's inside
+  (live lesson titles), People departments as a fixed grid, Invoices & accounts = first 50 + count, no chat on /Admin.
+- **Hermes keeps an MCP server's first tool list**: after a deploy that changes an agent's tools, re-run
+  `bash setup.sh` on the VM (it takes that server out for ~75 s and back, `readd_mcp`).
 
 ## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009). Order: #167 → #157 → #158 → #159
-→ #160 → #161 → #162 → #163 → #164 → **#165 next** (UI pass; People's department checkboxes as a fixed table, the
-chat bubble over cards at 1280; full list in the issue) → #166 (orchestration doc, demo, cost table). Freeze 27/12.
+→ #160 → #161 → #162 → #163 → #164 → #165 → **#166 next** (docs/orchestration.md, the 5-minute demo script, a cost
+table with the measured numbers, docs/analysis/automating-a-company.md). Freeze 27/12.
 New action = `Approvals.Catalogue` entry + test; new admin page = PageDepartments + Navigation line; new MCP tool =
 `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
 
@@ -47,7 +47,7 @@ New action = `Approvals.Catalogue` entry + test; new admin page = PageDepartment
 ## Known leftovers
 - 29 of 54 live courses had no lessons (09/12; Content opens lesson cases). `Course.Price` unused: Koze confirms #68, #62.
 - #163 Left: a finding that stays true = a new IT case each day; simulated subscribers count until Simulation › Remove.
-- #162 Left: a case into a full cell counts in "N more"; "last seen" (#146) not shown (#165); Approvals in dept menus.
+- #162 Left: a case into a full cell counts in "N more"; Approvals in dept menus. #165 Left: see its spec (Reviews).
 - The VM powers off at 22:00 UTC (Koze's crontab; also off 13-15 UTC on 10/12): n8n and the agents run only while
   it is on. Koze decides the hours.
 - Business dates are UTC app-wide, the dashboard counts Brussels months (00:00-02:00 on the 1st = previous month).

@@ -3,7 +3,7 @@
 @* Same order on every card: thumbnail → title → meta → who recorded it (only once there are several instructors) *@
 <article class="course">
     <partial name="_WorkflowThumb" model="Model" />
-    <h3>@Model.Title</h3>
+    <h3><a class="course-link" asp-page="/Course" asp-route-id="@Model.Id">@Model.Title</a></h3>   @* #165: what's inside, before buying *@
     <p class="meta">
         <span class="lvl lvl-@Model.Level.ToString().ToLowerInvariant()">@Model.Level</span>
         @if (Model.VideoCount is int videos) { <span>@videos videos</span> }

@@ -1,7 +1,7 @@
 @page
 @model LoopCastsWeb.Pages.Admin.CoursesModel
 @{
-    ViewData["Title"] = "Courses";
+    ViewData["Title"] = "Course editor";
     var filtered = Model.Q is not null || Model.Status is not null;
     // status as a word with a coloured dot (loopcasts-ui: status words, no pills)
     string Badge(string status) => status switch { "live" => "status-ok", "draft" => "status-warn", _ => "status-off" };
@@ -11,7 +11,7 @@
 
     <section class="section" aria-labelledby="courses-title">
         <header class="page-head">
-            <h1 id="courses-title">Courses</h1>
+            <h1 id="courses-title">Course editor</h1>
             <p class="num">@Model.Total courses, @Model.Live live.@(filtered ? $" Showing {Model.Courses.Count}." : "") Open a course to add its lessons; the totals follow from the lessons.</p>
         </header>
         <div class="filters">
