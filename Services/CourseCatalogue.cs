@@ -102,6 +102,14 @@ public static partial class CourseCatalogue
     public static string? CheckGoLive(Course course, string? status) =>
         status != "live" || course.Status == "live" || course.Videos.Any(v => v.Status == VideoStatus.Live) ? null : NeedsALesson;
 
+    /// #163: the step to live dates the course, whichever way (Admin › Course, the publish action), so the newsletter
+    /// tells it as new. Before, only the CSV import set the date and a course published here never reached a newsletter.
+    public static void SetStatus(Course course, string status, DateOnly today)
+    {
+        if (status == "live" && course.Status != "live") course.PublishedOn = today;
+        course.Status = status;
+    }
+
     /// #148, the same rule the other way: the last live lesson of a live course can't go, or the course is empty again.
     public static string? CheckDelete(Course course, Video lesson) =>
         course.Status == "live" && lesson.Status == VideoStatus.Live && !course.Videos.Any(v => v != lesson && v.Status == VideoStatus.Live)

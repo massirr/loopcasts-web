@@ -64,6 +64,7 @@
                 <dt>Invoices</dt><dd>@made.Invoices (numbered @(Simulation.InvoicePrefix)…)</dd>
                 <dt>Tickets</dt><dd>@made.Tickets</dd>
                 <dt>Logins</dt><dd>@made.Logins</dd>
+                <dt>Newsletter</dt><dd>@made.Subscribers @(made.Subscribers == 1 ? "subscriber" : "subscribers")</dd>
             </dl>
             <p class="small muted">Every made-up customer has an address at @Simulation.Domain. Finance, income and the accountant's CSV leave them out; no real mail goes to them.</p>
             @if (made.Any)
@@ -71,12 +72,24 @@
                 @* two deliberate clicks, like Offboard on People *@
                 <details class="card-foot">
                     <summary>Remove simulated data…</summary>
-                    <p class="small">Deletes every simulated order, invoice, account, ticket, login and the proposals about them. Real customers stay. The audit log keeps its lines.</p>
+                    <p class="small">Deletes every simulated order, invoice, account, ticket, login, newsletter subscriber and the proposals about them. Real customers stay. The audit log keeps its lines.</p>
                     <form method="post" asp-page-handler="Remove">
                         <button type="submit" class="btn-danger btn-small" data-busy-text="Removing…">Remove simulated data</button>
                     </form>
                 </details>
             }
+        </section>
+
+        @* #163: the two flows of the demo, each started by one deliberate action *@
+        <section class="card" aria-labelledby="flows-title">
+            <h2 id="flows-title">Show a flow</h2>
+            <div class="stack">
+                <form method="post" asp-page-handler="Refund" class="stack">
+                    <p class="small">A made-up customer pays with the test payment and asks for the money back. The agents triage it, Finance asks you, and Support answers once you decide.</p>
+                    <div><button type="submit" class="btn-ink btn-small" data-busy-text="Adding…">A customer wants a refund</button></div>
+                </form>
+                <p class="small">A new course: open one <a asp-page="/Admin/Courses" asp-route-status="bare">without lessons</a> and press "Ask Content to write the lessons". Content writes them, publishes the course and Marketing announces it.</p>
+            </div>
         </section>
     </div>
 

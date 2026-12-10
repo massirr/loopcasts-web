@@ -319,7 +319,7 @@ public class Approvals
     private static async Task<string> RunPublishAsync(AppDbContext db, Proposal p, IServiceProvider _)
     {
         var course = (await db.Courses.FindAsync(int.Parse(p.Target)))!;
-        course.Status = "live";
+        CourseCatalogue.SetStatus(course, "live", Dashboard.Today(DateTime.UtcNow));   // #163: with its publish date
         course.EditedInAdmin = true;   // #78: the start-up CSV import leaves it alone from now on
         return $"\"{course.Title}\" is live on Courses.";
     }

@@ -352,6 +352,8 @@ public static class McpTools
             return "Not sent: the opening is one or two plain sentences, max 300 characters, no links.";
         var now = DateTime.UtcNow;
         if (await MarketingAgent.AlreadyAsync(db, Schedule.Today(now)) is { } already) return $"Not sent: {already}";
+        // #163: asked here, not only when it goes out (After), so the agent never hears "sent" when nobody got it
+        if ((await Newsletter.RecipientsAsync(db)).Count == 0) return "Not sent: nobody to send it to yet (no confirmed subscribers).";
         var (material, why) = await MarketingAgent.GatherAsync(db, now);
         if (material is null) return $"Not sent: {why}";
         var payload = JsonSerializer.Serialize(MarketingAgent.Compose(material, opening, n8n.BaseUrl));

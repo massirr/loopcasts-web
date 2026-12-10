@@ -56,6 +56,19 @@
         @if (c.Videos.Count == 0)
         {
             <p class="muted">@(c.EditedInAdmin ? "No lessons yet. Add the first one below; the video count and duration follow from the lessons." : "No lessons yet. Until you add the first lesson, the video count and duration come from the old catalogue file.")</p>
+            @* #163: hand the course to Content's AI agent instead of typing the lessons *@
+            @if (Model.LessonsCase is { } asked)
+            {
+                @* the case page is Admin only (review #163): Content staff see the reference *@
+                <p>Content is on it: @if (User.IsInRole(StaffService.Admin)) { <a asp-page="/Admin/Case" asp-route-id="@asked.Id">@asked.Reference</a> } else { @asked.Reference }.</p>
+            }
+            else if (c.Status != "retired")
+            {
+                <form method="post" asp-page-handler="AskContent" asp-route-id="@c.Id">
+                    <div class="row"><button type="submit" class="btn-ink btn-small" data-busy-text="Asking…">Ask Content to write the lessons</button>
+                    <span class="small muted">An outline, then the lessons (about a minute each), then live and in the newsletter.</span></div>
+                </form>
+            }
         }
         else
         {

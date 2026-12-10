@@ -94,6 +94,29 @@ public static class ContentAgent
         if (empty.Count == 0) ctx.Log("Every course has lessons.");
     }
 
+    /// #163: Marieke picks the next course (Admin › Course): its outline case opens now, for Content, with the same
+    /// outline the agent would suggest. The agent's own order (live courses first, PerRun a day) would reach a new draft
+    /// only after every live course. Null = opened; otherwise why not. The course must be loaded with its Videos.
+    public static async Task<string?> AskAsync(AppDbContext db, Course course, string who)
+    {
+        var lessons = Outline(course);
+        if (CourseCatalogue.CheckDrafts(course, lessons) is { } problem) return problem;
+        var about = $"course.lessons {course.Id}";
+        if (await db.Cases.AnyAsync(c => c.About == about && c.Stage != CaseStage.Done)) return "Content is on it already.";
+        var action = Approvals.Catalogue["course.lessons"];
+        var payload = JsonSerializer.Serialize(lessons);
+        var details = action.Details!(new Proposal { Payload = payload });
+        await Cases.OpenAsync(db, about, $"{action.Title}: {await action.Describe(db, course.Id.ToString())}", StaffService.Content,
+            $"Asked for lessons. Suggestion: {string.Join("; ", details)}", who, payload);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException)   // review #163: the agent opened it between the check and the save (unique open About)
+        {
+            db.ChangeTracker.Clear();
+            return "Content is on it already.";
+        }
+        return null;
+    }
+
     /// #138: courses with a lesson to write, in the order the agent writes them (live first: customers have those).
     /// Only a lesson an approved outline added (FromOutline) and that has no text yet: one added by hand, or set back to
     /// "being generated" to re-record it, waits for a person (Mark live). Admin › Office shows the same order.
