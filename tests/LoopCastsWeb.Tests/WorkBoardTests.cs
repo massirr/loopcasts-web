@@ -391,6 +391,12 @@ public class WorkBoardTests : IDisposable
     [InlineData("Your refund of €15 is done.", true, true)]   // ... an amount never is
     [InlineData("Your refund arrives tomorrow.", true, true)] // ... nor a deadline
     [InlineData("Thanks for your message. Log in with this e-mail address and open My courses.", false, false)]
+    [InlineData("Our n8n error handling course covers it.", false, false)]   // #163 live: "n8n" is our topic, not an amount
+    [InlineData("N8N basics is a good start.", false, false)]
+    [InlineData("n8n costs €5 a month.", false, true)]                      // ... an amount next to it still is
+    [InlineData("Try n8n.com for that.", false, true)]                      // ... and its domains stay links (review)
+    [InlineData("Log in at app.n8n.io/x", false, true)]
+    [InlineData("Use n8n5 instead.", false, true)]
     public void Guard_HoldsMoneyAmountsDeadlinesLinks(string text, bool covered, bool held) => Assert.Equal(held, Cases.NeedsMarieke(text, covered));
 
     [Fact]   // ADR 0008: waiting ADR 0006 proposals leave the inbox once (audited); the gate's stay
