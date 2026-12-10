@@ -173,7 +173,7 @@ public class OfficeTests
         var list = await sp.GetRequiredService<Approvals>().ListAsync(As(StaffService.Admin));
         Assert.Equal([pending.Id, other.Id], list.Pending.Select(p => p.Id).Order());
         Assert.Equal([decided.Id], list.Decided.Select(p => p.Id));
-        Assert.Equal(new[] { "order.refund", "case.promise", Approvals.HeldReply, Approvals.HeldNewsletter }.Order(), Approvals.GateTypes.Order());
+        Assert.Equal(new[] { "order.refund", "case.promise", Approvals.HeldReply, Approvals.HeldNewsletter, Faq.Action }.Order(), Approvals.GateTypes.Order());   // #164: + the FAQ
     }
 
     [Fact]   // criteria 4, 5: "Admin" leads Marieke to the Office (Admin only); the menu starts with it and has no Agents

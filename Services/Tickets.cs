@@ -45,6 +45,15 @@ public partial class Tickets
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
+    /// #164: a chat question's subject is the question itself (the Office card shows it), one line, at most 80 characters.
+    public static string ChatSubject(string question)
+    {
+        var q = Mask(Spaces().Replace(question, " ").Trim());
+        if (q.Length <= 80) return $"Chat: {q}";
+        var cut = q.LastIndexOf(' ', 79);   // at a word, unless the first word is very long
+        return $"Chat: {q[..(cut < 20 ? 79 : cut)]}…";
+    }
+
     /// The contact form, after its own validation (ContactModel). Works without n8n: nothing is sent.
     public async Task<Ticket> OpenAsync(string name, string email, string subject, string message, string source)
     {

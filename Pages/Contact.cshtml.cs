@@ -48,7 +48,7 @@ public class ContactModel : PageModel
         if (User.Identity?.IsAuthenticated == true && User.Identity.Name is { } email)
             (Input.Email, Input.Name) = (email, await CustomerData.StoredNameAsync(_db, email) ?? "");
         if (From == Ticket.Chat && !string.IsNullOrWhiteSpace(q))
-            (Input.Subject, Input.Message) = ("Question from the chat", Tickets.Mask(q.Length > Tickets.MessageMax ? q[..Tickets.MessageMax] : q));
+            (Input.Subject, Input.Message) = (Tickets.ChatSubject(q), Tickets.Mask(q.Length > Tickets.MessageMax ? q[..Tickets.MessageMax] : q));
     }
 
     public async Task<IActionResult> OnPostAsync([FromServices] AgentRunner? agents = null)

@@ -63,11 +63,12 @@ public class Office(AppDbContext db)
         var fresh = nowUtc.AddDays(-Approvals.DaysValid);   // older pending ones are expired (Approvals marks them)
         var requests = await db.Proposals.AsNoTracking()
             .Where(p => p.Status == ProposalStatus.Pending && Approvals.GateTypes.Contains(p.Type) && p.CreatedAt >= fresh).OrderBy(p => p.CreatedAt)
-            .Select(p => new { p.Id, p.Type, p.CaseId, p.CreatedAt }).ToListAsync();
+            .Select(p => new { p.Id, p.Type, p.CaseId, p.Target, p.CreatedAt }).ToListAsync();
         var ids = requests.Select(p => p.CaseId).OfType<int>().ToList();   // its case may be closed before today: not on the board
         var titles = ids.Count == 0 ? [] : await db.Cases.Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Title);
         var waiting = requests.Select(p => new Request(p.Id, Approvals.Catalogue[p.Type].Title,
-            p.CaseId is { } id ? $"C-{id}{(titles.TryGetValue(id, out var t) ? $" {t}" : "")}" : null,
+            p.CaseId is { } id ? $"C-{id}{(titles.TryGetValue(id, out var t) ? $" {t}" : "")}"
+                : p.Type == Faq.Action ? $"\"{p.Target}\"" : null,   // #164: no case of its own; the question says what it is
             Utc(p.CreatedAt), Approvals.IsLate(p.CreatedAt, nowUtc), $"/Admin/Approvals#prop-{p.Id}")).ToList();
 
         var feed = (await db.CaseEvents.AsNoTracking().OrderByDescending(e => e.Id).Take(FeedSize)

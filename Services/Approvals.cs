@@ -80,6 +80,9 @@ public class Approvals
         [HeldNewsletter] = new("Send a held newsletter (it mentions an offer)", StaffService.Admin, MarketingAgent.CheckSendAsync,
             MarketingAgent.RunSendAsync, MarketingAgent.DescribeSendAsync, MarketingAgent.AfterSendAsync,
             Details: MarketingAgent.Details, Preview: MarketingAgent.Preview, Gate: true),
+        // #164: an entry for the chat's FAQ (public text in LoopCasts' name), from the Support agent's repeated tickets
+        [Faq.Action] = new("Add an entry to the chat's FAQ", StaffService.Admin, Faq.CheckAsync, Faq.RunAsync, Faq.DescribeAsync,
+            Details: Faq.Details, Gate: true),
     };
 
     /// #159: the action types only Marieke decides (ADR 0008); the rest agents do themselves.
@@ -247,6 +250,7 @@ public class Approvals
     /// #159: a promise or a refund's reason can quote the customer too.
     private static string AuditText(string type, string text) =>
         type.StartsWith("customer.") || type.StartsWith("ticket.") || type.StartsWith("case.") || type == "order.refund"
+        || type == Faq.Action
             ? "(text on the proposal)" : text;   // #98: tickets too
 
     public async Task<Outcome> RejectAsync(int id, ClaimsPrincipal user, string? note)

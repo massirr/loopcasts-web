@@ -322,6 +322,54 @@ public class WorkBoardTests : IDisposable
         Assert.Empty(Use(db => db.SentNewsletters.ToList()));
     }
 
+    [Fact]   // #164 criteria 1, 3, 4, 5: a chat ticket is a case; Support proposes an FAQ from 2+ people; only Marieke adds it
+    public async Task Faq_FromRepeatedTickets_ThroughTheGate_ServedByTheApi()
+    {
+        var (t1, t2, t3, c) = await UseAsync(async sp =>
+        {
+            var tickets = sp.GetRequiredService<Tickets>();
+            var a = await tickets.OpenAsync("Ann", "ann@example.com", Tickets.ChatSubject("Can I pause my plan?"), "Can I pause my plan?", Ticket.Chat);
+            var b = await tickets.OpenAsync("Bob", "bob@example.com", "Pause", "Is pausing a plan possible?", Ticket.Form);
+            var again = await tickets.OpenAsync("Ann", "ANN@example.com", "Pause again", "Still: pause?", Ticket.Form);
+            var db = sp.GetRequiredService<AppDbContext>();
+            return (a.Id, b.Id, again.Id, (await db.Cases.SingleAsync(x => x.About == $"ticket {a.Id}")).Id);
+        });
+        var opened = Use(db => db.Cases.Include(x => x.Events).Single(x => x.Id == c));
+        Assert.Equal((CaseStage.New, $"T-{t1}: Chat: Can I pause my plan?"), (opened.Stage, opened.Title));
+        Assert.Equal($"New ticket T-{t1} from the chat.", opened.Events.Single().Text);
+        await Ok(Cases.Orchestrator, "hand_off", new { caseId = c, department = "Support", note = "A question about plans." });
+
+        var recent = await Ok("agent-support", "recent_questions");
+        Assert.Contains($"T-{t1} (", recent);
+        Assert.Contains("The FAQ covers: About LoopCasts", recent);
+        Assert.DoesNotContain("example.com", recent);   // never who asked
+
+        object Faq(string tickets, string answer = "Not yet: you can cancel a monthly plan any time and order again later.") =>
+            new { caseId = c, question = "Can I pause my plan?", answer, tickets, why = "Three people asked this week." };
+        Assert.Contains("at least 2 different people", await Ok("agent-support", "propose_faq", Faq($"T-{t1}, T-{t3}")));
+        Assert.Contains("no e-mail address", await Ok("agent-support", "propose_faq", Faq($"T-{t1}, T-{t2}", "Mail ann@example.com about it, she knows.")));
+        Assert.StartsWith("Proposed (request", await Ok("agent-support", "propose_faq", Faq($"T-{t1}, T-{t2}, T-{t3}")));
+        Assert.Contains("already waiting for Marieke", await Ok("agent-support", "propose_faq", Faq($"T-{t1}, T-{t2}")));
+
+        var request = Use(db => db.Proposals.Single(p => p.Type == LoopCastsWeb.Services.Faq.Action));
+        Assert.Null(request.CaseId);   // a decision on the FAQ never moves the ticket's case
+        var waiting = Assert.Single((await UseAsync(sp => sp.GetRequiredService<Office>().LoadAsync(DateTime.UtcNow))).Waiting);
+        Assert.Equal(("Add an entry to the chat's FAQ", "\"Can I pause my plan?\""), (waiting.What, waiting.Case));   // Marieke sees the question
+        Assert.Equal((CaseStage.Working, "agent-support"), Use(db => db.Cases.Where(x => x.Id == c).Select(x => new { x.Stage, x.Holder }).AsEnumerable()
+            .Select(x => (x.Stage, x.Holder)).Single()));
+        Assert.DoesNotContain("pause", (await _app.CreateClient().GetStringAsync("/api/public/faq")).ToLower());   // not before she says yes
+
+        Assert.Null((await UseAsync(sp => sp.GetRequiredService<Approvals>().ApproveAsync(request.Id, Marieke))).Error);
+        var faq = await _app.CreateClient().GetStringAsync("/api/public/faq");
+        Assert.Contains("## More answers from our support team\n\n### Can I pause my plan?\nNot yet: you can cancel", faq);
+
+        var entry = Use(db => db.FaqEntries.Single());
+        Assert.Equal("marieke@loopcasts.admin", entry.AddedBy);
+        Assert.Null(await UseAsync(sp => LoopCastsWeb.Services.Faq.RemoveAsync(sp.GetRequiredService<AppDbContext>(), entry.Id, "marieke@loopcasts.admin")));
+        Assert.DoesNotContain("pause my plan", await _app.CreateClient().GetStringAsync("/api/public/faq"));
+        Assert.Single(Use(db => db.AuditEntries.Where(a => a.Action == LoopCastsWeb.Services.Faq.Removed).ToList()));
+    }
+
     [Fact]   // #161: the model wakes only for work it wasn't woken for; its own steps don't count; once more after an hour
     public void AgentWakes_NewWorkOnly_OrAfterAnHour()
     {
