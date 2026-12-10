@@ -1,69 +1,96 @@
-/* #105/#129: the office board. Elements made by office.js carry no CSS-isolation attribute: reach them with ::deep. */
-.office { display: grid; gap: 20px; }   /* one column: next to the admin menu the board needs the full width */
+/* #105/#129/#162: Marieke's home. Elements made by office.js carry no CSS-isolation attribute: reach them with ::deep. */
+.office { display: grid; gap: 24px; }
+
+/* "Waiting for you" and the latest steps side by side; stacked on narrow screens */
+.office-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.office-top h2 { margin: 0; font-size: 1.25rem; }
+.office ::deep .requests { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.office ::deep .requests li { display: grid; gap: 2px; min-width: 0; }
+.office ::deep .requests a { font-weight: 600; }
+.feed { display: grid; gap: 10px; max-height: 340px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.office ::deep .feed li { display: grid; gap: 2px; min-width: 0; }
+.office ::deep .feed p { margin: 0; }
+.office ::deep .feed-head { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.office ::deep .feed-head .num { color: var(--ink-2); }
+
+.office-board { display: grid; gap: 12px; min-width: 0; }
+.office-board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.office-board-head h2 { margin: 0; }
+.office-toggle { min-height: 34px; padding: 0 12px; font-size: .875rem; }
+.office-toggle[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* ---- the 3D board: the stage, and HTML labels over it (sharp text; office.js moves them every frame) ---- */
 .office-stage { position: relative; aspect-ratio: 3 / 2; min-width: 0; overflow: hidden;
     border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .office ::deep canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
 .office-labels { position: absolute; inset: 0; pointer-events: none; }
 .office-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
-/* #129: labels over the 3D board (HTML, so they stay sharp; office.js moves them every frame, text only) */
-.office ::deep .lbl { position: absolute; margin: 0; font-size: 11px; line-height: 1.2; white-space: nowrap;
+.office ::deep .lbl { position: absolute; margin: 0; font-size: 11px; line-height: 1.15; white-space: nowrap;
     font-variant-numeric: tabular-nums; }
 .office ::deep .lbl-col { transform: translate(-50%, -100%); width: var(--col-w, 120px); text-align: center; white-space: normal;
     font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
 .office ::deep .lbl-lane { transform: translate(0, -50%); font-family: Archivo, sans-serif; font-weight: 800; font-size: 13px; }
-.office ::deep .lbl-agent { transform: translate(0, -50%); max-width: var(--head-w, 150px); overflow: hidden; text-overflow: ellipsis; }
-.office ::deep .lbl-card { transform: translate(-50%, -55%); max-width: var(--card-w, 70px); overflow: hidden;
-    text-overflow: ellipsis; font-weight: 600; }
-.office ::deep .lbl-failed { color: #fff; }
+/* a row's agent: name and state on two lines, a link to its page */
+.office ::deep .lbl-agent { transform: translate(0, -50%); display: grid; max-width: var(--head-w, 110px); color: var(--ink);
+    font-weight: 600; text-decoration: none; pointer-events: auto; }
+.office ::deep .lbl-agent span { overflow: hidden; text-overflow: ellipsis; }
+.office ::deep .lbl-agent .lbl-state { font-weight: 400; color: var(--ink-2); }
+.office ::deep .lbl-agent[data-state="working"] .lbl-state { color: var(--ok); font-weight: 600; }
+.office ::deep .lbl-agent[data-state="away"] .lbl-state { color: var(--warn); }
+/* #162: a case card's label is its link: reference and title on one line (cards sit close: two lines would overlap
+   the next card); a long title ends in "…", the full text is in its tooltip and accessible name, and in the grid.
+   Shifted right of the card's colour stripe and never wider than the card. */
+.office ::deep .lbl-card { transform: translate(-45%, -50%); width: var(--card-w, 100px); overflow: hidden;
+    text-overflow: ellipsis; color: var(--ink); text-decoration: none; pointer-events: auto; }
+.office ::deep .lbl-agent:hover, .office ::deep .lbl-card:hover { text-decoration: underline; }
+.office ::deep .lbl-agent:focus-visible, .office ::deep .lbl-card:focus-visible { outline: 2px solid var(--enamel); outline-offset: 2px; }
 .office ::deep .lbl-more { transform: translate(-100%, -50%); color: var(--ink-2); }
 .office ::deep .lbl-check { transform: translate(-50%, -120%); display: grid; place-items: center; width: 22px; height: 22px;
     border-radius: 50%; background: var(--ok); color: #fff; font-size: 14px; font-weight: 800;
     animation: board-check 1.3s ease-out forwards; }
-/* #134: who is in charge (a row's header) and the arm's note when it points at what waits longest */
-.office ::deep .lbl-people { transform: translate(0, -50%); display: flex; align-items: center; gap: 4px; color: var(--ink-2); }
-.office ::deep .lbl-people .chip { width: 16px; height: 16px; font-size: 7px; }
+/* #134: the arm's note when it points at what waits longest for Marieke */
 .office ::deep .lbl-wait { transform: translate(-50%, -190%); padding: 4px 8px; border-radius: 6px; background: var(--ink);
     color: #fff; font-weight: 600; }
 .office ::deep .lbl-wait:empty { display: none; }
 @keyframes board-check { 0% { opacity: 0; scale: .6; } 15% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
-.office-side { display: grid; gap: 20px; min-width: 0; }
-.office-panel { min-height: 120px; }
-.office ::deep .office-panel h3 { margin: 0; overflow-wrap: anywhere; }
-.office ::deep .office-panel p, .office ::deep .office-panel ul { margin: 0; }
-/* #129: the board (list version). Rows = departments, columns = stages; on phones each row stacks, empty cells hide. */
-.office-board { display: grid; gap: 8px; min-width: 0; }
-.office-board h2 { margin: 0; }
-.office ::deep .board th, .office ::deep .board td { white-space: normal; min-width: 150px; }
-.office ::deep .board tbody th { min-width: 190px; color: var(--ink); font-size: 1rem; }
-.office ::deep .board ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.office ::deep .board-lights { margin-top: 6px !important; font-size: .875rem; font-weight: 400; }
-.office ::deep .board-card { display: grid; gap: 0; min-width: 0; overflow-wrap: anywhere; }
-.office ::deep .board-card .small { color: var(--ink-2); }
-.office ::deep .board-people { margin: 4px 0; color: var(--ink-2); }
-.office ::deep .board-people .chip { vertical-align: middle; }
-/* #146: online now = a green ring on the chip; the words "(online now)" / "(last seen …)" say it for everyone */
-.office ::deep .chip-online { outline: 2px solid var(--ok); outline-offset: 1px; }
-.office ::deep .seen { color: var(--ink-2); font-size: .8125rem; white-space: nowrap; }
-.office ::deep .lbl-people .seen { font-size: 11px; }   /* the 3D row label is narrow (one person, short words) */
-.office ::deep .board-more { margin: 6px 0 0; }
-@media (max-width: 720px) {
-    .office ::deep .board, .office ::deep .board tbody, .office ::deep .board tr,
-    .office ::deep .board th, .office ::deep .board td { display: block; min-width: 0; }
-    .office ::deep .board thead { display: none; }
-    .office ::deep .board tr { border-bottom: 1px solid var(--line); }
-    .office ::deep .board th, .office ::deep .board td { border: 0; padding: 8px 14px; }
-    .office ::deep .board td:empty { display: none; }
-    .office ::deep .board td::before { content: attr(data-col); display: block; margin-bottom: 4px; color: var(--ink-2);
-        font-size: .875rem; font-weight: 600; }
-}
-.office ::deep .linkish { padding: 0; border: 0; background: none; color: var(--enamel); font: inherit; font-weight: 600;
-    text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.office ::deep .linkish:focus-visible { outline: 2px solid var(--enamel); outline-offset: 2px; }
-.office ::deep .key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px;
-    border: 1px solid var(--ink); vertical-align: baseline; }
-.office ::deep .state-failing { color: var(--error); font-weight: 600; }
-.office ::deep .state-running { color: var(--ok); font-weight: 600; }
-.office ::deep .state-paused { color: var(--ink-2); }
 
-/* phones and reduced motion: the list only (same information, no moving canvas) */
-@media (max-width: 720px), (prefers-reduced-motion: reduce) { .office-stage { display: none; } }
+/* ---- #162: the same board as an HTML grid (rows = agents, columns = stages), the accessible version ---- */
+.office-grid { display: grid; grid-template-columns: minmax(140px, .8fr) repeat(5, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.office ::deep .og-head, .office ::deep .og-lane { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.office ::deep .og-head { font-weight: 600; font-size: .875rem; color: var(--ink-2); }
+.office ::deep .og-lane { padding-top: 6px; border-top: 1px solid var(--line); }
+.office ::deep .og-who { display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.office ::deep .og-who h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; }
+.office ::deep .swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--ink); }
+.office ::deep .og-cell { display: grid; gap: 6px; align-content: start; min-width: 0; min-height: 48px; padding: 6px;
+    border-radius: 6px; background: var(--thumb); }
+.office ::deep .og-cell.og-marieke { background: #f7ecc4; }
+.office ::deep .og-col { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+.office ::deep .og-cell ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.office ::deep .og-cell p { margin: 0; }
+.office ::deep .og-card { display: grid; gap: 2px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--surface); color: var(--ink); font-size: .875rem; text-decoration: none; transition: border-color .12s; }
+.office ::deep .og-card:hover { border-color: var(--ink); }
+.office ::deep .og-card:active { transform: translateY(1px); }
+.office ::deep .og-card:focus-visible { outline: 2px solid var(--enamel); outline-offset: 2px; }
+.office ::deep .og-meta { color: var(--ink-2); font-size: .8125rem; }
+
+.office ::deep .state-working { color: var(--ok); font-weight: 600; }
+.office ::deep .state-away { color: var(--warn); }
+.office ::deep .state-paused { color: var(--ink-2); }
+.office ::deep .state-late { color: var(--error); }
+
+/* 3D or the grid: the button chooses (data-view); phones and Reduce motion always get the grid (three.js isn't loaded) */
+.office[data-view="grid"] .office-stage, .office[data-view="3d"] .office-grid { display: none; }
+@media (max-width: 960px) { .office-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px), (prefers-reduced-motion: reduce) {
+    .office-stage, .office-toggle { display: none !important; }
+    .office[data-view="3d"] .office-grid { display: grid; }
+}
+@media (max-width: 720px) {
+    .office-grid { grid-template-columns: minmax(0, 1fr); }
+    .office ::deep .og-head, .office ::deep .og-empty { display: none; }
+    .office ::deep .og-lane { grid-template-columns: minmax(0, 1fr); }
+    .office ::deep .og-col { position: static; width: auto; height: auto; clip: auto; white-space: normal;
+        color: var(--ink-2); font-size: .8125rem; font-weight: 600; }
+}

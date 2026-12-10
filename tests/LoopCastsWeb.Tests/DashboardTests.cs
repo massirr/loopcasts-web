@@ -88,8 +88,8 @@ public class DashboardTests
         await Db.SaveChangesAsync();
         Db.Proposals.AddRange(new[] { 2, 26, 23, 30 }.Select((hours, i) => new Proposal
         {
-            Type = "course.publish", Target = courses[i].Id.ToString(), Payload = "", Reason = "r", Department = StaffService.Content,
-            ProposedBy = "agent: Content agent", CreatedAt = now.AddHours(-hours), Status = ProposalStatus.Pending,
+            Type = "case.promise", Target = courses[i].Id.ToString(), Payload = "", Reason = "r", Department = StaffService.Admin,   // #162: the gate
+            ProposedBy = "agent-support", CreatedAt = now.AddHours(-hours), Status = ProposalStatus.Pending,
         }));
         await Db.SaveChangesAsync();
 
@@ -106,19 +106,15 @@ public class DashboardTests
     {
         Assert.Empty((await Dashboard.LoadAsync(Pieter, Now)).Attention);   // nothing waiting → "All clear"
 
-        var course = new Course { Title = "MCP basics", Status = "draft", Videos = [new() { Title = "Intro", Position = 1, DurationSeconds = 300 }] };   // #148: publishable
-        Db.Courses.Add(course);
-        await Db.SaveChangesAsync();
-        var proposal = (await _sp.GetRequiredService<Approvals>()
-            .ProposeAsync("course.publish", course.Id.ToString(), "", "Ready", "agent: Content agent")).Proposal!;
+        var proposal = new Proposal { Type = "case.promise", Target = "1", Payload = "10% off", Reason = "Asked", Department = StaffService.Admin,
+            ProposedBy = "agent-support", CreatedAt = DateTime.UtcNow, Status = ProposalStatus.Pending };   // #162: a gate request
+        Db.Proposals.Add(proposal);
         Db.AgentRuns.Add(new AgentRun { Agent = "content", Trigger = "schedule", StartedAt = Now, Status = AgentRunStatus.Failed });
         await Db.SaveChangesAsync();
 
-        var pieter = (await Dashboard.LoadAsync(Pieter, Now)).Attention;
+        Assert.Equal([("/Admin/Agents", "agent-content")], (await Dashboard.LoadAsync(Pieter, Now)).Attention.Select(i => (i.Page, i.Fragment)));
         Assert.Equal([("/Admin/Approvals", $"prop-{proposal.Id}"), ("/Admin/Agents", "agent-content")],
-            pieter.Select(i => (i.Page, i.Fragment)));
-        Assert.Contains("MCP basics", pieter[0].Text);
-        Assert.Equal(2, (await Dashboard.LoadAsync(Marieke, Now)).Attention.Count);
+            (await Dashboard.LoadAsync(Marieke, Now)).Attention.Select(i => (i.Page, i.Fragment)));   // the gate is hers alone
 
         var lotte = await Dashboard.LoadAsync(Lotte, Now);
         Assert.Empty(lotte.Attention);   // not her department's approval, not her agent
@@ -142,7 +138,7 @@ public class DashboardTests
 
         var marieke = StaffService.NavigationFor(Marieke);
         Assert.Contains("Marketing", marieke.Select(g => g.Group));   // #87: the newsletter; Admin sees every page
-        Assert.Equal(15, marieke.Sum(g => g.Links.Length));   // + Office (#105), + Newsletter (#87), + Simulation (#147, Admin only)
+        Assert.Equal(14, marieke.Sum(g => g.Links.Length));   // + Office (#105), + Newsletter (#87), + Simulation (#147), - Agents (#162)
         Assert.Empty(StaffService.NavigationFor(As(MemberService.MemberRole)));
     }
 
@@ -150,7 +146,9 @@ public class DashboardTests
     public void Navigation_HasEveryAdminPage()
     {
         var pages = Directory.GetFiles(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin"), "*.cshtml")
-            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer" and not "StaffChange" and not "Ticket" and not "Agent" and not "Case").Select(n => $"/Admin/{n}");
+            .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer" and not "StaffChange" and not "Ticket" and not "Agent" and not "Case"
+                and not "Agents")   // #162: the site's own checks, reached from the dashboard; the agents are under People
+            .Select(n => $"/Admin/{n}");
         var inNav = StaffService.Navigation.SelectMany(g => g.Links).Select(l => l.Page).ToList();
         Assert.All(pages, p => Assert.Contains(p, inNav));
     }

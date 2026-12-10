@@ -110,26 +110,9 @@ public class AgentWritesLessonsTests
         Assert.DoesNotContain(course.Videos, v => ContentAgent.Script(course, v).Contains(", step by step."));   // every topic has its own lines
     }
 
-    [Fact]   // criteria 2 + 4 + 5: Office: the course being written = "Agent working" (not when paused), the queue = To do, a written draft waits; the page shows the text
-    public async Task Office_CourseBeingWritten_IsAgentWorking()
+    [Fact]   // criterion 5: the lesson page shows the written text as paragraphs (#162: the Office shows cases now, not courses)
+    public void LessonPage_ShowsTheText()
     {
-        var (a, b) = (new Course { Title = "First", Status = "live", VideoCount = 2, DurationMinutes = 10 },
-            new Course { Title = "Second", Status = "live", VideoCount = 3, DurationMinutes = 15 });
-        await ApprovedAsync(a, b);
-        await Runner.RunOnceAsync(ContentAgent.Definition, AgentRunner.WorkTrigger);
-
-        var view = await _sp.GetRequiredService<Office>().LoadAsync(Marieke, DateTime.UtcNow);
-        var cards = view.Lanes.Single(l => l.Key == "content").Cards.ToDictionary(c => c.Key);
-        Assert.Equal(("working", "1 of 2 lessons written"), (cards[$"course:{a.Id}"].Column, cards[$"course:{a.Id}"].Detail));
-        Assert.Equal(("todo", "0 of 3 lessons written"), (cards[$"course:{b.Id}"].Column, cards[$"course:{b.Id}"].Detail));
-
-        Assert.Null((await Runner.SetPausedAsync(Db, "content", true, Pieter)).Error);
-        cards = (await _sp.GetRequiredService<Office>().LoadAsync(Marieke, DateTime.UtcNow)).Lanes.Single(l => l.Key == "content").Cards.ToDictionary(c => c.Key);
-        Assert.Equal("todo", cards[$"course:{a.Id}"].Column);   // paused: nobody is working on it
-        Assert.Null((await Runner.SetPausedAsync(Db, "content", false, Pieter)).Error);
-
-        // #159: a draft's "publish?" is a case on the work board now (#162 puts the cases in the Office)
-
         var page = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Lesson.cshtml"));
         Assert.Contains("Model.Lesson.Text.Split(\"\\n\\n\")", page);
     }
