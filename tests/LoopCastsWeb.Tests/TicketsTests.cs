@@ -169,7 +169,7 @@ public class TicketsTests
         };
         var visitor = Page(new ClaimsPrincipal(new ClaimsIdentity()));
         await visitor.OnGetAsync("Refund to BE68 5390 0754 7034 please");
-        Assert.Equal(("Question from the chat", "Refund to [hidden] please", ""), (visitor.Input.Subject, visitor.Input.Message, visitor.Input.Email));
+        Assert.Equal(("Chat: Refund to [hidden] please", "Refund to [hidden] please", ""), (visitor.Input.Subject, visitor.Input.Message, visitor.Input.Email));
 
         var ann = Page(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ann@example.com")], "test")));
         ann.Input = new() { Name = "Ann", Email = "bob@example.com", Subject = "Hi\r\nBcc: x@example.com", Message = "Hello" };

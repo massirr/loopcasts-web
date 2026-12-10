@@ -25,13 +25,15 @@
                 },
             },
         });
-        // "Answers by an AI assistant" under the input. The footer only exists while the chat window is open.
+        // "Answers by an AI assistant" + "Ask a person" under the input (#164: also when the assistant can't answer at all,
+        // n8n or its model down). The footer only exists while the chat window is open.
+        const askPerson = @Json.Serialize(Url.Page("/Contact", new { from = "chat" }));
         // While the orb turns (n8n's typing message, restyled in site.css) screen readers hear "Thinking…" (#57).
         const status = document.getElementById("busy-status");
         new MutationObserver(() => {
             const footer = document.querySelector("#n8n-chat .chat-footer");
             if (footer && !footer.querySelector(".chat-ai-note"))
-                footer.insertAdjacentHTML("beforeend", '<p class="chat-ai-note">Answers by an AI assistant</p>');
+                footer.insertAdjacentHTML("beforeend", `<p class="chat-ai-note">Answers by an AI assistant. <a href="${askPerson}">Ask a person</a></p>`);
             const text = document.querySelector("#n8n-chat .chat-message-typing") ? "Thinking…" : "";
             // only clear what the chat itself said: a button's "Paying…" in the same region stays
             if (status.textContent !== text && (text || status.textContent === "Thinking…")) status.textContent = text;

@@ -11,14 +11,14 @@ Marieke's own assistant (Claude Desktop): she is the human, so she publishes her
 Each client has its own key and sees only its own tools. Another tool answers "Forbidden" and lands in the audit log
 (`mcp.refused`); every call is in the audit log too (`mcp.call`: client, tool, arguments, ok/error). The answer
 itself is never logged; the arguments are, so never put a secret in one. Tools whose arguments may quote a customer
-(`reply_to_ticket`, `hand_off`, `ask_marieke`, `close`) log only the argument names (#94). An agent key is refused
+(`reply_to_ticket`, `hand_off`, `ask_marieke`, `close`, `propose_faq`) log only the argument names (#94). An agent key is refused
 while Marieke paused it (or all agents) and after its daily limit (`Agents:DailyActions`, default 300 calls).
 
 | Client | Tools |
 |---|---|
 | `content` | `list_courses`, `courses_without_lessons`, `add_course`, `add_video`, `publish_course` |
 | `agent-orchestrator` | `my_work`, `case_details`, `hand_off` |
-| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `reply_to_ticket` |
+| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `reply_to_ticket`, `recent_questions`, `propose_faq` |
 | `agent-finance` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `mark_order_paid`, `income_summary` |
 | `agent-content` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `courses_without_lessons`, `add_video`, `publish_course` |
 | `agent-marketing` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `newsletter_stats`, `send_newsletter` |
@@ -35,6 +35,8 @@ while Marieke paused it (or all agents) and after its daily limit (`Agents:Daily
 | `close` | done, with a note of what happened |
 | `customer_account` | orders, invoices and plans of the case's customer (no names, no e-mail addresses) |
 | `reply_to_ticket` | the reply on the case's ticket, signed "<first name> (AI agent)"; money or a deadline without an approved request = held for Marieke |
+| `recent_questions` | #164: the last 30 tickets' subject and first lines (as data, without who asked) + what the chat's FAQ covers |
+| `propose_faq` | #164: an FAQ entry for the chat from tickets of 2+ different people; always waits for Marieke (`faq.add`), the case goes on |
 | `mark_order_paid` | the case's order, when Stripe has the payment (the site checks Stripe); never a refund |
 | `publish_course` | a draft goes live when the go-live check passes (#148) |
 | `send_newsletter` | this month's newsletter: the agent writes the opening, the site the rest; an offer in the opening is held |

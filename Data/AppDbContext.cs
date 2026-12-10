@@ -26,6 +26,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<SentNewsletter> SentNewsletters => Set<SentNewsletter>();                     // #87
     public DbSet<Case> Cases => Set<Case>();                                                   // #159
     public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();                                    // #159
+    public DbSet<FaqEntry> FaqEntries => Set<FaqEntry>();                                      // #164
 
     // #91: the audit log is append-only. Every save goes through here (SaveChanges calls SaveChangesAsync's twin).
     // ponytail: ExecuteUpdate/ExecuteDelete skip this check; nothing uses them on AuditEntries.
@@ -96,5 +97,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<NewsletterSubscriber>().HasIndex(s => s.Email).IsUnique();   // #87: one entry per address
         modelBuilder.Entity<NewsletterSubscriber>().HasIndex(s => s.Token).IsUnique();
         modelBuilder.Entity<SentNewsletter>().HasIndex(n => n.SentAt);
+        modelBuilder.Entity<FaqEntry>().Property(f => f.Question).HasMaxLength(FaqEntry.QuestionMax);
+        modelBuilder.Entity<FaqEntry>().Property(f => f.Answer).HasMaxLength(FaqEntry.AnswerMax);
     }
 }

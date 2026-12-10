@@ -29,7 +29,7 @@ public static class McpScopes
         ["content"] = ["list_courses", "courses_without_lessons", "add_course", "add_video", "publish_course"],
         // #159: the AI agents. The orchestrator only triages; the others work their department's cases
         [Cases.Orchestrator] = ["my_work", "case_details", "hand_off"],
-        ["agent-support"] = [.. Board, "customer_account", "reply_to_ticket"],
+        ["agent-support"] = [.. Board, "customer_account", "reply_to_ticket", "recent_questions", "propose_faq"],
         ["agent-finance"] = [.. Board, "customer_account", "mark_order_paid", "income_summary"],
         ["agent-content"] = [.. Board, "list_courses", "courses_without_lessons", "add_video", "publish_course"],
         ["agent-marketing"] = [.. Board, "list_courses", "newsletter_stats", "send_newsletter"],
@@ -75,7 +75,7 @@ public static class McpScopes
 
     /// Tools whose arguments may name a customer (an e-mail, a search, a reason): the audit log keeps only the argument
     /// names, because it is append-only and an erased customer must not stay in it (#94).
-    private static readonly string[] PersonalTools = ["reply_to_ticket", "hand_off", "ask_marieke", "close"];
+    private static readonly string[] PersonalTools = ["reply_to_ticket", "hand_off", "ask_marieke", "close", "propose_faq"];
 
     /// The scope whose key was sent (constant-time compare), or null = 401. Mcp:Key from #84 still works as the
     /// content key, so a client connected before #93 keeps working.

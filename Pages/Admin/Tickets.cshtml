@@ -12,6 +12,11 @@
         <p>Questions from the contact form and the chat. Oldest unanswered first: answer it, or ask the customer something.</p>
     </header>
 
+    @if (Model.Message is not null)
+    {
+        <p class="flash flash-ok" role="status"><span>@Model.Message</span></p>
+    }
+
     <div class="filters">
         <partial name="_ListSearch" model='("Search tickets", "Reference, e-mail, name or subject")' />
         <partial name="_FilterLinks" model='new FilterLinks("Show tickets from", "source", (null, "Everywhere"), (Ticket.Form, "Contact form"), (Ticket.Chat, "Chat"))' />
@@ -44,4 +49,39 @@
             </section>
         }
     </div>
+
+    <section class="section" aria-labelledby="faq-title">
+        <h2 id="faq-title">The chat's FAQ, from tickets</h2>
+        <p class="muted small">Questions that kept coming back. Support's AI agent proposes them; Marieke approves each one in "Waiting for you". The chat uses them right away.@(User.IsInRole(StaffService.Admin) ? "" : " Only an Admin can take one out again.")</p>
+        @if (Model.Faq.Count == 0)
+        {
+            <p class="muted">None yet.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>Question</th><th>Added</th>@if (User.IsInRole(StaffService.Admin)) { <th><span class="visually-hidden">Remove</span></th> }</tr></thead>
+                    <tbody>
+                        @foreach (var f in Model.Faq)
+                        {
+                            <tr>
+                                <td class="wrap-any"><details><summary>@f.Question</summary><p class="plain-text">@f.Answer</p></details></td>
+                                <td class="num">@f.AddedAt.ToString("dd/MM/yyyy")</td>
+                                @if (User.IsInRole(StaffService.Admin))
+                                {
+                                    <td>
+                                        <form method="post" asp-page-handler="RemoveFaq" asp-route-id="@f.Id" asp-route-q="@Model.Q" asp-route-source="@Model.Source"
+                                              data-confirm="Take this answer out of the chat's FAQ? Only a new proposal brings it back.">
+                                            <button type="submit" class="btn-outline btn-small" aria-label="Remove: @f.Question">Remove</button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
 </div>

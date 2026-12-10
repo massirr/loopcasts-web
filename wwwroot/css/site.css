@@ -457,6 +457,7 @@ body {
   #n8n-chat .chat-header p { display: none; }
 }
 .chat-ai-note { margin: 0; padding: 6px 12px 10px; font-size: .8125rem; color: var(--ink-2); background: var(--surface); }
+.chat-ai-note a { color: var(--enamel); font-weight: 600; }
 @media print { #n8n-chat { display: none !important; } }
 
 /* ---------- 8. The visitor's system settings (§10) ---------- */

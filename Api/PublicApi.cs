@@ -17,7 +17,8 @@ public static class PublicApi
         var api = app.MapGroup("/api/public");
         api.MapGet("/courses", Courses);
         api.MapGet("/plans", PlansList);
-        api.MapGet("/faq", (IWebHostEnvironment env, IConfiguration config) => Faq(env.ContentRootPath, config));
+        api.MapGet("/faq", async (IWebHostEnvironment env, IConfiguration config, AppDbContext db) =>
+            Faq(env.ContentRootPath, config, await db.FaqEntries.AsNoTracking().OrderBy(f => f.Id).ToListAsync()));
     }
 
     // Prices: the same two numbers the website shows (#67): incl. VAT for a private customer in Belgium
@@ -46,13 +47,13 @@ public static class PublicApi
         p.AccessMonths switch { 1 => "per month", 12 => "per year", null => "once, lifetime access", var m => $"per {m} months" },
         p.Detail, p.Seats, p.CompanyOnly, $"{Base(config)}/Order?plan={p.Code}")).ToList()));
 
-    /// n8n/knowledge/faq.md as markdown (one file for the FAQ, edited in the repo). Site paths like /Pricing become
-    /// full URLs, so every link the model sees is one a visitor can click (#29).
-    public static IResult Faq(string contentRoot, IConfiguration config)
+    /// n8n/knowledge/faq.md as markdown (edited in the repo), then the entries Marieke approved (#164, from the db).
+    /// Site paths like /Pricing become full URLs, so every link the model sees is one a visitor can click (#29).
+    public static IResult Faq(string contentRoot, IConfiguration config, IReadOnlyList<FaqEntry>? approved = null)
     {
         var path = Path.Combine(contentRoot, "n8n", "knowledge", "faq.md");
         if (!File.Exists(path)) return Results.NotFound();
-        var text = Regex.Replace(File.ReadAllText(path), @"(?<=^|\s)/(?=[A-Z])", $"{Base(config)}/", RegexOptions.Multiline);
+        var text = Regex.Replace(File.ReadAllText(path) + Services.Faq.Markdown(approved ?? []), @"(?<=^|\s)/(?=[A-Z])", $"{Base(config)}/", RegexOptions.Multiline);
         return Results.Text(text, "text/markdown; charset=utf-8");
     }
 }
