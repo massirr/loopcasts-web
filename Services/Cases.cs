@@ -430,3 +430,37 @@ public static partial class Cases
     public static string Time(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Dashboard.Brussels).ToString("dd/MM HH:mm", CultureInfo.InvariantCulture);
 }
+
+/// <summary>
+/// #161: the minute check (hermes/inbox.sh) starts an agent's model only for work it wasn't woken for yet: a case new
+/// in its inbox, or a step on one by someone else (the customer wrote again, another agent handed it on, Marieke
+/// decided). Its own steps don't count, so an agent that was refused or left a case as it was isn't woken every
+/// minute; after an hour with nothing new it gets one more go (a failed run). One per app (a singleton).
+/// ponytail: in memory like the check-ins; a restart wakes each agent with work once more
+/// </summary>
+public sealed class AgentWakes
+{
+    public static readonly TimeSpan AgainAfter = TimeSpan.FromHours(1);
+    private readonly Dictionary<string, (HashSet<string> Seen, DateTime At)> _wakes = new();
+
+    /// inbox = each waiting case as "id:last step by someone else", e.g. ["12:80", "14:95"].
+    public bool ShouldWake(string scope, IReadOnlyCollection<string> inbox, DateTime nowUtc)
+    {
+        if (inbox.Count == 0) return false;
+        lock (_wakes)
+        {
+            if (_wakes.TryGetValue(scope, out var last) && inbox.All(last.Seen.Contains) && nowUtc - last.At < AgainAfter)
+                return false;
+            var seen = last.Seen ?? [];
+            seen.UnionWith(inbox);
+            _wakes[scope] = (seen, nowUtc);
+            return true;
+        }
+    }
+
+    /// Paused: after the resume the agent looks at all its cases again.
+    public void Forget(string scope)
+    {
+        lock (_wakes) _wakes.Remove(scope);
+    }
+}

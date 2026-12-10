@@ -42,8 +42,11 @@ while Marieke paused it (or all agents) and after its daily limit (`Agents:Daily
 | `list_courses`, `courses_without_lessons`, `add_course`, `add_video` | the catalogue, as before (#84): a new course is always a draft |
 | `income_summary`, `newsletter_stats` | the dashboard's income per month; the last 12 newsletters, no addresses |
 
-`GET /api/agents/inbox` with the same key header answers `{"count": n, "paused": false}`: "anything for me?", one
-COUNT, for the agents' check every minute (it skips the LLM at 0). It also notes the check-in (#160 shows it).
+`GET /api/agents/inbox` with the same key header answers `{"count": n, "paused": false, "wake": true}`: "anything for
+me?", for the agents' check every minute (`hermes/inbox.sh`, #161). It notes the check-in (#160 shows it). `wake` =
+start the model now (`AgentWakes`): only for work the agent wasn't woken for yet (a new case, or a step on one by
+someone else; its own steps don't count), once more after an hour, never when paused or over the daily limit. So an
+agent that was refused or left a case as it was isn't woken every minute.
 
 ## Keys (one per client)
 Header `X-LoopCasts-Mcp-Key`. The key decides the client on the server; no key or a wrong key = 401. A client whose

@@ -102,6 +102,7 @@ public static class McpScopes
     public static void AddLoopCastsMcp(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();   // the propose tools read the caller's scope from HttpContext.User
+        services.AddSingleton<AgentWakes>();   // #161: when the minute check starts an agent's model
         services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools([typeof(McpTools)])
             .WithRequestFilters(filters =>
             {
@@ -162,15 +163,25 @@ public static class McpScopes
             context.HttpContext.User = Principal(scope);
             return await next(context);
         });
-        // the agents ask every minute (a cron check in Hermes that skips the LLM at 0): one key check and one COUNT
-        app.MapGet("/api/agents/inbox", async (HttpContext http, AppDbContext db) =>
+        // the agents ask every minute (a cron check in Hermes, hermes/inbox.sh): one key check and one small query.
+        // wake = start the model now (#161, AgentWakes): only for new work, never when paused or over the daily limit
+        app.MapGet("/api/agents/inbox", async (HttpContext http, AppDbContext db, AgentWakes wakes) =>
         {
             if (await ScopeOfAsync(http, app.Configuration, db) is not { } scope || Cases.Agent(scope) is not { } agent)
                 return Results.Unauthorized();
             var now = DateTime.UtcNow;
             Cases.CheckedIn(scope, now);
-            return await Cases.PausedAsync(db, scope) ? Results.Ok(new { count = 0, paused = true })
-                : Results.Ok(new { count = await Cases.Inbox(db, agent, now).CountAsync(), paused = false });
+            if (await Cases.PausedAsync(db, scope))
+            {
+                wakes.Forget(scope);
+                return Results.Ok(new { count = 0, paused = true, wake = false });
+            }
+            var inbox = (await Cases.Inbox(db, agent, now).OrderBy(c => c.Id)
+                    .Select(c => new { c.Id, Last = c.Events.Where(e => e.Actor != scope).Max(e => (int?)e.Id) }).ToListAsync())
+                .Select(c => $"{c.Id}:{c.Last}").ToList();
+            var wake = inbox.Count > 0 && await Cases.CallsTodayAsync(db, scope, now) < Cases.DailyLimit(app.Configuration)
+                && wakes.ShouldWake(scope, inbox, now);
+            return Results.Ok(new { count = inbox.Count, paused = false, wake });
         });
     }
 

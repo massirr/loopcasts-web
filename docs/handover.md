@@ -1,6 +1,6 @@
 # Handover: current state
 
-Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **09/12/2026**.
+Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **10/12/2026**.
 
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
@@ -19,36 +19,35 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   deadlines) wait in Admin › Approvals (= the gate). Pause one/all + 300 calls/day per agent (`Cases.PausedAsync`,
   `DailyLimit`). Test: `WorkBoardTests`, `python3 hermes/fake_agent.py` (keys from user-secrets). **#160**: People =
   AI agents table + Pause all; Admin › Agent/<scope> (now, queue, with Marieke, steps, hand-offs, pause), Admin › Case/<id>.
+- **AI agents on the VM** (#161, `hermes/README.md`): Hermes profiles `loopcasts-orchestrator/-support/-finance/
+  -content/-marketing/-it` (Haiku, 40 steps a run, only the site's tools), job `check-inbox` every minute ticked by
+  Koze's gateway; the model runs only on `wake` (`AgentWakes`: new work, not its own steps). Update: copy `hermes/`
+  to `~/.loopcasts/hermes`, `bash setup.sh` (keys `~/.loopcasts/agents.env`). qwen failed (Hermes needs 64K context).
 
 ## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009). Order: #167 → #157 → #158 → #159
-→ #160 → **#161 next** (Hermes profiles on the VM: `hermes/`, a minute check without the model when nothing waits,
-qwen vs Haiku test) → #162 → #163 → #164 → #165 → #166. Freeze 27/12. Done: **#167** sign-up page
+→ #160 → #161 → **#162 next** (the Office as Marieke's home: cards per case, hand-off animation, "Waiting for you",
+live feed) → #163 → #164 → #165 → #166. Freeze 27/12. Done: **#167** sign-up page
 AdminOnly (`AppHost` = the real app in memory for HTTP tests). **#157** staff = `<firstname>@loopcasts.admin`, one
-login each (`TidyTeamAsync`). **#158** n8n on the VM. **#159** work board, **#160** agent pages (above).
-- Done before: #103 (#141-#148: Office online, Simulation ADR 0007, `CheckGoLive`). **#89**, **#88**, **#90** roles,
-  **#91** audit + approvals (ADR 0006 → 0008; new action = `Approvals.Catalogue` entry + test), **#104** agents, **#92**
-  dashboard; new admin page = PageDepartments + Navigation line.
-- Done: **#93** MCP scoped keys (one client per department). A new tool = a method in `Api/McpTools.cs` + its scope in
-  `McpScopes.Tools` + the row in `docs/mcp.md` (DocsTests). Shared reads: `CourseCatalogue`, `CustomerData`, `Dashboard`.
-- Done: **#94** Customers Disable/Enable/Erase (`CustomerRemoval.cs`). **#95** Offboard/Onboard (`StaffChanges.cs`):
-  leaver's MCP keys refused (`RevokedMcpKeys`) until rotated; n8n "Staff changes" (n8n.md §1 if the volume resets).
-- Done: **#96** tickets (`/Contact` + chat "Ask a person", `Services/Tickets.cs`, customer answers on /My). **#97**
-  Admin › Finance (daily Stripe sync, mismatches, month CSV). **#105/#129** Admin › Office (old lanes until #162).
-  In-app agents (#98-#106, now case sources): Finance mismatches, Security rules, Coder GitHub drafts, Marketing
-  monthly newsletter, Content lesson outlines; **Dry run** for each. **#87** newsletter (double opt-in).
+login each (`TidyTeamAsync`). **#158** n8n on the VM. **#159** work board, **#160** agent pages, **#161** agents (above).
+- Done before (details in `docs/log/`): #103 Office + Simulation (ADR 0007), #89/#88/#90 roles, #91 audit +
+  approvals (new action = `Approvals.Catalogue` entry + test), #104 agents, #92 dashboard (new admin page =
+  PageDepartments + Navigation line), #93 MCP scoped keys (new tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md
+  row), #94 Erase (`CustomerRemoval.cs`), #95 Offboard (`StaffChanges.cs`, revoked keys), #96 tickets, #97 Finance,
+  #105/#129 Office (old lanes until #162), in-app agents #98-#106 (case sources, Dry run), #87 newsletter.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - Done 09/12: MCP `content` key + the six `agent_*` keys (Azure + VM env file, chmod 600); n8n `.env` (#95).
-- Koze: a monthly spend cap on the LLM key Hermes uses; the Groq key in the VM's n8n (Credentials → Groq).
+- Koze: Hermes uses the Claude Code login (OAuth, no per-key cap): a hard cap = an Anthropic API key with a monthly
+  limit as `ANTHROPIC_API_KEY` in the six profiles' `.env`. The Groq key in the VM's n8n (Credentials → Groq).
 - `GitHub:Token` (#106, Azure `GitHub__Token`): classic token, `public_repo` + `project`. Optional `Anthropic:ApiKey`
   (in-app text, model `Anthropic:Model`); then one Run now. Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
 - Live data (09/12): 29 of 54 live courses have no lessons (old CSV had totals only); Content opens lesson cases.
 - `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
-- F1 sleeps (in-app agents run at the first visit; Hermes' minute check keeps it awake: measure CPU min, #161).
-- The VM powers off at 22:00 UTC (Koze's root crontab `/sbin/poweroff`): n8n mails and agents stop at night until
-  the VM is started; a powered-off VM stays billed (only `az vm deallocate` stops that). Koze decides.
+- F1 CPU: 3.3 / 16.8 / 9.8 CPU-min on 8-10/12 (budget 60); measure again after a full day of agents (#163).
+- The VM powers off at 22:00 UTC (Koze's root crontab) and was deallocated on 10/12 (restarted): n8n mails and the
+  agents only run while it is on. Static IP + DNS name, so a restart keeps the n8n URL. Koze decides the hours.
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
 - #94/#95 Left: seats of a disabled buyer stay on; a disabled customer who pays again stays locked; a revoked MCP key
