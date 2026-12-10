@@ -25,10 +25,13 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   -content/-marketing/-it` (Haiku, 40 steps a run, only the site's tools), job `check-inbox` every minute ticked by
   Koze's gateway; the model runs only on `wake` (`AgentWakes`: new work, not its own steps). Update: copy `hermes/`
   to `~/.loopcasts/hermes`, `bash setup.sh` (keys `~/.loopcasts/agents.env`). qwen failed (Hermes needs 64K context).
+- **Flows on live** (#163, `docs/specs/done/163-live-flows.md`): Simulation "A customer wants a refund" (~6 min) and
+  Course "Ask Content to write the lessons" (→ newsletter, ~12 min); IT: a `security.check` case a day. F1 19.0
+  CPU-min / 24 h (of 60), $0.015 a refund, $0.022 a course (Haiku), VM 1.3 / 7.9 GB.
 
 ## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009). Order: #167 → #157 → #158 → #159
-→ #160 → #161 → #162 → **#163 next** (flows on live with the Simulation: refund, course idea → newsletter, each step in
-the Office within ~1 min; then tickets, the daily Stripe check, IT on the audit log) → #164 → #165 → #166. Freeze
+→ #160 → #161 → #162 → #163 → **#164 next** (chat "Ask a person" → a ticket on the board; FAQ proposals through the
+gate, `/api/public/faq` from the db) → #165 (UI pass; People's department checkboxes as a fixed table) → #166. Freeze
 27/12. Done: #167 sign-up AdminOnly (`AppHost` = the app in memory for HTTP tests), #157 one login each
 (`<firstname>@loopcasts.admin`), #158 n8n on the VM, #159-#162 (above). Before (details in `docs/log/`): new action =
 `Approvals.Catalogue` entry + test; new admin page = PageDepartments + Navigation line; new MCP tool = `McpTools.cs` +
@@ -42,18 +45,15 @@ the Office within ~1 min; then tickets, the daily Stripe check, IT on the audit 
   (in-app text, model `Anthropic:Model`); then one Run now. Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
 ## Known leftovers
-- Live data (09/12): 29 of 54 live courses have no lessons (old CSV had totals only); Content opens lesson cases.
-- `Import.cshtml.css` styles `<form>` tags (isolation never reaches them). `Course.Price` unused: Koze confirms #68, #62.
-- F1 CPU: 3.3 / 16.8 CPU-min on 8-9/12, 11.1 on 10/12 by 17:00 UTC (~0.6/h at rest; budget 60); measure a full day (#163).
-- #162 Left: a case moving into a full cell is counted in "N more", not carried; "last seen" (#146) is written but no
-  longer shown (decide in #165); Approvals stays in the departments' menu although it is empty for them in practice.
+- 29 of 54 live courses had no lessons (09/12; Content opens lesson cases). `Course.Price` unused: Koze confirms #68, #62.
+- #163 Left: a finding that stays true = a new IT case each day; simulated subscribers count until Simulation › Remove.
+- #162 Left: a case into a full cell counts in "N more"; "last seen" (#146) not shown (#165); Approvals in dept menus.
 - The VM powers off at 22:00 UTC (Koze's root crontab) and was deallocated on 10/12 (restarted): n8n mails and the
-  agents only run while it is on. Static IP + DNS name, so a restart keeps the n8n URL. Koze decides the hours.
+  agents only run while it is on (it was also off 13-15 UTC on 10/12). Static IP + DNS name. Koze decides the hours.
 - Business dates (invoice date, account start/end, expiry, seats) are UTC dates app-wide; the dashboard counts
   Brussels months, so an invoice paid 00:00-02:00 Brussels on the 1st lands in the previous month. Fix all at once.
-- #94/#95 Left: seats of a disabled buyer stay on; a disabled customer who pays again stays locked; a revoked MCP key
-  switches that client off until a new key is set. #102: the approval card says "Approved" even if n8n then refuses.
-- #159: a refund has no credit note; the guard holds any digit (false alarms on purpose); check-ins in memory.
+- #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked.
+- #159: a refund has no credit note; the guard holds any digit except the word "n8n" (#163); check-ins in memory.
 
 ## Team (handbook)
 Marieke De Smet (founder, Admin, finance), Lotte Janssens (support), Pieter Claes (content), Yasmine El Amrani
