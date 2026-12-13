@@ -88,7 +88,7 @@ public class DocsTests
     [InlineData("Pages/Pricing.cshtml")]
     [InlineData("Pages/My.cshtml")]
     [InlineData("Pages/Admin/Agents.cshtml")]
-    [InlineData("Pages/Admin/Approvals.cshtml")]
+    [InlineData("Pages/Admin/_RequestCard.cshtml")]   // #189: the Approvals card (also on the case page)
     [InlineData("Pages/Admin/People.cshtml")]
     [InlineData("Pages/Admin/Customer.cshtml")]
     public void CardGrid_ActionsUseTheSharedCardFoot(string page)

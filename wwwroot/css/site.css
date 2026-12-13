@@ -79,6 +79,14 @@ input[readonly] { background: var(--thumb); }
    Browsers without :has() (Safari < 15.4, Firefox < 121) just show the old, unaligned cards. */
 .card:has(> .card-foot) { display: flex; flex-direction: column; }
 .card-foot { margin-top: auto; }
+/* #189: the decision bar (Approvals cards, the case page): Approve, Edit first, Reject… on one line that wraps on a
+   phone; Reject opens its note under the bar (native <details>, no JS) */
+.decision-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.decision-bar > form { margin: 0; }
+.decision-reject[open] { flex-basis: 100%; }
+.decision-reject > summary { list-style: none; cursor: pointer; width: fit-content; }
+.decision-reject > summary::-webkit-details-marker { display: none; }
+.decision-reject > form { margin-top: 8px; }
 .stack { display: grid; gap: 12px; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 /* a list without bullets: People (#95) and the ticket page (#96) */

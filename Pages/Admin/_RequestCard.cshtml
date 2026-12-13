@@ -1,0 +1,55 @@
+@model LoopCastsWeb.Pages.Admin.RequestCard
+@*  #189: one request to Marieke, the same card on Approvals and on its case page. It ends with the decision bar:
+    Approve, Edit first (when the action has an edit page), Reject with a note. The forms post to the page that shows
+    the card; that page's handler calls Approvals, which checks again who may decide (never the hidden button). *@
+@{
+    var p = Model.P;
+    var action = Approvals.Catalogue.GetValueOrDefault(p.Type);
+    var title = action?.Title ?? p.Type;
+    var now = DateTime.UtcNow;
+}
+<article class="card" aria-labelledby="prop-@p.Id">
+    <div class="section-head">
+        <h3 id="prop-@p.Id">@title</h3>
+        @if (Approvals.IsLate(p.CreatedAt, now))
+        {
+            @* #134: waiting more than a day: first in the list, and the Admin's dashboard counts it *@
+            <p class="status status-error">Late: @((int)(now - p.CreatedAt).TotalHours) h</p>
+        }
+        <p class="status status-warn">@p.Department</p>
+    </div>
+    <dl class="facts">
+        <dt>What</dt><dd>@Model.Name</dd>
+        <dt>From</dt><dd>@p.ProposedBy</dd>
+        <dt>Proposed</dt><dd>@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc), Dashboard.Brussels).ToString("dd/MM/yyyy HH:mm")</dd>
+    </dl>
+    <p>@p.Reason</p>
+    @if (action?.Preview?.Invoke(p) is { } preview)
+    {
+        <blockquote class="preview wrap-any">@preview</blockquote>
+    }
+    @if (action?.Details?.Invoke(p) is { Count: > 0 } lines)
+    {
+        <details>
+            <summary>What will be added (@lines.Count)</summary>
+            <ol class="small">@foreach (var line in lines) { <li>@line</li> }</ol>
+        </details>
+    }
+    <div class="card-foot decision-bar">   @* #144: the bar sits at the bottom, so it lines up across a row of cards *@
+        <form method="post" asp-page-handler="Approve" asp-route-request="@p.Id">
+            <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @title, @Model.Name">Approve</button>
+        </form>
+        @if (action?.EditPage?.Invoke(p) is { } edit)
+        {
+            <a class="btn-outline btn-small" href="@edit" aria-label="Edit first: @title, @Model.Name">Edit first</a>
+        }
+        <details class="decision-reject">
+            <summary class="btn-quiet btn-small btn-danger-quiet">Reject…</summary>
+            <form method="post" asp-page-handler="Reject" asp-route-request="@p.Id" class="stack">
+                <label for="note-@p.Id">Why? The agent reads your note.</label>
+                <input id="note-@p.Id" name="note" required maxlength="500" autocomplete="off" />
+                <div><button class="btn-danger btn-small" aria-label="Reject: @title, @Model.Name">Reject</button></div>
+            </form>
+        </details>
+    </div>
+</article>
