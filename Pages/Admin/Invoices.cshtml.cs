@@ -14,6 +14,7 @@ public class InvoicesModel : PageModel
     public InvoicesModel(AppDbContext db) => _db = db;
 
     public List<Invoice> Invoices { get; set; } = [];
+    public Dictionary<int, DateTime> Refunds { get; set; } = [];   // #188: orderId → refunded
     public List<Account> Accounts { get; set; } = [];
     public const int Shown = 50;   // #165: the first 50 of each list; search or filter for the rest
     public int InvoiceTotal { get; set; }
@@ -49,6 +50,7 @@ public class InvoicesModel : PageModel
                 || EF.Functions.Like(i.BillingCompany ?? "", like) || EF.Functions.Like(i.BillingVatNumber ?? "", like));
         InvoiceTotal = await invoices.CountAsync();
         Invoices = await invoices.OrderByDescending(i => i.Number).Take(Shown).ToListAsync();
+        Refunds = await CustomerData.RefundsAsync(_db, Invoices);
 
         var accounts = CustomerData.FilterAccounts(_db.Accounts.AsNoTracking(), AccountFilter, Q, Today);
         AccountTotal = await accounts.CountAsync();

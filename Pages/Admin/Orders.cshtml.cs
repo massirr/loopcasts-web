@@ -27,7 +27,7 @@ public class OrdersModel : PageModel
     // [BindProperty(SupportsGet = true)] = fill this property from the query string, like a binding in WPF.
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? Status { get; set; }
-    public static readonly string[] Statuses = ["waiting", "paid"];
+    public static readonly string[] Statuses = ["waiting", "paid", "refunded"];
 
     // GET /Admin/Orders → the orders, newest first, filtered on the server (an unknown status = all)
     public async Task OnGetAsync()
@@ -36,7 +36,13 @@ public class OrdersModel : PageModel
         if (!Statuses.Contains(Status)) Status = null;
 
         var q = _db.Orders.AsNoTracking();
-        if (Status is not null) q = q.Where(o => o.IsPaid == (Status == "paid"));
+        q = Status switch   // #188: a refunded order is no longer "paid"
+        {
+            "waiting" => q.Where(o => !o.IsPaid),
+            "paid" => q.Where(o => o.IsPaid && o.RefundedAt == null),
+            "refunded" => q.Where(o => o.RefundedAt != null),
+            _ => q,
+        };
         if (Q is not null)
         {
             var like = $"%{Q}%";

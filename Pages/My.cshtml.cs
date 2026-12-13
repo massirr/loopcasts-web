@@ -32,6 +32,7 @@ public class MyModel : PageModel
     public string Email { get; set; } = "";
     public List<CustomerData.Subscription> Subscriptions { get; set; } = [];
     public List<Invoice> Invoices { get; set; } = [];
+    public Dictionary<int, DateTime> Refunds { get; set; } = [];   // #188: orderId → refunded
     public List<TeamSeats.Licence> Licences { get; set; } = [];
     public List<Ticket> MyTickets { get; set; } = [];     // #96: their questions and our replies
     public List<Course> Watchable { get; set; } = [];     // #62: courses with lessons this member may open now
@@ -49,6 +50,7 @@ public class MyModel : PageModel
 
         Subscriptions = await CustomerData.SubscriptionsAsync(_db, Email);
         Invoices = await CustomerData.InvoicesAsync(_db, Email);
+        Refunds = await CustomerData.RefundsAsync(_db, Invoices);
         Licences = await _seats.LicencesAsync(Email);
         MyTickets = await _tickets.ForCustomerAsync(Email);
 

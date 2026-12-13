@@ -193,12 +193,23 @@ public class Finance
             .Select(i => new { i.IssuedOn, i.Total, i.AmountExclVat, i.VatAmount }).ToListAsync())
             .Select(i => new InvoiceLine(i.IssuedOn, i.Total, i.AmountExclVat, i.VatAmount)).ToList();
         var refunds = await db.StripeTransactions.AsNoTracking().Where(t => t.Kind == StripeTransaction.Refund).ToListAsync();
+        refunds.AddRange(await SiteRefundsAsync(db));
         var paidOrders = (await Simulation.Real(db.Orders.AsNoTracking()).Where(o => o.IsPaid && o.PaidAt != null).Select(o => new { o.Email, o.PaidAt }).ToListAsync())
             .Select(o => (o.Email, Dashboard.Today(o.PaidAt!.Value))).ToList();
         var accounts = (await Simulation.Real(db.Accounts.AsNoTracking()).Select(a => new { a.Email, a.EndsOn }).ToListAsync())
             .Select(a => (a.Email, a.EndsOn)).ToList();
         return new(invoices, refunds, paidOrders, accounts);
     }
+
+    /// #188: a real order refunded in the site that Stripe never got paid for (a hand-paid or test order, or a checkout
+    /// session left open and then paid by hand) counts as a refund too, for its invoice total on the day Marieke approved
+    /// it. When Stripe has the payment, the refund comes from Stripe's own list: counted once, never twice.
+    private static async Task<List<StripeTransaction>> SiteRefundsAsync(AppDbContext db) =>
+        (await Simulation.Real(db.Orders.AsNoTracking())
+            .Where(o => o.RefundedAt != null && !db.StripeTransactions.Any(t => t.Kind == StripeTransaction.Payment && t.StripeId == o.PaymentId))
+            .Join(db.Invoices, o => o.Id, i => i.OrderId, (o, i) => new { o.RefundedAt, i.Total }).ToListAsync())
+        .Select(r => new StripeTransaction { Kind = StripeTransaction.Refund, CreatedAt = r.RefundedAt!.Value, AmountCents = (long)Math.Round(r.Total * 100) })
+        .ToList();
 
     // ---- last week (#99): what the Finance agent mails on Monday, and Admin › Finance shows ---------------------------
 

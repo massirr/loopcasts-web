@@ -107,4 +107,14 @@ public class TeamSeatsTests
         await db.SaveChangesAsync();
         Assert.NotNull((await seats.AddAsync(id, Buyer, "ann@acme.be")).Error);
     }
+
+    [Fact]   // #188: a refunded team licence is gone from My courses
+    public async Task NoLicence_WhenRefunded()
+    {
+        var (db, seats, id) = await PaidOrder();
+        (await db.Orders.SingleAsync(o => o.Id == id)).RefundedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        Assert.Empty(await seats.LicencesAsync(Buyer));
+    }
 }

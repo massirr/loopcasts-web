@@ -1,0 +1,3 @@
+@model LoopCastsWeb.Models.Order
+@* #188: one status for an order on every page (Orders, Customer, Ticket): Refunded, Paid or Waiting (Order.State) *@
+<span class="status @(Model.State switch { Order.Refunded => "status-off", Order.Paid => "status-ok", _ => "status-warn" })">@Model.State</span>

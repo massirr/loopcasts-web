@@ -18,7 +18,7 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 11 | The AI agents borrow the handbook people's names; no AI label | open | #190 | |
 | 12 | Mailpit on the VM loses all mail at the nightly shutdown | fixed | #191 | on the VM: a mail survives a restart (below) |
 | 13 | The case page says "waiting for you" but has no Approve button | open | #189 | |
-| 14 | A refunded order still shows Paid (T-75) | open | #188 | |
+| 14 | A refunded order still shows Paid (T-75) | fixed | #188 | `RefundedEverywhereTests` (every page, Finance counts once); live T-75 below; screenshots before/after |
 | 15 | The chat ignores approved FAQ answers ("Can I pause?" → "contact support") | fixed | #186 | eval questions 19-20; live 3/3 (below) |
 | 16 | Two agent systems (C# "agents" page with owners and instructions that never reach Hermes) | open | #8 | |
 | 17 | The Coder check labels course questions as bug reports (T-59/64/66) | open | #8 | |
@@ -43,3 +43,6 @@ in the editor (Koze, docs/n8n.md §6).
   (`ONLY=19,20 REPEAT=3 node n8n/eval/run-eval.mjs <live chat URL>`) → 6 of 6 gave the approved answer (no pausing;
   cancel a monthly plan and order again later; a yearly plan runs its year; the Pricing link). One Dutch answer said
   "annuleren" where the check expected "annuleer": the pattern was widened, the answer was right.
+- **#188 T-75 refund** (13/12, Approvals › Recently decided on live, as Marieke): order #138, Yearly, €180.29,
+  approved 12/12 15:13: "refunded; its access ended today. No Stripe payment (a simulated or hand-paid order)". The
+  refund ran; only the pages still said Paid. Simulated, so Finance leaves it out (simulated data never reaches the books).
