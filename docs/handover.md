@@ -29,10 +29,8 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **UI pass** (#165, `docs/specs/done/165-ui-pass.md`): public Courses search + level, `/Courses/{id}` = what's inside
   (live lesson titles), People departments as a fixed grid, Invoices & accounts = first 50 + count, no chat on /Admin.
 
-- **12/12 live test fixes**: #184 a held reply opens in "Change it first" (`ticket.reply` + `ticket.held`; sending settles
-  it and its case); People shows a merged twin's offboarding as "Merged a duplicate login". #186 the chat gets the FAQ
-  (newest 30 approved entries) in its system message every time (`Get the FAQ` node; applied on the VM 13/12).
-  Findings → status: `docs/analysis/e2e-retest.md` (also the retest of 15/12).
+- **12/12 live test fixes** (#184 →, roadmap #168): per finding what changed and how it was checked =
+  `docs/analysis/e2e-retest.md` (also the retest of 15/12). Chat: the FAQ rides in every question (#186, VM applied).
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry
@@ -53,7 +51,7 @@ row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
   Business dates are UTC, the dashboard counts Brussels months. #162/#165 Left: see their specs (Reviews).
 - The VM powers off at 22:00 UTC (Koze's crontab): n8n and the agents run only while it is on. Koze decides the hours.
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
-  note; the guard holds any digit except "n8n" (Marieke writes policy without digits); check-ins in memory.
+  note; check-ins in memory. #187 Left: spelled-out numbers without a currency word pass the safety net.
 - #164 Left: no cap on approved FAQ entries in `recent_questions` (cut at ~20); the public FAQ: newest 30 (#186).
 
 ## Team (handbook)
