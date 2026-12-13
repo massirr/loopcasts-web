@@ -7,6 +7,7 @@
     if (current == "/Admin/Customer") current = "/Admin/Customers";
     if (current == "/Admin/StaffChange") current = "/Admin/People";   // #95: a report belongs to People
     if (current == "/Admin/Ticket") current = "/Admin/Tickets";      // #96
+    var scope = ViewContext.RouteData.Values["scope"] as string;      // #199: which agent page is open
     var groups = StaffService.NavigationFor(User);
 }
 <details class="adminnav" open>
@@ -18,7 +19,8 @@
             <ul aria-labelledby="adminnav-@g">
                 @foreach (var link in groups[g].Links)
                 {
-                    <li><a href="@Url.Page(link.Page)" aria-current="@(link.Page == current ? "page" : null)">@link.Text</a></li>
+                    <li><a href="@Url.Page(link.Page, link.Scope is null ? null : new { scope = link.Scope })"
+                           aria-current="@(link.Page == current && link.Scope == scope ? "page" : null)">@link.Text</a></li>
                 }
             </ul>
         }

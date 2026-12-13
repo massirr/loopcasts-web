@@ -149,8 +149,9 @@ public class DecisionBarTests : IDisposable
         var post = await staff.PostAsync($"/Admin/Case/{c}?handler=Approve&request={request}",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
 
-        Assert.True(post.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect);
-        Assert.DoesNotContain($"/Admin/Case/{c}", post.Headers.Location?.OriginalString ?? "");
+        // #199: Support may open its own department's case now, but the gate stays Marieke's: Approvals refuses
+        Assert.Equal(HttpStatusCode.Redirect, post.StatusCode);
+        Assert.Contains("This proposal is not in your inbox.", await staff.GetStringAsync($"/Admin/Case/{c}"));
         Assert.Equal(ProposalStatus.Pending, await UseAsync(db => db.Proposals.Where(p => p.Id == request).Select(p => p.Status).SingleAsync()));
     }
 }

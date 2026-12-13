@@ -35,6 +35,13 @@
             <ol class="small">@foreach (var line in lines) { <li>@line</li> }</ol>
         </details>
     }
+    @if (!Approvals.MayDecide(User, p))
+    {
+        @* #199: a department person sees what waits, but the gate is Marieke's (the server refuses it too) *@
+        <p class="card-foot small muted">Marieke decides this.</p>
+    }
+    else
+    {
     <div class="card-foot decision-bar">   @* #144: the bar sits at the bottom, so it lines up across a row of cards *@
         <form method="post" asp-page-handler="Approve" asp-route-request="@p.Id">
             <button class="btn-ink btn-small" data-busy-text="Approving…" aria-label="Approve: @title, @Model.Name">Approve</button>
@@ -52,4 +59,5 @@
             </form>
         </details>
     </div>
+    }
 </article>

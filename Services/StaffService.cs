@@ -37,6 +37,10 @@ public class StaffService
         ["/Admin/Approvals"] = [Finance, Support, Content, Marketing, IT],   // #91: each sees its own department's
         ["/Admin/Audit"] = [IT],                                             // #91: Tom (security) + Admin
         ["/Admin/Agents"] = [Finance, Support, Content, Marketing, IT],   // #104: all see the automatic checks; who may act: AgentRunner.MayManage
+        // #199 (ADR 0010 C): a person watches their department's agent and cases; the pages check "Admin or that
+        // department" per agent and per case (Cases.MaySpeak): opening the page is not enough
+        ["/Admin/Agent"] = [Finance, Support, Content, Marketing, IT],
+        ["/Admin/Case"] = [Finance, Support, Content, Marketing, IT],
     };
 
     public static string[] RolesFor(string page) => [Admin, .. PageDepartments.GetValueOrDefault(page, [])];
@@ -50,7 +54,7 @@ public class StaffService
 
     /// #92: the admin side nav, grouped by department. Each person sees only the links they may open (MayOpen) and
     /// only the groups that keep a link. A new admin page = one line here + its departments in PageDepartments.
-    public record NavLink(string Page, string Text);
+    public record NavLink(string Page, string Text, string? Scope = null);   // Scope: an agent page (#199)
     public static readonly (string Group, NavLink[] Links)[] Navigation =
     [
         // #162: the Office (Admin only) is Marieke's home; the agents are under People (#160), Admin › Agents (the site's
@@ -65,9 +69,17 @@ public class StaffService
             new("/Admin/Audit", "Audit log")]),
     ];
 
-    public static List<(string Group, NavLink[] Links)> NavigationFor(ClaimsPrincipal user) =>
-        Navigation.Select(g => (g.Group, g.Links.Where(l => MayOpen(user, l.Page)).ToArray()))
+    /// #199: a department person also gets "Your agent" first: their department's AI agent and its cases. Marieke
+    /// (Admin) reaches every agent from the Office and People.
+    public static List<(string Group, NavLink[] Links)> NavigationFor(ClaimsPrincipal user)
+    {
+        var groups = Navigation.Select(g => (g.Group, g.Links.Where(l => MayOpen(user, l.Page)).ToArray()))
             .Where(g => g.Item2.Length > 0).ToList();
+        var mine = user.IsInRole(Admin) ? [] : Cases.Agents.Where(a => a.Department is { } d && user.IsInRole(d))
+            .Select(a => new NavLink("/Admin/Agent", a.Name, a.Scope)).ToArray();
+        if (mine.Length > 0) groups.Insert(0, ("Your agent", mine));
+        return groups;
+    }
 
     /// The handbook team, seeded once (AdminSeeder). #157: one address per person, <firstname>@loopcasts.admin (was
     /// @loopcasts.example); older logins of the same person are merged and renamed at start-up (TidyTeamAsync).

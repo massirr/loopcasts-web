@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# #161: creates or updates the six LoopCasts agent profiles on the Hermes VM. Safe to run again.
+# #161: creates or updates the LoopCasts agent profiles on the Hermes VM, one per agents/<name>.md (#199). Safe to run again.
 #   bash hermes/setup.sh        (as azureuser on hermes-vm, from a copy of this folder)
 # Touches only the loopcasts-* profiles. Keys: ~/.loopcasts/agents.env (chmod 600, one LOOPCASTS_KEY_AGENT_<NAME>=...
 # per agent); a key is copied into its own profile's .env (chmod 600) and never printed. An agent whose site key or
@@ -44,7 +44,8 @@ readd_mcp() {
 }
 
 umask 077
-for agent in orchestrator support finance content marketing it; do
+for f in agents/*.md; do   # #199: a new department = a new agents/<dept>.md (README "Add a department")
+  agent=$(basename "$f" .md)
   p=loopcasts-$agent; home=$HOME/.hermes/profiles/$p; off=""
   key=$(grep "^LOOPCASTS_KEY_AGENT_${agent^^}=" "$KEYS" | cut -d= -f2-)
   [ -d "$home" ] || hermes profile create "$p" --no-skills --no-alias --description "LoopCasts $agent agent (#161)" \
