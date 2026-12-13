@@ -95,6 +95,7 @@ public class TicketsTests
         var sent = Assert.Single(_n8n.Requests).Body!;
         Assert.Contains("ticket.replied", sent);
         Assert.Contains(t.Reference, sent);
+        Assert.Contains($"\"from\":\"{saved.Messages[^1].Author}\"", sent);   // #190: the mail signs with who wrote it
         Assert.Contains(Db.AuditEntries.AsNoTracking().ToList(), a => a is { Action: "ticket.reply", Result: "Waiting for customer" });
         Assert.DoesNotContain(Db.AuditEntries.AsNoTracking().ToList(), a => a.Result.Contains("My courses"));   // no text in the audit
 

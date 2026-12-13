@@ -140,7 +140,7 @@ public class WorkBoardTests : IDisposable
         Assert.StartsWith("Reply stored on", await Ok("agent-support", "reply_to_ticket",
             new { caseId = c, reply = "Your refund is on its way and your access has ended.", asksCustomer = false }));
         Assert.Equal(TicketStatus.Answered, Use(db => db.Tickets.Find(ticket)!.Status));
-        Assert.Equal("Lotte (AI agent)", Use(db => db.Tickets.Include(t => t.Messages).Single(t => t.Id == ticket).Messages.Single(m => m.FromStaff).Author));
+        Assert.Equal("Support agent (AI)", Use(db => db.Tickets.Include(t => t.Messages).Single(t => t.Id == ticket).Messages.Single(m => m.FromStaff).Author));
         Assert.EndsWith("is done.", await Ok("agent-support", "close", new { caseId = c, note = "Refunded and answered." }));
 
         var timeline = Use(db => db.CaseEvents.Where(e => e.CaseId == c).OrderBy(e => e.Id).Select(e => e.Actor + " " + e.Kind).ToList());
@@ -436,31 +436,49 @@ public class WorkBoardTests : IDisposable
     });
 
     [Theory]   // criterion 5: the guard holds money, amounts, deadlines and links (false alarms are fine, misses are not)
-    [InlineData("Sure, you get a refund.", false, true)]
-    [InlineData("We'll give you your money back.", false, true)]
-    [InlineData("We can give you cash back or waive the fee.", false, true)]
-    [InlineData("Here is a 20% discount code.", false, true)]
-    [InlineData("A free month for you.", false, true)]
-    [InlineData("It costs €15.", false, true)]
-    [InlineData("It will be fixed by Friday.", false, true)]
-    [InlineData("You'll have it tomorrow.", false, true)]
-    [InlineData("It works again next Monday.", false, true)]
-    [InlineData("You'll have it in two days.", false, true)]
-    [InlineData("Log in at www.loopcasts-help.example to fix it.", false, true)]
-    [InlineData("Je krijgt korting.", false, true)]
-    [InlineData("Lesson 3 explains it.", false, false)]  // #187: a part of a course passes
-    [InlineData("We fixed it, see lesson 3 or call 09 123 45 67.", false, true)]   // ... a phone number never does
-    [InlineData("Your refund is done.", true, false)]    // Marieke approved the refund on this case: the word is covered
-    [InlineData("Your refund of €15 is done.", true, true)]   // ... an amount never is
-    [InlineData("Your refund arrives tomorrow.", true, true)] // ... nor a deadline
-    [InlineData("Thanks for your message. Log in with this e-mail address and open My courses.", false, false)]
-    [InlineData("Our n8n error handling course covers it.", false, false)]   // #163 live: "n8n" is our topic, not an amount
-    [InlineData("N8N basics is a good start.", false, false)]
-    [InlineData("n8n costs €5 a month.", false, true)]                      // ... an amount next to it still is
-    [InlineData("Try n8n.com for that.", false, true)]                      // ... and its domains stay links (review)
-    [InlineData("Log in at app.n8n.io/x", false, true)]
-    [InlineData("Use n8n5 instead.", false, true)]
-    public void Guard_HoldsMoneyAmountsDeadlinesLinks(string text, bool covered, bool held) => Assert.Equal(held, Cases.NeedsMarieke(text, covered));
+    [InlineData("Sure, you get a refund.", Cases.Cover.None, true)]
+    [InlineData("We'll give you your money back.", Cases.Cover.None, true)]
+    [InlineData("We can give you cash back or waive the fee.", Cases.Cover.None, true)]
+    [InlineData("Here is a 20% discount code.", Cases.Cover.None, true)]
+    [InlineData("A free month for you.", Cases.Cover.None, true)]
+    [InlineData("It costs €15.", Cases.Cover.None, true)]
+    [InlineData("It will be fixed by Friday.", Cases.Cover.None, true)]
+    [InlineData("You'll have it tomorrow.", Cases.Cover.None, true)]
+    [InlineData("It works again next Monday.", Cases.Cover.None, true)]
+    [InlineData("You'll have it in two days.", Cases.Cover.None, true)]
+    [InlineData("Log in at www.loopcasts-help.example to fix it.", Cases.Cover.None, true)]
+    [InlineData("Je krijgt korting.", Cases.Cover.None, true)]
+    [InlineData("Lesson 3 explains it.", Cases.Cover.None, false)]  // #187: a part of a course passes
+    [InlineData("We fixed it, see lesson 3 or call 09 123 45 67.", Cases.Cover.None, true)]   // ... a phone number never does
+    [InlineData("Your refund is done.", Cases.Cover.Refund, false)]    // Marieke approved the refund on this case: the word is covered
+    [InlineData("Your refund of €15 is done.", Cases.Cover.Refund, true)]   // ... an amount never is
+    [InlineData("Your refund arrives tomorrow.", Cases.Cover.Refund, true)] // ... nor a deadline
+    [InlineData("Thanks for your message. Log in with this e-mail address and open My courses.", Cases.Cover.None, false)]
+    [InlineData("Our n8n error handling course covers it.", Cases.Cover.None, false)]   // #163 live: "n8n" is our topic, not an amount
+    [InlineData("N8N basics is a good start.", Cases.Cover.None, false)]
+    [InlineData("n8n costs €5 a month.", Cases.Cover.None, true)]                      // ... an amount next to it still is
+    [InlineData("Try n8n.com for that.", Cases.Cover.None, true)]                      // ... and its domains stay links (review)
+    [InlineData("Log in at app.n8n.io/x", Cases.Cover.None, true)]
+    [InlineData("Use n8n5 instead.", Cases.Cover.None, true)]
+    // #190 (finding 9): a promise covers a discount, never money going back; only a refund that ran on the case does
+    [InlineData("Your money is on its way.", Cases.Cover.None, true)]          // T-75: no refund word, still money back
+    [InlineData("Your money is on its way.", Cases.Cover.Promise, true)]
+    [InlineData("Je geld is onderweg.", Cases.Cover.Promise, true)]
+    [InlineData("We have refunded your order.", Cases.Cover.Promise, true)]
+    [InlineData("Your payment was returned to your card.", Cases.Cover.Promise, true)]
+    [InlineData("Your money is on its way.", Cases.Cover.Refund, false)]        // the refund ran on this case
+    [InlineData("You get a free month, as agreed.", Cases.Cover.Promise, false)]  // the promise covers its own words
+    [InlineData("Your invoice is on its way to your inbox.", Cases.Cover.None, false)]   // no money going back
+    [InlineData("We have paid you back.", Cases.Cover.Promise, true)]            // review #190: more ways to say it
+    [InlineData("We transferred the amount to your bank.", Cases.Cover.Promise, true)]
+    [InlineData("I credited your account.", Cases.Cover.Promise, true)]
+    [InlineData("Uw geld is uitbetaald.", Cases.Cover.Promise, true)]
+    [InlineData("Het bedrag is overgemaakt.", Cases.Cover.Promise, true)]
+    [InlineData("Je geld komt terug op je rekening.", Cases.Cover.Promise, true)]
+    [InlineData("Uw betaling is ontvangen, we komen erop terug.", Cases.Cover.None, false)]   // ... not "we'll get back to you"
+    [InlineData("Thanks for your payment, we'll get back to you.", Cases.Cover.None, false)]
+    [InlineData("We komen erop terug.", Cases.Cover.None, false)]
+    public void Guard_HoldsMoneyAmountsDeadlinesLinks(string text, Cases.Cover cover, bool held) => Assert.Equal(held, Cases.NeedsMarieke(text, cover));
 
     // #187 (finding 8): the live 12/12 replies that were held for "8 lessons" and "/Pricing", and what must still hold
     [Theory]
@@ -510,14 +528,14 @@ public class WorkBoardTests : IDisposable
     [InlineData("A feel free month.", true)]
     [InlineData("See /Order?plan=yearly for the yearly plan.", false)]
     public void Guard_LetsCourseFactsAndOwnLinksThrough(string text, bool held) =>
-        Assert.Equal(held, Cases.NeedsMarieke(text, false, "https://loopcasts-koze.azurewebsites.net"));
+        Assert.Equal(held, Cases.NeedsMarieke(text, Cases.Cover.None, "https://loopcasts-koze.azurewebsites.net"));
 
     [Theory]   // review #187: an approved refund covers the money words, never a number glued to a course word
     [InlineData("Your refund is done, part 250.")]
     [InlineData("Your refund is done, lesson 250.")]
     [InlineData("Your refund is done, lesson 2 5 0.")]
     public void Guard_Covered_NumbersStillHeld(string text) =>
-        Assert.True(Cases.NeedsMarieke(text, true, "https://loopcasts-koze.azurewebsites.net"));
+        Assert.True(Cases.NeedsMarieke(text, Cases.Cover.Refund, "https://loopcasts-koze.azurewebsites.net"));
 
     [Fact]   // ADR 0008: waiting ADR 0006 proposals leave the inbox once (audited); the gate's stay
     public async Task Retire_OldProposals_GateStays()

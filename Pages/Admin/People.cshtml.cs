@@ -30,9 +30,9 @@ public class PeopleModel : PageModel
     public bool AllPaused => Agents.Any(a => a.AllPaused);
     public int Limit => Cases.DailyLimit(_config);
 
-    /// #160: the AI agent a person works as (Lotte → Support's agent), or null (Marieke, a new colleague).
+    /// #190 (ADR 0010 C): the AI agent a person watches: their department's (Lotte → the Support agent), or null.
     public Cases.Status? AgentOf(StaffService.Person p) =>
-        Agents.FirstOrDefault(a => a.Agent.Email.Equals(p.User.Email, StringComparison.OrdinalIgnoreCase));
+        Agents.FirstOrDefault(a => a.Agent.Department is { } d && p.Roles.Contains(d));
     public string? MyId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     [TempData] public string? Message { get; set; }

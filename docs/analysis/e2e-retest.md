@@ -13,9 +13,9 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 4-6 | Talking to an agent: no way to give it a task, a note doesn't wake it, it can't ask a person | open | #197 | |
 | 7 | Near-duplicate requests in the gate (approval fatigue) | explained | below | Marieke rejects the duplicates with a note |
 | 8 | The safety check holds harmless replies ("8 lessons", "/Pricing") | fixed | #187 | `WorkBoardTests` (72 sentences: live examples + reviewer's tricks), MCP test |
-| 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | open | #190 | |
+| 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | fixed | #190 | guard: money going back needs a refund that ran on the case (`WorkBoardTests`, `HonestAgentsTests`); `resend_invoice` makes "we sent your invoice" true; rules.md "Say only what you did" |
 | 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | open | #197 | |
-| 11 | The AI agents borrow the handbook people's names; no AI label | open | #190 | |
+| 11 | The AI agents borrow the handbook people's names; no AI label | fixed | #190 | "Support agent (AI)" everywhere (People, Office 2D/3D, timelines, replies + mail); Lotte etc. "watch" their agent; screenshots |
 | 12 | Mailpit on the VM loses all mail at the nightly shutdown | fixed | #191 | on the VM: a mail survives a restart (below) |
 | 13 | The case page says "waiting for you" but has no Approve button | fixed | #189 | `DecisionBarTests` (approve/reject on the case, Support refused); screenshots |
 | 14 | A refunded order still shows Paid (T-75) | fixed | #188 | `RefundedEverywhereTests` (every page, Finance counts once); live T-75 below; screenshots before/after |

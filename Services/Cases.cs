@@ -16,30 +16,24 @@ namespace LoopCastsWeb.Services;
 /// </summary>
 public static partial class Cases
 {
-    /// An AI agent: its MCP scope (= its key), the account and e-mail it keeps, its department (null = the orchestrator).
-    public record AgentInfo(string Scope, string Name, string Email, string? Department)
-    {
-        public string FirstName => Name.Split(' ')[0];
-    }
+    /// An AI agent: its MCP scope (= its key), its name as everybody sees it, its department (null = the orchestrator).
+    /// #190 (finding 11, ADR 0010 C): an agent has its own name with the AI label, never a person's; the handbook people
+    /// keep their names for their own logins and watch their department's agent.
+    public record AgentInfo(string Scope, string Name, string? Department);
 
     public const string Orchestrator = "agent-orchestrator", Site = "site";
 
-    /// Every employee but Marieke is an agent now; Finance and the orchestrator have their own agent account.
+    /// The AI agents (Hermes profiles on the VM, one MCP key each). The name carries "(AI)", so every page, mail and
+    /// timeline that shows it says it is an AI (EU AI Act transparency): one place, no label to forget.
     public static readonly AgentInfo[] Agents =
     [
-        new(Orchestrator, "Orchestrator", "orchestrator@loopcasts.admin", null),
-        Staffed("agent-support", StaffService.Support),
-        new("agent-finance", "Finance agent", "finance@loopcasts.admin", StaffService.Finance),
-        Staffed("agent-content", StaffService.Content),
-        Staffed("agent-marketing", StaffService.Marketing),
-        Staffed("agent-it", StaffService.IT),
+        new(Orchestrator, "Orchestrator (AI)", null),
+        new("agent-support", "Support agent (AI)", StaffService.Support),
+        new("agent-finance", "Finance agent (AI)", StaffService.Finance),
+        new("agent-content", "Content agent (AI)", StaffService.Content),
+        new("agent-marketing", "Marketing agent (AI)", StaffService.Marketing),
+        new("agent-it", "IT agent (AI)", StaffService.IT),
     ];
-
-    private static AgentInfo Staffed(string scope, string role)
-    {
-        var person = StaffService.Team.First(p => p.Role == role);
-        return new(scope, person.Name, person.Email, role);
-    }
 
     public static AgentInfo? Agent(string? scope) => Agents.FirstOrDefault(a => a.Scope == scope);
 
@@ -237,15 +231,26 @@ public static partial class Cases
 
     /// Customer text an agent wrote that mentions money back, a discount or credit, an amount (a digit), a deadline, a phone
     /// number or an outside link. Over-cautious on purpose (ADR 0008): a false alarm costs Marieke one click, a miss can
-    /// cost money or a broken promise. An approved refund or promise on the case covers the money WORDS ("your refund is
-    /// done"); an amount, a deadline or a link is held every time, so an approval of one thing can't carry a bigger promise.
+    /// cost money or a broken promise. An approved request on the case covers the money WORDS: a promise covers a discount
+    /// or credit, only a refund that ran covers refund words ("your refund is done", "the money is on its way", #190);
+    /// an amount, a deadline or a link is held every time, so an approval of one thing can't carry a bigger promise.
     /// #187 (finding 8): what may pass is taken out first (our topic n8n, counts of course content, the site's own links);
     /// any digit left after that still holds, so a number we don't recognise waits for Marieke.
     /// ponytail: a word list, English and Dutch; a small classifier if false alarms get too many.
-    [GeneratedRegex(@"refund|money\s*back|cash\s*back|reimburs|repay|pay\s+(you\s+)?back|return\s+(your|the)\s+(payment|money)|"
-        + @"revers|charge\s*back|waive|discount|coupon|voucher|promo|credit|free|complimentary|on the house|compensat|"
-        + @"guarant|promis|terugbeta|terugstort|korting|tegoed|gratis|kwijtschel|beloof|garantie|compensatie", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"waive|discount|coupon|voucher|promo|credit|free|complimentary|on the house|compensat|"
+        + @"guarant|promis|korting|tegoed|gratis|kwijtschel|beloof|garantie|compensatie", RegexOptions.IgnoreCase)]
     private static partial Regex MoneyWords();
+
+    // #190 (finding 9, T-75 "the money is on its way"): money going back, also without the word "refund". The tail stops
+    // at a comma: "thanks for your payment, we'll get back to you" is no refund (review #190).
+    [GeneratedRegex(@"refund|money\s*back|cash\s*back|reimburs|repay|pa(y|id)\s+(you\s+)?back|return\s+(your|the)\s+(payment|money)|"
+        + @"revers|charge\s*back|credited|transferr|payout|terugbeta|terugstort|uitbetaal|overgemaakt|gecrediteerd|"
+        + @"\b(money|payment|amount|funds|geld|bedrag|betaling)\b[^.!?,;\n]{0,40}\b(on (its|the) way|underway|returned|sent back|arriv|onderweg|terug)",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex RefundWords();
+
+    /// What Marieke approved on a case, for the money words in what an agent tells the customer.
+    public enum Cover { None, Promise, Refund }
 
     private const string Day = @"(mon|tues|wednes|thurs|fri|satur|sun)day|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag";
 
@@ -282,7 +287,7 @@ public static partial class Cases
     private static partial Regex FeelFree();
 
     /// `ownSite` = `App:BaseUrl` (N8nNotifier.BaseUrl): links to it are the site's own and pass.
-    public static bool NeedsMarieke(string text, bool covered = false, string? ownSite = null)
+    public static bool NeedsMarieke(string text, Cover cover = Cover.None, string? ownSite = null)
     {
         if (Uri.TryCreate(ownSite, UriKind.Absolute, out var site))   // "https://host/Pricing", "host/Courses/3", "https://host"
             // not inside a longer host ("evil-<site>", "<site>.evil.com"), no user or port trick ("<site>:443@evil.xyz"),
@@ -293,14 +298,17 @@ public static partial class Cases
         text = OurTopic().Replace(text, "x");   // "x", not "": "n8n.com" stays a link (x.com)
         text = CourseContent().Replace(text, " content ");
         text = FeelFree().Replace(text, " ");
-        return Specifics().IsMatch(text) || (!covered && MoneyWords().IsMatch(text));
+        return Specifics().IsMatch(text) || (cover == Cover.None && MoneyWords().IsMatch(text))
+            || (cover != Cover.Refund && RefundWords().IsMatch(text));
     }
 
-    /// The approved requests that cover the money words in what an agent tells the customer on this case.
-    public static readonly string[] Covering = ["order.refund", "case.promise"];
-
-    public static Task<bool> CoveredAsync(AppDbContext db, int caseId) =>
-        db.Proposals.AnyAsync(p => p.CaseId == caseId && p.Status == ProposalStatus.Approved && Covering.Contains(p.Type));
+    /// The approved requests on this case: a refund (approved = it ran: the order is refunded) or a promise.
+    public static async Task<Cover> CoverAsync(AppDbContext db, int caseId)
+    {
+        var types = await db.Proposals.Where(p => p.CaseId == caseId && p.Status == ProposalStatus.Approved
+            && (p.Type == "order.refund" || p.Type == "case.promise")).Select(p => p.Type).Distinct().ToListAsync();
+        return types.Contains("order.refund") ? Cover.Refund : types.Count > 0 ? Cover.Promise : Cover.None;
+    }
 
     // ---- pause, daily limit, check-in ----
 

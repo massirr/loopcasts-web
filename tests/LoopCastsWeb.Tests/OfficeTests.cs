@@ -57,11 +57,11 @@ public class OfficeTests
         Assert.Equal(Cases.Agents.Select(a => (a.Scope, a.Name, $"/Admin/Agent/{a.Scope}")),
             view.Lanes.Select(l => (l.Agent.Key, l.Agent.Name, l.Agent.Link)));
 
-        Assert.Equal(("triage", $"C-{cases[0].Id}", "T-1: Invoice?", "New", "Orchestrator", $"/Admin/Case/{cases[0].Id}"),
+        Assert.Equal(("triage", $"C-{cases[0].Id}", "T-1: Invoice?", "New", "Orchestrator (AI)", $"/Admin/Case/{cases[0].Id}"),
             ("triage", Card(cases[0]).Ref, Card(cases[0]).Title, Card(cases[0]).Column, Card(cases[0]).Who, Card(cases[0]).Link));
         Assert.Equal(["WithDepartment", "WaitingForMarieke"], Lane("support").Cards.Select(c => c.Column));
-        Assert.Equal("Lotte Janssens", Card(cases[1]).Who);                     // nobody took it yet: the row's agent
-        Assert.Equal(("Finance agent", "Working"), (Card(cases[2]).Who, Card(cases[2]).Column));
+        Assert.Equal("Support agent (AI)", Card(cases[1]).Who);                 // nobody took it yet: the row's agent
+        Assert.Equal(("Finance agent (AI)", "Working"), (Card(cases[2]).Who, Card(cases[2]).Column));
         Assert.Equal(("Marieke", true), (Card(cases[3]).Who, Card(cases[3]).Late));   // more than a day in this stage
         Assert.Equal((Now.AddHours(-2), DateTimeKind.Utc, false), (Card(cases[1]).Since, Card(cases[1]).Since.Kind, Card(cases[1]).Late));
         Assert.Equal(("Done", Now.AddHours(-1), false), (Card(cases[4]).Column, Card(cases[4]).DoneAt, Card(cases[4]).Late));
@@ -148,7 +148,7 @@ public class OfficeTests
         var feed = (await sp.GetRequiredService<Office>().LoadAsync(Now)).Feed;
         Assert.Equal(Office.FeedSize, feed.Count);
         Assert.Equal(feed.Select(s => s.Id).OrderDescending(), feed.Select(s => s.Id));
-        Assert.Equal(("Lotte Janssens", "/Admin/Agent/agent-support", "taken", $"C-{c.Id}", "T-4: Adding a colleague", $"/Admin/Case/{c.Id}"),
+        Assert.Equal(("Support agent (AI)", "/Admin/Agent/agent-support", "taken", $"C-{c.Id}", "T-4: Adding a colleague", $"/Admin/Case/{c.Id}"),
             (feed[0].Who, feed[0].WhoLink, feed[0].Kind, feed[0].Case, feed[0].Title, feed[0].Link));
         Assert.Equal((160, '…', DateTimeKind.Utc), (feed[0].Text.Length, feed[0].Text[^1], feed[0].At.Kind));
         Assert.Equal(("Marieke De Smet", (string?)null), (feed[1].Who, feed[1].WhoLink));   // her name, never her address

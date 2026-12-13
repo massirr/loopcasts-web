@@ -31,7 +31,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **12/12 live test fixes** (#184 →, roadmap #168): per finding what changed and how it was checked =
   `docs/analysis/e2e-retest.md` (also the retest of 15/12). Chat: the FAQ rides in every question (#186, VM applied).
   An order's status = `Order.State` + `_OrderStatus` (#188). A request card + decision bar = `_RequestCard` (#189:
-  Approvals and the case page). Next: #190 honest agents, then #196-#199 (items 8-11).
+  Approvals and the case page). #190: agents = "<Dept> agent (AI)", `Cases.Cover`, `resend_invoice`. Next: #196-#199.
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry

@@ -29,7 +29,7 @@ public static class McpScopes
         ["content"] = ["list_courses", "courses_without_lessons", "add_course", "add_video", "publish_course"],
         // #159: the AI agents. The orchestrator only triages; the others work their department's cases
         [Cases.Orchestrator] = ["my_work", "case_details", "hand_off"],
-        ["agent-support"] = [.. Board, "customer_account", "reply_to_ticket", "recent_questions", "propose_faq"],
+        ["agent-support"] = [.. Board, "customer_account", "reply_to_ticket", "recent_questions", "propose_faq", "resend_invoice"],
         ["agent-finance"] = [.. Board, "customer_account", "mark_order_paid", "income_summary"],
         ["agent-content"] = [.. Board, "list_courses", "courses_without_lessons", "add_video", "publish_course"],
         ["agent-marketing"] = [.. Board, "list_courses", "newsletter_stats", "send_newsletter"],
