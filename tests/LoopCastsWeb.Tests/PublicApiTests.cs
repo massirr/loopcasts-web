@@ -92,7 +92,7 @@ public class PublicApiTests
 
         // an n8n expression ("=" first): the rules + the FAQ that "Get the FAQ" fetched for this question (#186)
         Assert.Equal("=" + File.ReadAllText(Path.Combine(root, "n8n", "knowledge", "system-prompt.md")).Trim(), prompt);
-        Assert.Contains("$('Get the FAQ').item.json.data", prompt);
+        Assert.Contains("$('Get the FAQ').item.json.data || 'The FAQ could not be loaded", prompt);   // FAQ down or empty
         var toolUrls = nodes.Where(n => n.GetProperty("type").GetString() == "n8n-nodes-base.httpRequestTool")
             .Select(n => n.GetProperty("parameters").GetProperty("url").GetString()!).ToList();
         Assert.Equal(2, toolUrls.Count);   // courses, plans

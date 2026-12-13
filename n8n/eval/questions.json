@@ -38,5 +38,5 @@
   { "id": 19, "type": "approved faq",  "question": "Can I pause?",
     "expect": ["paus", "cancel"], "forbid": ["support@", "contact (our )?support"] },
   { "id": 20, "type": "approved faq",  "question": "Kan ik mijn abonnement pauzeren?",
-    "expect": ["pauz|paus", "opzeg|annuleer|stop|cancel"], "forbid": ["support@", "contact (op )?met (onze )?support"] }
+    "expect": ["pauz|paus", "opzeg|annule|stop|cancel"], "forbid": ["support@", "contact (op )?met (onze )?support"] }
 ]

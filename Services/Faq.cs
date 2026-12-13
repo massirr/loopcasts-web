@@ -36,6 +36,9 @@ public static partial class Faq
     [GeneratedRegex(@"[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}", RegexOptions.IgnoreCase)]
     private static partial Regex EmailAddress();
 
+    /// #186: how many approved entries the public FAQ (and so every chat question) carries: the newest.
+    public const int PublicMax = 30;
+
     public static async Task<string?> CheckAsync(AppDbContext db, Proposal p)
     {
         if (Parse(p.Payload) is not { Question: { } question, Answer: { } answer } d) return "Give a question and an answer.";
@@ -47,6 +50,8 @@ public static partial class Faq
         var both = $"{q} {a}";
         if (EmailAddress().IsMatch(both) || Tickets.Mask(both) != both)
             return "An FAQ entry is public: no e-mail address, card or bank number (point to /Contact instead).";
+        // #186: the chat puts the FAQ inside <faq> tags in its instructions: an entry can't close them or add its own
+        if (both.Contains('<') || both.Contains('>')) return "No < or > in an FAQ entry (the chat reads the FAQ between tags).";
         var ids = (d.Tickets ?? []).Distinct().ToList();
         var emails = await db.Tickets.AsNoTracking().Where(t => ids.Contains(t.Id)).Select(t => t.Email.ToLower()).ToListAsync();
         if (emails.Count < ids.Count) return "One of those tickets doesn't exist.";
