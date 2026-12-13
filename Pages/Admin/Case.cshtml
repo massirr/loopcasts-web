@@ -21,6 +21,20 @@
             since @Cases.Time(c.Since).</p>
     </header>
 
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    @if (Model.Waiting.Count > 0)
+    {
+        @* #189: what this case waits on, with the same decision bar as Approvals *@
+        <section class="section" aria-labelledby="waiting-title">
+            <h2 id="waiting-title">Waiting for you</h2>
+            <div class="grid">
+                @foreach (var card in Model.Waiting) { <partial name="_RequestCard" model="card" /> }
+            </div>
+        </section>
+    }
+
     <section class="card" aria-labelledby="about-title">
         <h2 id="about-title" class="visually-hidden">About this case</h2>
         <dl class="facts">
@@ -62,7 +76,7 @@
                 @foreach (var p in Model.Requests)
                 {
                     <li>Request @p.Id, @(Approvals.Catalogue.TryGetValue(p.Type, out var t) ? t.Title : p.Type):
-                        @if (p.Status == ProposalStatus.Pending) { <a href="@Url.Page("/Admin/Approvals")">waiting for you</a> }
+                        @if (p.Status == ProposalStatus.Pending) { <a href="#prop-@p.Id">waiting for you</a> }
                         else { @p.Status.ToString().ToLowerInvariant()@(p.Note is { Length: > 0 } n ? $", \"{n}\"" : "") }
                     </li>
                 }

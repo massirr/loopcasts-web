@@ -28,10 +28,10 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   `recent_questions`; a question 2+ others asked → `propose_faq` → the gate → `/api/public/faq` (Admin › Tickets).
 - **UI pass** (#165, `docs/specs/done/165-ui-pass.md`): public Courses search + level, `/Courses/{id}` = what's inside
   (live lesson titles), People departments as a fixed grid, Invoices & accounts = first 50 + count, no chat on /Admin.
-
 - **12/12 live test fixes** (#184 →, roadmap #168): per finding what changed and how it was checked =
   `docs/analysis/e2e-retest.md` (also the retest of 15/12). Chat: the FAQ rides in every question (#186, VM applied).
-  An order's status = `Order.State` + `_OrderStatus` (#188: Refunded wins; amounts say excl./incl. VAT).
+  An order's status = `Order.State` + `_OrderStatus` (#188). A request card + decision bar = `_RequestCard` (#189:
+  Approvals and the case page). Next: #190 honest agents, then #196-#199 (items 8-11).
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry
