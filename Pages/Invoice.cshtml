@@ -43,7 +43,7 @@
                 <tfoot>
                     <tr><td class="end">Subtotal excl. VAT</td><td class="end">@($"€{i.AmountExclVat:0.00}")</td></tr>
                     <tr><td class="end">VAT @($"{i.VatRate * 100:0}")%</td><td class="end">@($"€{i.VatAmount:0.00}")</td></tr>
-                    <tr class="total"><td class="end">Total</td><td class="end">@($"€{i.Total:0.00}")</td></tr>
+                    <tr class="total"><td class="end">Total incl. VAT</td><td class="end">@($"€{i.Total:0.00}")</td></tr>
                 </tfoot>
             </table>
         </div>
@@ -56,6 +56,10 @@
         {
             <p class="small">No VAT: customer established outside the EU.</p>
         }
-        <p class="small muted">Paid online. Thank you! Questions? Mail @s["SupportEmail"].</p>
+        @if (Model.RefundedAt is { } refunded)
+        {
+            <p class="small"><span class="status status-off">Refunded</span> on @refunded.ToString("dd/MM/yyyy").</p>
+        }
+        <p class="small muted">@(Model.RefundedAt is null ? "Paid online. Thank you! " : "")Questions? Mail @s["SupportEmail"].</p>
     </article>
 </div>

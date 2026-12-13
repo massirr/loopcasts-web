@@ -20,7 +20,7 @@
     <dl class="facts">
         <dt>Status</dt>
         <dd>@if (c.Disabled) { <span class="status status-off">Disabled</span> } else { <span class="status status-ok">Active</span> }</dd>
-        <dt>Orders</dt><dd>@c.Orders.Count, @c.Orders.Count(o => o.IsPaid) paid</dd>
+        <dt>Orders</dt><dd>@c.Orders.Count, @c.Orders.Count(o => o.State == LoopCastsWeb.Models.Order.Paid) paid@(c.Orders.Count(o => o.RefundedAt is not null) is > 0 and var r ? $", {r} refunded" : "")</dd>
         <dt>Accounts</dt><dd>@c.Accounts.Count(a => a.IsActive) active of @c.Accounts.Count</dd>
     </dl>
 
@@ -31,7 +31,7 @@
         {
             <div class="table-scroll">
                 <table class="table table-dense">
-                    <thead><tr><th>#</th><th>Date</th><th>Product</th><th class="end">Price</th><th>Status</th></tr></thead>
+                    <thead><tr><th>#</th><th>Date</th><th>Product</th><th class="end">Price excl. VAT</th><th>Status</th></tr></thead>
                     <tbody>
                         @foreach (var o in c.Orders)
                         {
@@ -40,7 +40,7 @@
                                 <td>@o.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
                                 <td>@(Plans.Find(o.PlanCode)?.Name ?? o.PlanCode)</td>
                                 <td class="end">@($"€{o.Price:0.00}")</td>
-                                <td>@if (o.IsPaid) { <span class="status status-ok">Paid</span> } else { <span class="status status-warn">Waiting</span> }</td>
+                                <td><partial name="_OrderStatus" model="o" /></td>
                             </tr>
                         }
                     </tbody>

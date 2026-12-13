@@ -107,22 +107,16 @@
                 @if (Model.Orders.Count == 0) { <p class="small muted">No orders.</p> }
                 else
                 {
-                    <div class="table-scroll">
-                        <table class="table table-dense">
-                            <thead><tr><th>Date</th><th>Product</th><th class="end">Price</th><th>Status</th></tr></thead>
-                            <tbody>
-                                @foreach (var o in Model.Orders)
-                                {
-                                    <tr>
-                                        <td class="num">@o.CreatedAt.ToString("dd/MM/yyyy")</td>
-                                        <td>@(Plans.Find(o.PlanCode)?.Name ?? o.PlanCode)</td>
-                                        <td class="end num">@($"€{o.Price:0.00}")</td>
-                                        <td>@(o.IsPaid ? "Paid" : "Waiting")</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                    @* #188: a list, not a table: the sidebar is too narrow for columns, so each order wraps like the Plans card *@
+                    <ul class="plain-list">
+                        @foreach (var o in Model.Orders)
+                        {
+                            <li><strong>@(Plans.Find(o.PlanCode)?.Name ?? o.PlanCode)</strong>
+                                <span class="small muted num">@o.CreatedAt.ToString("dd/MM/yyyy")</span>
+                                <span class="small num">@($"€{o.Price:0.00}") excl. VAT</span>
+                                <partial name="_OrderStatus" model="o" /></li>
+                        }
+                    </ul>
                 }
             </section>
         </aside>

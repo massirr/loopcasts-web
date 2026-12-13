@@ -22,7 +22,7 @@
 <div class="page admin">
     <header class="page-head">
         <h1>Income and Stripe</h1>
-        <p>Every day the site checks each Stripe payment against its invoice. All amounts come from Stripe and the invoices; nothing is typed.</p>
+        <p>Every day the site checks each Stripe payment against its invoice. All amounts come from Stripe, the invoices and the refunds approved here; nothing is typed.</p>
     </header>
 
     @if (Model.Message is not null) { <p class="flash flash-info" role="status"><span>@Model.Message</span></p> }
@@ -106,7 +106,7 @@
         </svg>
         <div class="table-scroll">
             <table class="table table-dense">
-                <thead><tr><th>Month</th><th class="end">Incl. VAT</th><th class="end">Excl. VAT</th><th class="end">VAT due</th><th class="end">Refunds (Stripe)</th></tr></thead>
+                <thead><tr><th>Month</th><th class="end">Incl. VAT</th><th class="end">Excl. VAT</th><th class="end">VAT due</th><th class="end">Refunds</th></tr></thead>
                 <tbody>
                     @foreach (var m in v.Months.AsEnumerable().Reverse())
                     {

@@ -16,6 +16,15 @@ public static class CustomerData
     public static readonly string[] AccountFilters = ["active", "ending", "ended"];
     public const int EndingDays = 30;
 
+    /// #188: when the order behind each of these invoices was refunded (orderId → refund time, UTC). The invoice stays
+    /// (an invoice number is never deleted); every list shows it as Refunded.
+    public static async Task<Dictionary<int, DateTime>> RefundsAsync(AppDbContext db, IEnumerable<Invoice> invoices)
+    {
+        var ids = invoices.Select(i => i.OrderId).Distinct().ToList();
+        return await db.Orders.AsNoTracking().Where(o => ids.Contains(o.Id) && o.RefundedAt != null)
+            .ToDictionaryAsync(o => o.Id, o => o.RefundedAt!.Value);
+    }
+
     public static IQueryable<Account> FilterAccounts(IQueryable<Account> accounts, string? filter, string? search, DateOnly today)
     {
         var soon = today.AddDays(EndingDays);

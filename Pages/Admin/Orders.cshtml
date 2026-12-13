@@ -13,7 +13,7 @@
 
     <div class="filters">
         <partial name="_ListSearch" model='("Search orders", "Name, e-mail, company or order number")' />
-        <partial name="_FilterLinks" model='new FilterLinks("Show orders", "status", (null, "All"), ("waiting", "Waiting for payment"), ("paid", "Paid"))' />
+        <partial name="_FilterLinks" model='new FilterLinks("Show orders", "status", (null, "All"), ("waiting", "Waiting for payment"), ("paid", "Paid"), ("refunded", "Refunded"))' />
     </div>
 
     @if (Model.Orders.Count == 0)
@@ -32,7 +32,7 @@
         <div class="table-scroll">
             <table class="table table-dense">
                 <thead>
-                    <tr><th>#</th><th>Date</th><th>Customer</th><th>Product</th><th class="end">Price</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
+                    <tr><th>#</th><th>Date</th><th>Customer</th><th>Product</th><th class="end">Price excl. VAT</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr>
                 </thead>
                 <tbody>
                     @foreach (var o in Model.Orders)
@@ -56,14 +56,10 @@
                             <td>@(Plans.Find(o.PlanCode)?.Name ?? o.PlanCode)</td>
                             <td class="end">@($"€{o.Price:0.00}")</td>
                             <td>
+                                <partial name="_OrderStatus" model="o" />
                                 @if (o.IsPaid)
                                 {
-                                    <span class="status status-ok">Paid</span>
-                                    <div class="muted small">@o.PaidAt?.ToLocalTime().ToString("dd/MM HH:mm")</div>
-                                }
-                                else
-                                {
-                                    <span class="status status-warn">Waiting</span>
+                                    <div class="muted small">@((o.RefundedAt ?? o.PaidAt)?.ToLocalTime().ToString("dd/MM HH:mm"))</div>
                                 }
                             </td>
                             <td class="end">

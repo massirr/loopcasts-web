@@ -30,13 +30,13 @@ public class TeamSeats
         _members = members;
     }
 
-    /// Paid multi-seat orders bought by this e-mail, with their seats.
+    /// Paid (not refunded) multi-seat orders bought by this e-mail, with their seats.
     public async Task<List<Licence>> LicencesAsync(string buyerEmail)
     {
         var e = buyerEmail.ToLower();
         var multiSeat = Plans.All.Where(p => p.Seats > 1).Select(p => p.Code).ToList();
         var orders = await _db.Orders
-            .Where(o => o.IsPaid && o.Email.ToLower() == e && multiSeat.Contains(o.PlanCode))
+            .Where(o => o.IsPaid && o.RefundedAt == null && o.Email.ToLower() == e && multiSeat.Contains(o.PlanCode))   // #188: a refunded licence is gone
             .ToListAsync();
 
         var result = new List<Licence>();

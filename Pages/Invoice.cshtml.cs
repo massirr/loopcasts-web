@@ -25,6 +25,7 @@ public class InvoiceModel : PageModel
     }
 
     public Invoice Invoice { get; set; } = null!;
+    public DateTime? RefundedAt { get; set; }   // #188: the order was refunded: the invoice says so
     public IConfigurationSection Seller => _config.GetSection("Seller");   // name, address, VAT nr (appsettings.json)
 
     public async Task<IActionResult> OnGetAsync(string number)
@@ -34,6 +35,7 @@ public class InvoiceModel : PageModel
         if (invoice is null) return NotFound();   // not yours = "doesn't exist" (don't reveal which numbers exist)
 
         Invoice = invoice;
+        RefundedAt = (await CustomerData.RefundsAsync(_db, [invoice])).TryGetValue(invoice.OrderId, out var r) ? r : null;
         return Page();
     }
 }
