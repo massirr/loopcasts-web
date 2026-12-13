@@ -78,7 +78,6 @@ public class LiveFlowsTests
         Assert.Contains("money back", ticket.Messages.Single().Body);
         var c = await Db.Cases.SingleAsync();
         Assert.Equal(($"ticket {ticket.Id}", CaseStage.New), (c.About, c.Stage));
-        Assert.True(step.Ticket);
         Assert.Equal(step.Line, sim.Recent.Single()[9..]);   // "HH:mm:ss " + the line
 
         await Simulation.RemoveAsync(Db, _sp.GetRequiredService<UserManager<IdentityUser>>());

@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace LoopCastsWeb.Services;
 
 /// <summary>
-/// #106: the LoopCasts repo and board on GitHub, for the Coder agent (reads) and its approved proposals (writes).
+/// #106: the LoopCasts repo and board on GitHub, for the Coder check (reads) and its approved proposals (writes).
 /// GitHub:Repo = "owner/name" (appsettings; empty = GitHub off, e.g. in tests), GitHub:Project = the board's number.
 /// Reads of the public repo work without a token; the board (GraphQL) and every write need GitHub:Token (secret:
 /// user-secrets or App Service settings). The token only goes into the Authorization header: never logged or audited.
@@ -33,9 +33,9 @@ public partial class GitHub
     public record Issue(int Number, string Title, string Body, DateTime UpdatedAt, string Url, bool Closed, string[] Labels);
     public record Card(string ItemId, int Issue, bool Closed, string? Status);
     public record Board(string ProjectId, string StatusFieldId, string DoneOptionId, List<Card> Cards);
-    /// A new issue as the Coder agent proposes it (the proposal's payload). Source = what it came from (the target).
+    /// A new issue as the Coder check proposes it (the proposal's payload). Source = what it came from (the target).
     public record Draft(string Title, string Body, string[] Labels);
-    /// What the Coder agent sees in one run. Board = null without a token (GraphQL needs one).
+    /// What the Coder check sees in one run. Board = null without a token (GraphQL needs one).
     public record Snapshot(List<Issue> Open, HashSet<int> RoadmapItems, Board? Board, bool CanWrite);
 
     // ---- reads ---------------------------------------------------------------------------------------------------

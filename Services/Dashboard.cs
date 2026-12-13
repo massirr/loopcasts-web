@@ -141,7 +141,7 @@ public class Dashboard
             var agents = await _runner.StatusAsync(_db, nowUtc);
             var failing = agents.Where(a => a.State == "failing").ToList();
             var running = agents.Count(a => a.State == "running");
-            tiles.Add(new("/Admin/Agents", "Agents", $"{agents.Count}",
+            tiles.Add(new("/Admin/Agents", "Automatic checks", $"{agents.Count}",
                 failing.Count > 0 ? $"{failing.Count} failing" : running > 0 ? $"{running} running now" : "all fine"));
             foreach (var a in failing.Where(a => AgentRunner.MayManage(user, AgentRunner.Find(a.Key)!)))
                 attention.Add(new($"{a.Name} failed on its last run", "/Admin/Agents", $"agent-{a.Key}"));

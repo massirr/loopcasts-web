@@ -133,6 +133,7 @@ public class FinanceAgentTests
         Assert.Empty(db.Cases);
         Assert.Empty(Mails(n8n));
         var status = (await sp.GetRequiredService<AgentRunner>().StatusAsync(db, DateTime.UtcNow)).Single(s => s.Key == "finance");
-        Assert.Equal(("Marieke De Smet", StaffService.Finance), (status.Owner, status.Department));
+        Assert.Equal(("Finance check", StaffService.Finance), (status.Name, status.Department));   // #196: a check, no owner
+        Assert.Contains("Stripe", status.Checks);
     }
 }

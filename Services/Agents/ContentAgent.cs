@@ -19,9 +19,10 @@ public static class ContentAgent
 {
     public static readonly AgentDef Definition = new(
         Key: "content",
-        Name: "Content agent",
+        Name: "Content check",
         Department: StaffService.Content,
-        Owner: "Pieter Claes",
+        Checks: "Draft courses whose lessons are all live (publish?) and courses without lessons (an outline). "
+            + "Writes the lessons of an outline the Content agent added, one a minute.",
         Instructions: "Every morning and whenever a course changes, put work on the board for Content (#159): draft courses that "
             + "already have all their lessons (publish?) and courses without lessons, with a starting outline. While an older approved "
             + "outline has lessons left, write one a minute and set it live. Write one short, friendly and factual "
@@ -138,7 +139,7 @@ public static class ContentAgent
             return;
         }
         (lesson.Text, lesson.Status) = (Script(course, lesson), VideoStatus.Live);
-        Audit.Add(ctx.Db, ctx.ProposedBy, "lesson.written", $"video {lesson.Id}", where);
+        Audit.Add(ctx.Db, ctx.Actor, "lesson.written", $"video {lesson.Id}", where);
         await ctx.Db.SaveChangesAsync();
         var left = course.Videos.Count(v => v.FromOutline && v.Status == VideoStatus.BeingGenerated && v.Text == "");
         ctx.Log($"Wrote {where}: live. " + (left > 0 ? $"{left} more to write." : "Every lesson of this course is written."));

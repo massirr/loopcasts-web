@@ -16,9 +16,9 @@ public static class SecurityAgent
 {
     public static readonly AgentDef Definition = new(
         Key: "security",
-        Name: "Security agent",
+        Name: "Security check",
         Department: StaffService.IT,
-        Owner: "Tom Verhaeghe",
+        Checks: "Who has access, odd logins and old keys (audit log), in a daily mail. Access that sits unused opens a case.",
         Instructions: "Every morning and whenever staff access changes, check who has access to the site and what happened in the audit log. Tell Tom and "
             + "Marieke about forgotten access, odd logins and old keys, one short line each with how serious it is. "
             + "Put access that sits unused on the board for IT (an offboarding stays Marieke's). Calm and plain, no alarm words.",

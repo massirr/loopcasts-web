@@ -6,16 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace LoopCastsWeb.Services.Agents;
 
 /// <summary>
-/// #98: Lotte's agent. When a ticket becomes New (the contact form, the chat's "Ask a person", a customer's answer on
-/// /My) it reads the question and drafts a reply from our public info and the customer's own plans and invoices.
-/// The draft is a proposal (`ticket.reply`): Lotte sends it, edits it on the ticket page, or rejects it. It never
-/// promises a refund (Finance decides) and leaves unclear or angry tickets to a person. Rules in code (Assess), no AI
-/// deciding; the AI polish (optional) only rewrites our own draft text, never the customer's words.
+/// #98: what is left of Lotte's first agent (#196: the Support agent on Hermes answers tickets now): the rules in Assess
+/// that read a ticket (category, confidence, angry, asks for a refund). The ticket page and the dashboard show them.
+/// Plain code, no AI; it changes nothing.
 /// </summary>
 public static class CustomerServiceAgent
 {
-    public const string Event = "TicketNew";
-
     public enum Confidence { Low, Medium, High }
 
     /// What the rules make of a ticket. NeedsPerson = no draft, and why (shown on the ticket).

@@ -35,12 +35,12 @@ public class DashboardTests
     [Fact]   // criterion 1: a tile only for people who may open the page it links to
     public async Task Tiles_FollowWhoMayOpenThePage()
     {
-        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Open tickets", "Courses without lessons", "Agents"],
+        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Open tickets", "Courses without lessons", "Automatic checks"],
             Titles(await Dashboard.LoadAsync(Marieke, Now)));
-        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Open tickets", "Agents"],
+        Assert.Equal(["Income this month", "Active members", "New orders this month", "Approvals waiting", "Open tickets", "Automatic checks"],
             Titles(await Dashboard.LoadAsync(Lotte, Now)));
-        Assert.Equal(["Approvals waiting", "Courses without lessons", "Agents"], Titles(await Dashboard.LoadAsync(Pieter, Now)));
-        Assert.Equal(["Approvals waiting", "Agents"], Titles(await Dashboard.LoadAsync(Yasmine, Now)));
+        Assert.Equal(["Approvals waiting", "Courses without lessons", "Automatic checks"], Titles(await Dashboard.LoadAsync(Pieter, Now)));
+        Assert.Equal(["Approvals waiting", "Automatic checks"], Titles(await Dashboard.LoadAsync(Yasmine, Now)));
         Assert.Empty((await Dashboard.LoadAsync(As(MemberService.MemberRole), Now)).Tiles);   // a customer
     }
 
@@ -118,7 +118,7 @@ public class DashboardTests
 
         var lotte = await Dashboard.LoadAsync(Lotte, Now);
         Assert.Empty(lotte.Attention);   // not her department's approval, not her agent
-        Assert.Equal("1 failing", lotte.Tiles.Single(t => t.Title == "Agents").Detail);
+        Assert.Equal("1 failing", lotte.Tiles.Single(t => t.Title == "Automatic checks").Detail);
     }
 
     [Fact]   // criterion 5: the sparkline; an empty trend is a flat line at the bottom
@@ -147,7 +147,7 @@ public class DashboardTests
     {
         var pages = Directory.GetFiles(Path.Combine(PublicApiTests.RepoRoot(), "Pages", "Admin"), "*.cshtml")
             .Select(Path.GetFileNameWithoutExtension).Where(n => !n!.StartsWith('_') && n is not "Course" and not "Customer" and not "StaffChange" and not "Ticket" and not "Agent" and not "Case"
-                and not "Agents")   // #162: the site's own checks, reached from the dashboard; the agents are under People
+                and not "Agents")     // #162: Automatic checks (the file is still Agents), reached from the dashboard; the agents are under People
             .Select(n => $"/Admin/{n}");
         var inNav = StaffService.Navigation.SelectMany(g => g.Links).Select(l => l.Page).ToList();
         Assert.All(pages, p => Assert.Contains(p, inNav));

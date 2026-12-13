@@ -7,10 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Pages.Admin;
 
-// Admin › Agents (#104): what each in-app agent does, when it runs and what it did. All staff see it
-// (StaffService.PageDepartments). Pause / Resume / Run now: Admin or the agent's department; instructions: Admin only.
-// The rules live in AgentRunner (server-side, audit-logged); this page only calls them.
-// GET ?handler=Status = the same status as JSON for the office view (#105), staff only like the page.
+// Admin › Automatic checks (#104; #196: was "Agents"; the AI agents are under People): what each check of the site
+// looks at, when it runs, its last run and the cases it opened. All staff see it (StaffService.PageDepartments).
+// Pause / Resume / Run now: Admin or the check's department. The rules live in AgentRunner (server-side, audit-logged).
 public class AgentsModel : PageModel
 {
     private readonly AppDbContext _db;
@@ -32,20 +31,11 @@ public class AgentsModel : PageModel
             .OrderByDescending(r => r.Id).Take(30).ToListAsync();
     }
 
-    public async Task<IActionResult> OnGetStatusAsync() =>
-        new JsonResult((await _runner.StatusAsync(_db, DateTime.UtcNow))
-            .Select(a => new { a.Key, a.Name, a.Department, a.Owner, a.Trigger, a.State, a.LastRunAt, a.LastResult, a.NextRunAt }));
-
     public async Task<IActionResult> OnPostPauseAsync(string key) => Done(await _runner.SetPausedAsync(_db, key, true, User));
 
     public async Task<IActionResult> OnPostResumeAsync(string key) => Done(await _runner.SetPausedAsync(_db, key, false, User));
 
     public async Task<IActionResult> OnPostRunAsync(string key) => Done(await _runner.RunNowAsync(_db, key, User));
-
-    public async Task<IActionResult> OnPostDryRunAsync(string key) => Done(await _runner.RunNowAsync(_db, key, User, dryRun: true));
-
-    public async Task<IActionResult> OnPostInstructionsAsync(string key, string? instructions) =>
-        Done(await _runner.SetInstructionsAsync(_db, key, instructions, User));
 
     private IActionResult Done(AgentRunner.Result result)
     {

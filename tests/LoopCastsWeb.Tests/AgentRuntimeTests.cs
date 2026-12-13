@@ -181,19 +181,15 @@ public class AgentRuntimeTests
     }
 
     [Fact]
-    public async Task Manage_OwnDepartmentOrAdmin_InstructionsAdminOnly()
+    public async Task Manage_OwnDepartmentOrAdmin()
     {
         var (_, db, runner) = Setup();
 
-        Assert.NotNull((await runner.SetPausedAsync(db, "content", true, Lotte)).Error);   // Support: not her agent
+        Assert.NotNull((await runner.SetPausedAsync(db, "content", true, Lotte)).Error);   // Support: not her check
         Assert.NotNull((await runner.RunNowAsync(db, "content", Lotte)).Error);
-        Assert.NotNull((await runner.SetInstructionsAsync(db, "content", "Be brief.", Pieter)).Error);   // Admin only
-        Assert.NotNull((await runner.SetInstructionsAsync(db, "content", " ", Marieke)).Error);
-        Assert.Null((await runner.SetInstructionsAsync(db, "content", "Be brief.", Marieke)).Error);
 
-        Assert.Equal("Be brief.", (await runner.StatusAsync(db, DateTime.UtcNow)).Single(s => s.Key == "content").Instructions);
         Assert.Empty(db.AgentRuns);
-        Assert.Equal(["agent.instructions"], AuditActions(db));
+        Assert.Empty(AuditActions(db));
     }
 
     // ---- criterion 4: template, optional AI polish, never fails because of AI ----

@@ -57,7 +57,6 @@ public class SimulationModel(AppDbContext db, Simulation simulation, UserManager
             Error = "The refund customer couldn't be made. Try again in a moment.";
             return RedirectToPage();
         }
-        _ = HttpContext.RequestServices.GetService<AgentRunner>()?.Raise(CustomerServiceAgent.Event);   // like the contact form
         await Audit.WriteAsync(db, Audit.Who(User), "simulation.refund", "", step.Line);
         Message = $"{step.Line} Watch the Office: you decide the refund under \"Waiting for you\".";
         return RedirectToPage();

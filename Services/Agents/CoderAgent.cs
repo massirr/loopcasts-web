@@ -7,10 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace LoopCastsWeb.Services.Agents;
 
 /// <summary>
-/// #106: the Coder agent (Tom, IT). Turns the app's own problems into GitHub issues and keeps the board tidy, always as
+/// #106: the Coder check (IT; #196: a check, not an agent). Turns the app's own problems into GitHub issues and keeps the board tidy, always as
 /// a proposal (ADR 0006): Tom or an Admin approves, then the site does it on GitHub (the github.* actions below).
-/// Problems: an agent's last run failed, the security check has a High finding, a ticket looks like a bug, the Stripe
-/// sync failed. Board: a closed issue whose card isn't in Done, open issues with the same title, issues nobody touched
+/// Problems: a check's last run failed, the security check has a High finding, the Stripe sync failed (#196: no longer
+/// a ticket that "looks like a bug"). Board: a closed issue whose card isn't in Done, open issues with the same title, issues nobody touched
 /// for 60 days. Never: an item the roadmap (#103) mentions, personal data in an issue (the repo is public).
 /// No GitHub:Token = it still reads the public repo, and only lists what it would propose in its run log.
 /// </summary>
@@ -22,11 +22,15 @@ public static partial class CoderAgent
     public const int PerRun = 5, StaleDays = 60, SignalDays = 7;
 
     public static readonly AgentDef Definition = new(
-        Key, "Coder agent", StaffService.IT, "Tom Verhaeghe",
+        Key, "Coder check", StaffService.IT,
+        "The site's own problems (a check that fails, high security findings, a failed Stripe sync): a GitHub issue to "
+        + "open, and a tidy board (closed issues to Done, duplicates and forgotten issues closed).",
         "Turn the app's problems into GitHub issues in our user-story format, and keep the board tidy: closed issues to " +
         "Done, duplicates and long-forgotten issues closed with a reason. Never touch what the roadmap (#103) mentions. " +
         "No customer names, e-mail addresses or ticket text in an issue: the repo is public. Every change waits for Tom or an Admin.",
-        new(DailyAt: new TimeOnly(9, 0), OnEvents: [AgentFailed, SecurityHigh, StripeSyncFailed, CustomerServiceAgent.Event]),
+        // #196: no longer on a new ticket: reading tickets for bug words labelled course questions as bugs (T-59/64/66);
+        // a real bug in a ticket reaches IT as a case through the Support agent
+        new(DailyAt: new TimeOnly(9, 0), OnEvents: [AgentFailed, SecurityHigh, StripeSyncFailed]),
         [IssueAction, DoneAction, CloseAction], RunAsync);
 
     /// A new issue to propose. Source = where it came from: the proposal's target, and a hidden marker in the issue
@@ -42,7 +46,7 @@ public static partial class CoderAgent
     private static async Task RunAsync(AgentContext ctx)
     {
         var problems = await ProblemsAsync(ctx.Db, ctx.NowUtc);
-        // an event (a new ticket) that made no problem: no GitHub reads (60 an hour without a token); the board waits for 09:00
+        // an event that made no problem: no GitHub reads (60 an hour without a token); the board waits for 09:00
         if (problems.Count == 0 && ctx.Trigger.StartsWith("event "))
         {
             ctx.Log("No new problems. The board is checked on the daily run.");
@@ -116,8 +120,8 @@ public static partial class CoderAgent
             list.Add(new($"agent-failed:{agent.Key}", Story($"Fix: the {agent.Name} fails its runs",
                 "Tom (IT)", $"the {agent.Name} to run without failing", $"its work for {agent.Department} doesn't stop",
                 [$"The cause of the {error} in its run of {last.StartedAt:dd/MM/yyyy HH:mm} UTC is found (site log)",
-                    "A test covers it", "Its next run in Admin › Agents is ok"],
-                "In the app: Admin › Agents › Recent runs (`/Admin/Agents`).", $"agent-failed:{agent.Key}"),
+                    "A test covers it", "Its next run in Admin › Automatic checks is ok"],
+                "In the app: Admin › Automatic checks › Recent runs (`/Admin/Agents`).", $"agent-failed:{agent.Key}"),
                 $"The {agent.Name}'s last run failed ({error})."));
         }
 
@@ -126,18 +130,8 @@ public static partial class CoderAgent
             list.Add(new("security:high", Story("Follow up the security check's high findings", "Tom (IT)",
                 "the daily security check to be all clear again", "no forgotten access or locked staff login stays unnoticed",
                 ["Each high finding of the latest security check is solved or explained", "The next check has no high findings"],
-                "The details stay in the app (Admin › Agents › Security agent, `/Admin/Agents`): this repo is public.", "security:high"),
+                "The details stay in the app (Admin › Automatic checks › Security check, `/Admin/Agents`): this repo is public.", "security:high"),
                 $"The security check has {high} high finding(s)."));
-
-        var tickets = await db.Tickets.AsNoTracking().Include(t => t.Messages)
-            .Where(t => t.Status != TicketStatus.Closed && t.CreatedAt >= since).OrderBy(t => t.Id).ToListAsync();
-        foreach (var t in tickets.Where(t => LooksLikeBug($"{t.Subject}\n{string.Join("\n", t.Messages.Where(m => !m.FromStaff).Select(m => m.Body))}")))
-            list.Add(new($"ticket-bug:{t.Id}", Story($"Check a problem a customer reported ({t.Reference})", "Lotte (support)",
-                $"the problem in {t.Reference} reproduced and fixed", "the customer can use the site and gets a real answer",
-                [$"The problem in {t.Reference} is reproduced, or ruled out", "Fixed with a test, or the ticket says why not"],
-                $"The ticket's text stays in the app (personal data, this repo is public): Admin › Tickets › {t.Reference} (`/Admin/Ticket?id={t.Id}`).",
-                $"ticket-bug:{t.Id}"),
-                $"{t.Reference} reads like a bug report."));
 
         var sync = await db.AuditEntries.AsNoTracking().Where(a => a.Action == Finance.SyncAction).OrderByDescending(a => a.Id).FirstOrDefaultAsync();
         if (sync is { Result: "failed" } && sync.At >= nowUtc.AddDays(-2))
@@ -160,21 +154,10 @@ public static partial class CoderAgent
 
             ### Notes
             {notes}
-            Proposed by the Coder agent (#106) and approved in the LoopCasts admin.
+            Proposed by the Coder check (#106) and approved in the LoopCasts admin.
 
             {Marker(source)}
             """, ["user-story", "bug"]);
-
-    private static readonly string[] BugWords = ["bug", "error", "broken", "crash", "crashes", "doesn't work", "does not work",
-        "not working", "won't load", "doesn't load", "blank page", "white page", "page not found", "404", "500",
-        "foutmelding", "werkt niet", "kapot", "laadt niet", "erreur", "ne marche pas", "ne fonctionne pas", "bogue", "plante"];
-
-    /// A ticket that reads like a bug report (EN/NL/FR words, whole words only: "debug" or "terror" don't count).
-    public static bool LooksLikeBug(string text)
-    {
-        var lower = text.ToLowerInvariant();
-        return BugWords.Any(w => Regex.IsMatch(lower, $@"(?<![\p{{L}}\d]){Regex.Escape(w)}(?![\p{{L}}\d])"));
-    }
 
     private static string Plain(string title) => Regex.Replace(title.ToLowerInvariant(), @"[^\p{L}\d]+", " ").Trim();
 
@@ -256,8 +239,8 @@ public static partial class CoderAgent
             : why.Kind == "duplicate" && (of is null || of.Closed || Plain(of.Title) != Plain(issue.Title))
                 ? $"#{why.Of} is closed, gone or has another title now: #{n} isn't closed as its duplicate." : null;
         var comment = why.Kind == "duplicate"
-            ? $"Closed as a duplicate of #{why.Of}. Proposed by the Coder agent, approved in the LoopCasts admin."
-            : $"Closed: nobody changed it for {StaleDays}+ days and the roadmap doesn't mention it. Proposed by the Coder agent, approved in the LoopCasts admin. Reopen it if it still matters.";
+            ? $"Closed as a duplicate of #{why.Of}. Proposed by the Coder check, approved in the LoopCasts admin."
+            : $"Closed: nobody changed it for {StaleDays}+ days and the roadmap doesn't mention it. Proposed by the Coder check, approved in the LoopCasts admin. Reopen it if it still matters.";
         if (problem is null && !await github.CloseIssueAsync(n, comment)) problem = NoAnswer;
         await ResultAsync(services, p, "github.closed", issue?.Url, problem);
     });

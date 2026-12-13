@@ -60,7 +60,7 @@ public class Approvals
         [MarketingAgent.SendAction] = new("Send the newsletter", StaffService.Marketing, MarketingAgent.CheckSendAsync,
             MarketingAgent.RunSendAsync, MarketingAgent.DescribeSendAsync, MarketingAgent.AfterSendAsync,
             Details: MarketingAgent.Details, Preview: MarketingAgent.Preview, EditPage: MarketingAgent.EditPage),
-        // #106: the Coder agent's board changes; Tom (IT) or an Admin approves, then the site does it on GitHub (After)
+        // #106: the Coder check's board changes; Tom (IT) or an Admin approves, then the site does it on GitHub (After)
         [CoderAgent.IssueAction] = new("Create a GitHub issue", StaffService.IT, CoderAgent.CheckIssueAsync,
             CoderAgent.RunOnGitHubAsync, CoderAgent.DescribeIssueAsync, CoderAgent.AfterIssueAsync, Details: CoderAgent.IssueDetails),
         [CoderAgent.DoneAction] = new("Move a closed issue's card to Done", StaffService.IT, CoderAgent.CheckNumberAsync,

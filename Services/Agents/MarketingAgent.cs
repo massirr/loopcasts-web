@@ -18,7 +18,8 @@ public static class MarketingAgent
     public const int MaxCourses = 6;
 
     public static readonly AgentDef Definition = new(
-        Key, "Marketing agent", StaffService.Marketing, "Yasmine El Amrani",
+        Key, "Marketing check", StaffService.Marketing,
+        "The monthly newsletter: a draft from the courses published that month; a week after it went out, how it did.",
         "Draft the monthly newsletter from the courses we published, one lesson to try and our real prices. Warm and " +
         "short, like five people writing to friends; no hype, no invented numbers. A week after it went out, tell " +
         "Yasmine how it did and one thing to try next month. Nothing goes out until Yasmine approves.",

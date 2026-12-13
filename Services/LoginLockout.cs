@@ -8,7 +8,7 @@ namespace LoopCastsWeb.Services;
 /// <summary>
 /// #101: wrong passwords count. Identity's lockout (5 wrong passwords in a row → locked for 5 minutes; the Lockout page
 /// says so) was only on for two-factor codes, now for passwords too. The moment a login locks goes to the audit log
-/// (the login id only, never the e-mail or a password), so the Security agent sees password guessing.
+/// (the login id only, never the e-mail or a password), so the Security check sees password guessing.
 /// Like a WPF base class with one overridden method: everything else is Identity's own sign-in.
 /// </summary>
 public class LoopCastsSignInManager(UserManager<IdentityUser> users, IHttpContextAccessor context,

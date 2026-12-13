@@ -20,8 +20,8 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 13 | The case page says "waiting for you" but has no Approve button | fixed | #189 | `DecisionBarTests` (approve/reject on the case, Support refused); screenshots |
 | 14 | A refunded order still shows Paid (T-75) | fixed | #188 | `RefundedEverywhereTests` (every page, Finance counts once); live T-75 below; screenshots before/after |
 | 15 | The chat ignores approved FAQ answers ("Can I pause?" → "contact support") | fixed | #186 | eval questions 19-20; live 3/3 (below) |
-| 16 | Two agent systems (C# "agents" page with owners and instructions that never reach Hermes) | open | #196 | |
-| 17 | The Coder check labels course questions as bug reports (T-59/64/66) | open | #196 | |
+| 16 | Two agent systems (C# "agents" page with owners and instructions that never reach Hermes) | fixed | #196 | ADR 0010 B: the AI agents are the Hermes profiles; Admin › Agents is "Automatic checks" (what, when, last run, cases opened; no owner, instructions or dry run), each check opens cases and never proposes (`AutomaticChecksTests`); screenshot before/after |
+| 17 | The Coder check labels course questions as bug reports (T-59/64/66) | fixed | #196 | retired: it no longer reads tickets (a real bug reaches IT as a case through the Support agent); `CoderAgentTests` seeds a ticket full of bug words and gets no problem |
 | – | People › Joiners and leavers: "Offboarded Marieke De Smet 09/12" while she is active | fixed | #184, PR #185 | `StaffTests` (merged twin label) |
 
 Also found while fixing #184: the VM's n8n never had `LOOPCASTS_N8N_TRANSFER_PROJECT` or `LOOPCASTS_N8N_API_KEY`, so
@@ -46,3 +46,7 @@ in the editor (Koze, docs/n8n.md §6).
 - **#188 T-75 refund** (13/12, Approvals › Recently decided on live, as Marieke): order #138, Yearly, €180.29,
   approved 12/12 15:13: "refunded; its access ended today. No Stripe payment (a simulated or hand-paid order)". The
   refund ran; only the pages still said Paid. Simulated, so Finance leaves it out (simulated data never reaches the books).
+- **#190 on the VM** (13/12 ~08:15, after its deploy): the n8n e-mails workflow imported and published (a ticket reply
+  signs with the agent's name + ", LoopCasts"); `setup.sh` re-run: all six agents "on", Support's tools include
+  `resend_invoice`. The first run over ssh couldn't find `hermes` (not on the PATH of an ssh command): fixed in
+  `setup.sh` (#196), nothing was paused.

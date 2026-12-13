@@ -80,7 +80,7 @@ public class CoderAgentTests
     private static readonly ClaimsPrincipal Tom = new(new ClaimsIdentity(
         [new Claim(ClaimTypes.Name, "tom@loopcasts.example"), new Claim(ClaimTypes.Role, StaffService.IT)], "test"));
 
-    /// Four app problems (a failed agent run that already has an issue, 3 locked customer logins, a bug-like ticket, a
+    /// Four app problems (a failed agent run that already has an issue, 3 locked customer logins, a ticket full of bug words (#196: no problem any more), a
     /// failed Stripe sync) and a repo with duplicates, stale issues and a closed issue whose card isn't in Done.
     private static async Task<(ServiceProvider Sp, AppDbContext Db, FakeGitHub GitHub, int Ticket)> SeedAsync(bool token = true)
     {
@@ -91,6 +91,7 @@ public class CoderAgentTests
             FakeGitHub.Issue(30, "Add a newsletter"), FakeGitHub.Issue(31, "Add a newsletter!"),               // 31: duplicate
             FakeGitHub.Issue(32, "Export invoices"), FakeGitHub.Issue(33, "Export  invoices"),                 // 33: on the roadmap
             FakeGitHub.Issue(40, "Dark mode", daysAgo: 100),                                                   // stale
+            FakeGitHub.Issue(41, "Old idea", daysAgo: 100),                                                    // stale: a 6th item (#196)
             FakeGitHub.Issue(10, "Newsletter footer", daysAgo: 100),                                           // stale, on the roadmap
             FakeGitHub.Issue(50, "Payments", daysAgo: 100, label: "epic"),                                     // stale epic
         ]);
@@ -127,46 +128,39 @@ public class CoderAgentTests
         return await sp.GetRequiredService<Approvals>().RunNowAsync(s.Type, s.Target, s.Payload, "mcp: agent-it");
     }
 
-    [Fact]   // criteria 1, 6: each signal becomes a user story; no names, e-mails, ticket text or exception messages
-    public async Task Problems_AreUserStoriesWithoutPersonalData()
+    [Fact]   // criteria 1, 6: each signal becomes a user story; no names, e-mails, ticket text or exception messages.
+             // #196: a ticket full of bug words ("white page") is no problem any more: course questions were labelled bugs
+    public async Task Problems_AreUserStoriesWithoutPersonalData_NoTickets()
     {
-        var (_, db, _, ticket) = await SeedAsync();
+        var (_, db, _, _) = await SeedAsync();
 
         var problems = await CoderAgent.ProblemsAsync(db, DateTime.UtcNow);
 
-        Assert.Equal(["agent-failed:content", "security:high", $"ticket-bug:{ticket}", "stripe-sync:failed"], problems.Select(p => p.Source));
+        Assert.Equal(["agent-failed:content", "security:high", "stripe-sync:failed"], problems.Select(p => p.Source));
         var text = JsonSerializer.Serialize(problems);
-        foreach (var personal in new[] { "Ann", "Peeters", "@", "white page", "4242", "Bob", "customer-1", "site log." })
+        foreach (var personal in new[] { "Ann", "Peeters", "@", "white page", "4242", "Bob", "customer-1", "site log.", "T-" })
             Assert.DoesNotContain(personal, text);
-        var story = problems[2].Draft;
-        Assert.Equal($"Check a problem a customer reported (T-{ticket})", story.Title);
-        Assert.Contains("**As** Lotte (support)", story.Body);
+        var story = problems[1].Draft;
+        Assert.Equal("Follow up the security check's high findings", story.Title);
+        Assert.Contains("**As** Tom (IT)", story.Body);
         Assert.Contains("### Acceptance criteria", story.Body);
-        Assert.Contains($"/Admin/Ticket?id={ticket}", story.Body);
-        Assert.EndsWith(CoderAgent.Marker($"ticket-bug:{ticket}"), story.Body);
+        Assert.Contains("Proposed by the Coder check", story.Body);
+        Assert.EndsWith(CoderAgent.Marker("security:high"), story.Body);
         Assert.Equal(["user-story", "bug"], story.Labels);
         Assert.Contains("InvalidOperationException", problems[0].Draft.Body);   // the error's type only
+        Assert.Contains("Fix: the Content check fails its runs", problems[0].Draft.Title);
     }
-
-    [Theory]
-    [InlineData("Video player broken", true)]
-    [InlineData("De betaling werkt niet", true)]
-    [InlineData("La page ne marche pas", true)]
-    [InlineData("I get a 404 on my invoice", true)]
-    [InlineData("Can I switch to the yearly plan?", false)]
-    [InlineData("How do I debug a workflow?", false)]   // whole words: "debug" isn't "bug"
-    public void LooksLikeBug_WholeWordsInThreeLanguages(string text, bool bug) => Assert.Equal(bug, CoderAgent.LooksLikeBug(text));
 
     [Fact]   // criteria 2, 5: new problems, a card to Done, a duplicate and a stale issue; never roadmap items; 5 a run
     public async Task Run_ProposesProblemsAndBoardFixes_NeverRoadmapItems()
     {
-        var (sp, db, github, ticket) = await SeedAsync();
+        var (sp, db, github, _) = await SeedAsync();
 
         var run = (await RunAsync(sp))!;
 
         Assert.Equal(AgentRunStatus.Ok, run.Status);
-        Assert.Equal(["github.issue security:high", $"github.issue ticket-bug:{ticket}", "github.issue stripe-sync:failed",
-            "github.done 7", "github.close 31"], await ProposedAsync(db));
+        Assert.Equal(["github.issue security:high", "github.issue stripe-sync:failed",
+            "github.done 7", "github.close 31", "github.close 40"], await ProposedAsync(db));
         Assert.Contains("agent-failed:content: already open as #20.", run.Log);   // the duplicate guard (hidden marker)
         Assert.Contains("More to propose", run.Log);
         Assert.Equal(new CoderAgent.Closing("duplicate", 30),
@@ -175,7 +169,7 @@ public class CoderAgentTests
             || r.Body?.Contains("mutation") == true);   // a run only reads GitHub
 
         await RunAsync(sp);   // the next run: what was asked waits; the one left over comes now; roadmap and epic never
-        Assert.Equal("github.close 40", (await ProposedAsync(db)).Last());
+        Assert.Equal("github.close 41", (await ProposedAsync(db)).Last());
         Assert.Equal(6, db.Cases.Count());
         await RunAsync(sp);
         Assert.Equal(6, db.Cases.Count());
@@ -281,13 +275,13 @@ public class CoderAgentTests
         Assert.Contains("didn't answer: nothing proposed", run.Log);
     }
 
-    [Fact]   // criterion 1: an event that made no problem (a plain question) doesn't spend GitHub's 60 reads an hour
+    [Fact]   // criterion 1: an event that made no problem doesn't spend GitHub's 60 reads an hour
     public async Task EventRun_WithoutProblems_DoesntReadGitHub()
     {
         var github = new FakeGitHub();
         var sp = TestDb.Services(github: github, config: new() { ["GitHub:Repo"] = "massirr/loopcasts-web" });
 
-        var run = (await sp.GetRequiredService<AgentRunner>().RunOnceAsync(CoderAgent.Definition, $"event {CustomerServiceAgent.Event}"))!;
+        var run = (await sp.GetRequiredService<AgentRunner>().RunOnceAsync(CoderAgent.Definition, $"event {CoderAgent.AgentFailed}"))!;
 
         Assert.Contains("No new problems", run.Log);
         Assert.Empty(github.Requests);
@@ -310,13 +304,14 @@ public class CoderAgentTests
         Assert.Equal(["epic"], issue.Labels);
     }
 
-    [Fact]   // criteria 1, 8: it listens to four app events; the security check signals a High finding; it has the Coder room
+    [Fact]   // criteria 1, 8: it listens to three app events (#196: not to a new ticket); the security check signals a High finding
     public async Task Events_TheCoderListens_AndTheSecurityCheckSignals()
     {
-        foreach (var e in new[] { CoderAgent.AgentFailed, CoderAgent.SecurityHigh, CoderAgent.StripeSyncFailed, CustomerServiceAgent.Event })
+        foreach (var e in new[] { CoderAgent.AgentFailed, CoderAgent.SecurityHigh, CoderAgent.StripeSyncFailed })
             Assert.True(CoderAgent.Definition.Trigger.Listens(e), e);
+        Assert.False(CoderAgent.Definition.Trigger.Listens("TicketNew"));
         Assert.Contains(CoderAgent.Definition, AgentRunner.All);
-        Assert.Equal((StaffService.IT, "Tom Verhaeghe"), (CoderAgent.Definition.Department, CoderAgent.Definition.Owner));
+        Assert.Equal(StaffService.IT, CoderAgent.Definition.Department);
 
         var (sp, db, _, _) = await SeedAsync();   // 3 locked customer logins = a High finding
         var signals = new List<string>();
