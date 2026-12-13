@@ -143,7 +143,7 @@ public partial class Tickets
                 "Answered on the ticket page instead (the draft edited or replaced).");
         await _db.SaveChangesAsync();
 
-        reply.Emailed = await _n8n.TicketRepliedAsync(t, reply.Body);
+        reply.Emailed = await _n8n.TicketRepliedAsync(t, reply);
         await _db.SaveChangesAsync();
         return (null, reply.Emailed == true);
     }

@@ -31,7 +31,7 @@ public class N8nNotifier
     // Public address of the site, for links in e-mails (no HttpContext in a webhook or background job)
     public string BaseUrl => (_config["App:BaseUrl"] is { Length: > 0 } url ? url : "http://localhost:5180").TrimEnd('/');
 
-    public Task InvoiceCreatedAsync(Invoice invoice, string email, string? passwordSetupCode) => SendAsync(new JsonObject
+    public Task<bool> InvoiceCreatedAsync(Invoice invoice, string email, string? passwordSetupCode) => SendAsync(new JsonObject
     {
         ["event"] = "invoice.created",
         ["to"] = email,
@@ -58,10 +58,13 @@ public class N8nNotifier
 
     /// #96: Support answered a ticket. Plain text; replies to the e-mail don't reach us (no inbound mail), so the mail
     /// points to /My or the contact page. False = n8n not reached (the reply is still on /My).
-    public Task<bool> TicketRepliedAsync(Ticket ticket, string message) => SendAsync(new JsonObject
+    /// #190: "from" = who wrote it ("Support agent (AI)" or a person's first name): the mail signs with it, so a customer
+    /// always sees when an AI answered.
+    public Task<bool> TicketRepliedAsync(Ticket ticket, TicketMessage reply) => SendAsync(new JsonObject
     {
         ["event"] = "ticket.replied", ["to"] = ticket.Email, ["name"] = ticket.Name, ["reference"] = ticket.Reference,
-        ["subject"] = ticket.Subject, ["message"] = message, ["myUrl"] = $"{BaseUrl}/My#tickets", ["contactUrl"] = $"{BaseUrl}/Contact",
+        ["subject"] = ticket.Subject, ["message"] = reply.Body, ["from"] = reply.Author,
+        ["myUrl"] = $"{BaseUrl}/My#tickets", ["contactUrl"] = $"{BaseUrl}/Contact",
     });
 
     /// #95: an employee left or joined; the "Staff changes" workflow removes or invites their n8n user and reports each

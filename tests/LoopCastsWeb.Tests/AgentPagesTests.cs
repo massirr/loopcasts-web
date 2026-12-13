@@ -150,7 +150,8 @@ public class AgentPagesTests : IDisposable
         var people = await admin.GetStringAsync("/Admin/People");
         foreach (var agent in Cases.Agents) Assert.Contains($"/Admin/Agent/{agent.Scope}", people);   // Finance + orchestrator too
         Assert.Contains("Last check-in", people);
-        Assert.Contains("an AI agent (active)", people);
+        Assert.Contains("Support agent (AI)</a> (active)", people);   // #190: Lotte watches the Support agent, she isn't it
+        Assert.DoesNotContain("Lotte Janssens</a>", people);
 
         await PostAsync(admin, "/Admin/People", "PauseAll", new() { ["paused"] = "true" });
         Assert.True(await UseAsync(db => Cases.PausedAsync(db, "agent-it")));

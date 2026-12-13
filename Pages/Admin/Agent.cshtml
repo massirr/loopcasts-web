@@ -40,7 +40,7 @@
         else
         {
             <form method="post" asp-page-handler="Pause" asp-route-scope="@a.Scope" asp-route-paused="@(st.Paused ? "false" : "true")">
-                <button class="@(st.Paused ? "btn-ink" : "btn-quiet btn-danger-quiet") btn-small">@(st.Paused ? $"Resume {a.FirstName}" : $"Pause {a.FirstName}")</button>
+                <button class="@(st.Paused ? "btn-ink" : "btn-quiet btn-danger-quiet") btn-small">@(st.Paused ? "Resume this agent" : "Pause this agent")</button>
             </form>
         }
     </section>
@@ -74,7 +74,7 @@
     </section>
 
     <section class="section" aria-labelledby="out-title">
-        <h2 id="out-title">Handed on by @a.FirstName</h2>
+        <h2 id="out-title">Handed on by @a.Name</h2>
         @await Html.PartialAsync("_StepList", (v.Out, "None yet.", false))
     </section>
 </div>

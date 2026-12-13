@@ -34,6 +34,8 @@
 .office ::deep .lbl-agent { transform: translate(0, -50%); display: grid; max-width: var(--head-w, 110px); color: var(--ink);
     font-weight: 600; text-decoration: none; pointer-events: auto; }
 .office ::deep .lbl-agent span { overflow: hidden; text-overflow: ellipsis; }
+/* #190: the name wraps rather than cut: "Support agent (AI)" must keep its AI label */
+.office ::deep .lbl-agent span:first-child { white-space: normal; overflow-wrap: anywhere; }
 .office ::deep .lbl-agent .lbl-state { font-weight: 400; color: var(--ink-2); }
 .office ::deep .lbl-agent[data-state="working"] .lbl-state { color: var(--ok); font-weight: 600; }
 .office ::deep .lbl-agent[data-state="away"] .lbl-state { color: var(--warn); }

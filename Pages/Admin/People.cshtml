@@ -38,7 +38,7 @@
                 <button class="@(Model.AllPaused ? "btn-ink" : "btn-quiet btn-danger-quiet") btn-small">@(Model.AllPaused ? "Resume all agents" : "Pause all agents")</button>
             </form>
         </div>
-        <p class="muted">Every employee but Marieke works as an AI agent: it checks the work board every minute and acts through the site's rules. Open one to see what it does or to pause it.</p>
+        <p class="muted">An AI agent per department checks the work board every minute and acts through the site's rules; a person of that department watches it, Marieke decides the gate. Open one to see what it does or to pause it.</p>
         <div class="table-scroll">
             <table class="table table-dense">
                 <thead><tr><th>Agent</th><th>Department</th><th>Status</th><th>Last check-in</th><th>Now doing</th><th>Waiting</th><th>With Marieke</th><th>Actions today</th></tr></thead>
@@ -76,14 +76,11 @@
                     </div>
                     <dl class="facts">
                         <dt>E-mail</dt><dd class="mail">@(mail[..split])<wbr />@(mail[split..])</dd>
+                        <dt>Last login</dt><dd>@LastLogin(p)</dd>
                         @if (Model.AgentOf(p) is { } agent)
                         {
-                            <dt>Last check-in</dt><dd>@(agent.LastCheckIn is { } at ? Cases.Time(at) : "Not since the site started")</dd>
-                            <dt>Works as</dt><dd><a href="@Url.Page("/Admin/Agent", new { scope = agent.Agent.Scope })">an AI agent (@(agent.Paused ? "paused" : "active"))</a></dd>
-                        }
-                        else
-                        {
-                            <dt>Last login</dt><dd>@LastLogin(p)</dd>
+                            @* #190: a person watches their department's agent; the agent is not them *@
+                            <dt>Watches</dt><dd><a href="@Url.Page("/Admin/Agent", new { scope = agent.Agent.Scope })">@agent.Agent.Name</a> (@(agent.Paused ? "paused" : "active"))</dd>
                         }
                     </dl>
                     <div class="card-foot stack">

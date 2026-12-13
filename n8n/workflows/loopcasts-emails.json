@@ -209,7 +209,7 @@
         "options": {
           "appendAttribution": false
         },
-        "text": "=Hi {{ ($json.body.name || '').split(' ')[0] || 'there' }},\n\n{{ $json.body.message }}\n\nWant to answer? Replies to this e-mail don't reach us: answer on your My courses page ({{ $json.body.myUrl }}) or ask a new question at {{ $json.body.contactUrl }}.\n\nThe LoopCasts team\n(question {{ $json.body.reference }})"
+        "text": "=Hi {{ ($json.body.name || '').split(' ')[0] || 'there' }},\n\n{{ $json.body.message }}\n\nWant to answer? Replies to this e-mail don't reach us: answer on your My courses page ({{ $json.body.myUrl }}) or ask a new question at {{ $json.body.contactUrl }}.\n\n{{ $json.body.from ? $json.body.from + ', LoopCasts' : 'The LoopCasts team' }}\n(question {{ $json.body.reference }})"
       },
       "credentials": {
         "smtp": {

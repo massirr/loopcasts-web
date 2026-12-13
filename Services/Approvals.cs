@@ -377,7 +377,7 @@ public class Approvals
         var id = int.Parse(p.Target);
         var t = await db.Tickets.Include(t => t.Messages).FirstAsync(t => t.Id == id);
         var reply = t.Messages.Where(m => m.FromStaff).MaxBy(m => m.Id)!;
-        reply.Emailed = await services.GetRequiredService<N8nNotifier>().TicketRepliedAsync(t, reply.Body);
+        reply.Emailed = await services.GetRequiredService<N8nNotifier>().TicketRepliedAsync(t, reply);
         await db.SaveChangesAsync();
     }
 

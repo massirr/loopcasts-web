@@ -18,7 +18,7 @@ while Marieke paused it (or all agents) and after its daily limit (`Agents:Daily
 |---|---|
 | `content` | `list_courses`, `courses_without_lessons`, `add_course`, `add_video`, `publish_course` |
 | `agent-orchestrator` | `my_work`, `case_details`, `hand_off` |
-| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `reply_to_ticket`, `recent_questions`, `propose_faq` |
+| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `reply_to_ticket`, `recent_questions`, `propose_faq`, `resend_invoice` |
 | `agent-finance` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `mark_order_paid`, `income_summary` |
 | `agent-content` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `courses_without_lessons`, `add_video`, `publish_course` |
 | `agent-marketing` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `newsletter_stats`, `send_newsletter` |
@@ -34,7 +34,8 @@ while Marieke paused it (or all agents) and after its daily limit (`Agents:Daily
 | `ask_marieke` | the gate: a refund (with the order id) or a promise; the case waits for her and comes back when she decides |
 | `close` | done, with a note of what happened |
 | `customer_account` | orders, invoices and plans of the case's customer (no names, no e-mail addresses) |
-| `reply_to_ticket` | the reply on the case's ticket, signed "<first name> (AI agent)"; money or a deadline without an approved request = held for Marieke |
+| `reply_to_ticket` | the reply on the case's ticket, signed "Support agent (AI)" (on /My and in the mail, #190); a discount without an approved request, money going back without a refund that ran on the case, an amount, a deadline or an outside link = held for Marieke |
+| `resend_invoice` | #190: the existing invoice mail again (same number and link, no password link) for an order of the case's customer; audit `invoice.resent` + a step on the case |
 | `recent_questions` | #164: the last 30 tickets' subject and first lines (as data, without who asked) + what the chat's FAQ covers |
 | `propose_faq` | #164: an FAQ entry for the chat from tickets of 2+ different people; always waits for Marieke (`faq.add`), the case goes on |
 | `mark_order_paid` | the case's order, when Stripe has the payment (the site checks Stripe); never a refund |

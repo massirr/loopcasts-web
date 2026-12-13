@@ -296,7 +296,7 @@ public static class McpTools
     }
 
     [McpServerTool(Name = "reply_to_ticket")]
-    [Description("Send the customer a reply on the case's ticket (e-mail + their My page), signed with your first name as an AI agent. A reply that mentions money back or a discount is held for Marieke unless she approved a refund or promise on this case; one with an amount (any number), a deadline or a link is always held.")]
+    [Description("Send the customer a reply on the case's ticket (e-mail + their My page), signed with your agent name and the AI label. A reply that mentions a discount or credit is held for Marieke unless she approved a promise or refund on this case; money going back ('refunded', 'on its way') only after a refund on this case ran; one with an amount (any number), a deadline or a link is always held.")]
     public static async Task<string> ReplyToTicket(AppDbContext db, Approvals approvals, IHttpContextAccessor http, N8nNotifier n8n,
         [Description("The case id (a ticket case)")] int caseId,
         [Description("The reply as the customer reads it; the e-mail starts with \"Hi {name},\" itself")] string reply,
@@ -308,8 +308,8 @@ public static class McpTools
         var (kind, ticketId) = Cases.Subject(c!.About);
         if (kind != "ticket") return $"Not sent: {c.Reference} is not about a ticket.";
         var payload = JsonSerializer.Serialize(new Tickets.Draft(reply.Trim(),
-            asksCustomer ? TicketStatus.Waiting : TicketStatus.Answered, $"{me.FirstName} (AI agent)"));
-        if (Cases.NeedsMarieke(reply, await Cases.CoveredAsync(db, c.Id), n8n.BaseUrl))
+            asksCustomer ? TicketStatus.Waiting : TicketStatus.Answered, me.Name));   // #190: "Support agent (AI)"
+        if (Cases.NeedsMarieke(reply, await Cases.CoverAsync(db, c.Id), n8n.BaseUrl))
             return await HoldAsync(db, approvals, me, c, Approvals.HeldReply, ticketId.ToString(), payload, "reply");
         return await ActAsync(db, http, caseId, () => approvals.RunNowAsync("ticket.reply", ticketId.ToString(), payload, McpScopes.Actor(me.Scope)), "Not sent");
     }
@@ -331,6 +331,30 @@ public static class McpTools
         await db.SaveChangesAsync();
         return $"Held: the {what} mentions money back, a discount, an amount, a deadline or a link, so Marieke decides (request {held.Proposal.Id}). "
             + $"{c.Reference} waits for her; leave it.";
+    }
+
+    [McpServerTool(Name = "resend_invoice")]
+    [Description("E-mail the customer their existing invoice again (same number, same link as the first mail): only an invoice of this case's customer. After it was sent you may tell them so; never say you sent something you didn't.")]
+    public static async Task<string> ResendInvoice(AppDbContext db, N8nNotifier n8n, IHttpContextAccessor http,
+        [Description("The case id")] int caseId,
+        [Description("The order id (from customer_account)")] int orderId)
+    {
+        if (Me(http) is not { } me) return NotAnAgent;
+        return await ActAsync(db, http, caseId, async () =>
+        {
+            // #190 (finding 9, T-72 "we are sending the invoice"): the agent gets the tool instead of only the promise
+            if (await Cases.ReadableAsync(db, me, caseId) is not { } c || (await CaseOrdersAsync(db, c)).FirstOrDefault(o => o.Id == orderId) is not { } order)
+                return new($"order {orderId} isn't this case's customer's order.");
+            if (await db.Invoices.AsNoTracking().FirstOrDefaultAsync(i => i.OrderId == orderId) is not { } invoice)
+                return new($"order {orderId} has no invoice (it isn't paid).");
+            var dayAgo = DateTime.UtcNow.AddDays(-1);   // review #190: a ticket's e-mail isn't verified: no mail storm to an owner
+            if (await db.AuditEntries.AnyAsync(a => a.Action == "invoice.resent" && a.Target == $"invoice {invoice.Number}" && a.At > dayAgo))
+                return new($"invoice {invoice.Number} was already e-mailed again today; it is also on the customer's My courses page.");
+            if (!await n8n.InvoiceCreatedAsync(invoice, order.Email, null))   // no password link: that was the first mail's
+                return new("the mail service didn't answer. The invoice is on the customer's My courses page: tell them that.");
+            Audit.Add(db, McpScopes.Actor(me.Scope), "invoice.resent", $"invoice {invoice.Number}");
+            return new(null, $"Invoice {invoice.Number} e-mailed again to the customer.");
+        }, "Not sent");
     }
 
     [McpServerTool(Name = "mark_order_paid")]
@@ -401,7 +425,7 @@ public static class McpTools
         var (material, why) = await MarketingAgent.GatherAsync(db, now);
         if (material is null) return $"Not sent: {why}";
         var payload = JsonSerializer.Serialize(MarketingAgent.Compose(material, opening, n8n.BaseUrl));
-        if (Cases.NeedsMarieke(opening, await Cases.CoveredAsync(db, c!.Id), n8n.BaseUrl))
+        if (Cases.NeedsMarieke(opening, await Cases.CoverAsync(db, c!.Id), n8n.BaseUrl))
             return await HoldAsync(db, approvals, me, c, Approvals.HeldNewsletter, material.Month, payload, "newsletter opening");
         return await ActAsync(db, http, caseId, () => approvals.RunNowAsync(MarketingAgent.SendAction, material.Month, payload, McpScopes.Actor(me.Scope)), "Not sent");
     }
