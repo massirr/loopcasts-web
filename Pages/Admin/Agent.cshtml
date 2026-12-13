@@ -18,6 +18,26 @@
     </header>
 
     @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+
+    @if (a.Department is { } department)
+    {
+        @* #197 (ADR 0010 A): talking to an agent goes through a case *@
+        <section class="card stack" aria-labelledby="task-title">
+            <h2 id="task-title">New task</h2>
+            <form method="post" asp-page-handler="Task" asp-route-scope="@a.Scope">
+                <div class="stack">
+                    <div class="field">
+                        <label for="task">What should the @department agent do?</label>
+                        <textarea id="task" name="task" rows="3" required maxlength="1000" aria-describedby="task-help"></textarea>
+                        <p id="task-help" class="small muted">It becomes a case for @department with you as its source. The agent
+                            picks it up on its next check (every minute while it runs) and asks you here if it needs to know more.</p>
+                    </div>
+                    <div><button class="btn-ink btn-small" data-busy-text="Sending…">Give the task</button></div>
+                </div>
+            </form>
+        </section>
+    }
 
     <section class="card stack" aria-labelledby="status-title">
         <div class="section-head">

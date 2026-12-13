@@ -84,9 +84,10 @@ input[readonly] { background: var(--thumb); }
 .decision-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .decision-bar > form { margin: 0; }
 .decision-reject[open] { flex-basis: 100%; }
-.decision-reject > summary { list-style: none; cursor: pointer; width: fit-content; }
-.decision-reject > summary::-webkit-details-marker { display: none; }
-.decision-reject > form { margin-top: 8px; }
+.decision-reject > summary, .task-toggle > summary { list-style: none; cursor: pointer; width: fit-content; }
+.decision-reject > summary::-webkit-details-marker, .task-toggle > summary::-webkit-details-marker { display: none; }
+.decision-reject > form, .task-toggle > form { margin-top: 8px; }
+.task-toggle > form { max-width: 640px; }   /* #197: New task in the Office */
 .stack { display: grid; gap: 12px; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 /* a list without bullets: People (#95) and the ticket page (#96) */

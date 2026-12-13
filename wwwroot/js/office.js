@@ -146,9 +146,9 @@ function renderWaiting() {
     if (sig === waitingSig) return;   // aria-live: only announce real changes
     waitingSig = sig;
     keepFocus(waitingBox, !state.waiting.length
-        ? [el('p', { className: 'muted', textContent: 'Nothing waits for you. An agent asks here when a refund, a discount or a promise to a customer needs your yes.' })]
+        ? [el('p', { className: 'muted', textContent: 'Nothing waits for you. An agent asks here when a refund, a discount or a promise to a customer needs your yes, or when it has a question.' })]
         : [el('ul', { className: 'requests' }, ...state.waiting.map(r => el('li', {},
-            link(r.link, `request:${r.id}`, r.what),
+            link(r.link, r.key, r.what),   // #197: a request or a question
             r.case && el('span', { className: 'wrap-any', textContent: r.case }),
             el('span', { className: 'small muted' }, r.late && el('strong', { className: 'state-late', textContent: 'Late. ' }),
                 `Asked at ${time(r.since)}.`))))]);

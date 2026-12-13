@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using LoopCastsWeb.Data;
@@ -217,13 +218,115 @@ public static partial class Cases
         Add(db, c, who, kind, Short(text, 2000));
     }
 
+    // ---- people talk to agents (#197, ADR 0010 A): a task, a note, a question and its answer ----
+
+    /// Who may give a department's agent a task, a note or an answer: Admin, or a person of that department (the rule
+    /// of Approvals.MayDecide). A case without a department (New) is Admin only.
+    public static bool MaySpeak(ClaimsPrincipal user, string? department) =>
+        user.IsInRole(StaffService.Admin) || (department is not null && user.IsInRole(department));
+
+    public const string Question = "question";
+
+    /// New task: a department and a text become a case for its agent, straight to the department (no triage), with the
+    /// person as its source. About = "task {its own number}". Saves.
+    public static async Task<(Case? Case, string? Problem)> NewTaskAsync(AppDbContext db, string? department, string? text, ClaimsPrincipal user)
+    {
+        var to = Departments.FirstOrDefault(d => d.Equals(department?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (to is null) return (null, $"Choose a department: {string.Join(", ", Departments)}.");
+        if (!MaySpeak(user, to)) return (null, $"Only an Admin or someone of {to} gives {to}'s agent a task.");
+        if (Note(text) is not { } task) return (null, "Write the task (max 1000 characters).");
+        var who = Audit.Who(user);
+        var c = await OpenAsync(db, $"task new {Guid.NewGuid():N}", $"Task: {Short(task.Split('\n')[0].Trim(), 80)}", to, task, who);
+        await db.SaveChangesAsync();
+        c.About = $"task {c.Id}";   // its own number: one case per task
+        Audit.Add(db, who, "case.task", c.Reference, to);
+        await db.SaveChangesAsync();
+        return (c, null);
+    }
+
+    /// A person's note on an open case: a timeline step. A Working case goes back to its department, so its agent's inbox
+    /// sees the note (AgentWakes: a step by someone else = new work); a case that waits for an answer keeps waiting.
+    public static async Task<string?> NoteAsync(AppDbContext db, int caseId, string? text, ClaimsPrincipal user)
+    {
+        var c = await db.Cases.AsNoTracking().FirstOrDefaultAsync(x => x.Id == caseId);
+        if (c is null || !MaySpeak(user, c.Department)) return "You can't add a note to this case.";
+        if (c.Stage == CaseStage.Done) return $"{c.Reference} is done: give a new task instead.";
+        if (Note(text) is not { } note) return "Write the note (max 1000 characters).";
+        // review #197: moved only if it is still Working (the agent may close or ask meanwhile); note + move as one
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var now = DateTime.UtcNow;
+        await db.Cases.Where(x => x.Id == caseId && x.Stage == CaseStage.Working).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Stage, CaseStage.WithDepartment).SetProperty(x => x.Holder, (string?)null).SetProperty(x => x.Since, now));
+        await ReloadTrackedAsync(db, caseId);
+        var who = Audit.Who(user);
+        db.CaseEvents.Add(new CaseEvent { CaseId = c.Id, At = now, Actor = who, Kind = "noted", Text = note });
+        Audit.Add(db, who, "case.note", c.Reference);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return null;
+    }
+
+    /// ask_question: the agent asks Marieke or a person of the case's department something it needs to go on. The case
+    /// waits for the first answer (AnswerAsync). Refunds, discounts and promises stay ask_marieke (the gate).
+    public static async Task<string> AskAsync(AppDbContext db, AgentInfo agent, int caseId, string? question)
+    {
+        if (Note(question) is not { } q) return "Not asked: write the question (max 1000 characters).";
+        var (c, problem) = await TakeAsync(db, agent, caseId);
+        if (problem is not null) return $"Not asked: {problem}";
+        if (await db.Proposals.AnyAsync(p => p.CaseId == caseId && p.Status == ProposalStatus.Pending))   // review #197
+            return $"Not asked: a request of {c!.Reference} waits for Marieke. Ask when she has decided.";
+        Waiting(db, c!, agent.Scope, Question, q);
+        await db.SaveChangesAsync();
+        return $"Asked. {c!.Reference} waits for an answer from Marieke or {c.Department} and comes back to you with it: leave it until then.";
+    }
+
+    /// The question a case waits on: its latest "question" step, while it waits and no gate request of it is pending
+    /// (null = it doesn't wait, or it waits for Marieke's yes or no).
+    public static async Task<CaseEvent?> QuestionAsync(AppDbContext db, Case c) =>
+        c.Stage != CaseStage.WaitingForMarieke
+            || await db.Proposals.AnyAsync(p => p.CaseId == c.Id && p.Status == ProposalStatus.Pending) ? null
+            : await db.CaseEvents.AsNoTracking().Where(e => e.CaseId == c.Id && e.Kind == Question)
+                .OrderByDescending(e => e.Id).FirstOrDefaultAsync();
+
+    /// The first answer counts: a timeline step, and the case goes back to its department (its agent wakes). One
+    /// conditional UPDATE moves it, so of two answers at the same moment only one finds it still waiting.
+    /// questionId = the question the form showed (review #197): an old tab can't answer a newer question.
+    public static async Task<string?> AnswerAsync(AppDbContext db, int caseId, int questionId, string? text, ClaimsPrincipal user)
+    {
+        var c = await db.Cases.AsNoTracking().FirstOrDefaultAsync(x => x.Id == caseId);
+        if (c is null || !MaySpeak(user, c.Department)) return "You can't answer on this case.";
+        if (Note(text) is not { } answer) return "Write the answer (max 1000 characters).";
+        if (await QuestionAsync(db, c) is not { } question || question.Id != questionId)
+            return $"{c.Reference} doesn't wait for an answer to that question (any more). Reload the case.";
+        await using var tx = await db.Database.BeginTransactionAsync();   // the move and its step: both or neither
+        var now = DateTime.UtcNow;
+        var moved = await db.Cases.Where(x => x.Id == caseId && x.Stage == CaseStage.WaitingForMarieke)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Stage, CaseStage.WithDepartment)
+                .SetProperty(x => x.Holder, (string?)null).SetProperty(x => x.Since, now));
+        if (moved == 0) return $"{c.Reference} was answered already.";
+        await ReloadTrackedAsync(db, caseId);
+        var who = Audit.Who(user);
+        db.CaseEvents.Add(new CaseEvent { CaseId = c.Id, At = now, Actor = who, Kind = "answered", Text = answer });
+        Audit.Add(db, who, "case.answer", c.Reference);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return null;
+    }
+
+    /// ExecuteUpdate writes past the change tracker: a copy this context already tracks would keep the old stage.
+    private static async Task ReloadTrackedAsync(AppDbContext db, int caseId)
+    {
+        if (db.Cases.Local.FirstOrDefault(x => x.Id == caseId) is { } tracked) await db.Entry(tracked).ReloadAsync();
+    }
+
     private static void Move(Case c, CaseStage stage, string? holder) =>
         (c.Stage, c.Holder, c.Since) = (stage, holder, DateTime.UtcNow);
 
     private static void Add(AppDbContext db, Case c, string actor, string kind, string text) =>
         db.CaseEvents.Add(new CaseEvent { CaseId = c.Id, At = DateTime.UtcNow, Actor = actor, Kind = kind, Text = text });
 
-    private static string? Note(string? note) => note?.Trim() is { Length: > 0 and <= 1000 } t ? t : null;
+    // review #197: a form sends a line break as CRLF where the browser's maxlength counts 1
+    private static string? Note(string? note) => note?.Replace("\r\n", "\n").Trim() is { Length: > 0 and <= 1000 } t ? t : null;
 
     private static string Short(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 
