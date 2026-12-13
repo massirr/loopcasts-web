@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LoopCastsWeb.Data;
+using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Protocol;
@@ -11,8 +12,8 @@ namespace LoopCastsWeb.Api;
 
 /// <summary>
 /// #93: every outside AI client has its own key and a fixed list of tools, like the automatic checks (#104) have their
-/// actions. Keys live only in settings: Mcp:Clients:&lt;scope&gt;:Key (user-secrets locally, Mcp__Clients__finance__Key
-/// on Azure); a new key = a settings change. The key decides the scope on the server; the client never says who it is.
+/// actions. A key is a setting, Mcp:Clients:&lt;scope&gt;:Key (user-secrets locally, Mcp__Clients__finance__Key
+/// on Azure), or (#198, ADR 0011) made on Admin › Connections. The key decides the scope on the server; the client never says who it is.
 /// A client sees only its tools; another tool is refused ("Forbidden") and audit-logged. Every call is audit-logged.
 /// #159 (ADR 0008): one key per AI agent (agent-*), with the board tools and its department's own actions; the site's
 /// checks decide every action, a paused agent or one over its daily limit is refused. Only the gate waits for Marieke.
@@ -90,7 +91,14 @@ public static class McpScopes
     /// Azure allows only letters, digits, "." and "_" in setting names: customer-service → Mcp:Clients:customer_service:Key.
     public static string KeySetting(string scope) => $"Mcp:Clients:{scope.Replace('-', '_')}:Key";
 
-    public static ClaimsPrincipal Principal(string scope) => new(new ClaimsIdentity([new Claim(ScopeClaim, scope)], "mcp-key"));
+    /// #198: a key made on Admin › Connections also carries its name, so the audit log says which key called.
+    public static ClaimsPrincipal Principal(string scope, string? keyName = null) => new(new ClaimsIdentity(
+        keyName is null ? [new Claim(ScopeClaim, scope)] : [new Claim(ScopeClaim, scope), new Claim(KeyClaim, keyName)], "mcp-key"));
+
+    public const string KeyClaim = "mcp_key";
+
+    // ' (key "Marieke's Claude Desktop")' after an audit result; nothing for a key from the Azure settings
+    private static string Via(ClaimsPrincipal? user) => user?.FindFirst(KeyClaim)?.Value is { } name ? $" (key \"{name}\")" : "";
 
     public static string? Of(ClaimsPrincipal? user) => user?.FindFirst(ScopeClaim)?.Value;
 
@@ -123,7 +131,7 @@ public static class McpScopes
                     var args = Arguments(context.Params?.Arguments, PersonalTools.Contains(tool));
                     if (!Allowed(scope, tool))
                     {
-                        await Audit.WriteAsync(db, Actor(scope), "mcp.refused", tool, $"{args} → not in this client's scope");
+                        await Audit.WriteAsync(db, Actor(scope), "mcp.refused", tool, $"{args} → not in this client's scope{Via(context.User)}");
                         return new CallToolResult
                         {
                             IsError = true,
@@ -132,12 +140,12 @@ public static class McpScopes
                     }
                     if (Cases.Agent(scope) is not null && await BrakeAsync(db, scope!, context.Services!) is { } brake)   // #159
                     {
-                        await Audit.WriteAsync(db, Actor(scope), "mcp.refused", tool, $"{args} → {brake}");
+                        await Audit.WriteAsync(db, Actor(scope), "mcp.refused", tool, $"{args} → {brake}{Via(context.User)}");
                         return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = brake }] };
                     }
                     var result = await next(context, cancel);
                     // never the answer itself: list_members returns e-mails, and those don't belong in the audit log
-                    await Audit.WriteAsync(db, Actor(scope), "mcp.call", tool, $"{args} → {(result.IsError == true ? "error" : "ok")}");
+                    await Audit.WriteAsync(db, Actor(scope), "mcp.call", tool, $"{args} → {(result.IsError == true ? "error" : "ok")}{Via(context.User)}");
                     return result;
                 });
             });
@@ -160,15 +168,15 @@ public static class McpScopes
         app.MapMcp("/mcp").AddEndpointFilter(async (context, next) =>
         {
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-            if (await ScopeOfAsync(context.HttpContext, app.Configuration, db) is not { } scope) return Results.Unauthorized();
-            context.HttpContext.User = Principal(scope);
+            if (await CallerAsync(context.HttpContext, app.Configuration, db) is not { } caller) return Results.Unauthorized();
+            context.HttpContext.User = caller;
             return await next(context);
         });
         // the agents ask every minute (a cron check in Hermes, hermes/inbox.sh): one key check and one small query.
         // wake = start the model now (#161, AgentWakes): only for new work, never when paused or over the daily limit
         app.MapGet("/api/agents/inbox", async (HttpContext http, AppDbContext db, AgentWakes wakes) =>
         {
-            if (await ScopeOfAsync(http, app.Configuration, db) is not { } scope || Cases.Agent(scope) is not { } agent)
+            if (Of(await CallerAsync(http, app.Configuration, db)) is not { } scope || Cases.Agent(scope) is not { } agent)
                 return Results.Unauthorized();
             var now = DateTime.UtcNow;
             Cases.CheckedIn(scope, now);
@@ -186,12 +194,55 @@ public static class McpScopes
         });
     }
 
-    private static async Task<string?> ScopeOfAsync(HttpContext http, IConfiguration config, AppDbContext db)
+    /// #198: the key from X-LoopCasts-Mcp-Key, or from "Authorization: Bearer" (what Claude Desktop and n8n send).
+    public static string SentKey(HttpRequest request) =>
+        request.Headers[McpTools.KeyHeader].ToString() is { Length: > 0 } key ? key
+        : request.Headers.Authorization.ToString() is var auth && auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            ? auth["Bearer ".Length..].Trim() : "";
+
+    /// Who is calling, or null = 401. A key from the Azure settings (#93), refused once revoked (#95); else a key made on
+    /// Admin › Connections (#198), found by its SHA-256 (a random 32-byte key: the lookup leaks nothing) and not revoked.
+    private static async Task<ClaimsPrincipal?> CallerAsync(HttpContext http, IConfiguration config, AppDbContext db)
     {
-        var key = http.Request.Headers[McpTools.KeyHeader].ToString();
-        if (ScopeFor(key, config) is not { } scope) return null;
+        var key = SentKey(http.Request);
+        if (key.Length == 0) return null;
         var fingerprint = Fingerprint(key);
-        return await db.RevokedMcpKeys.AnyAsync(k => k.Fingerprint == fingerprint) ? null : scope;
+        if (ScopeFor(key, config) is { } scope)
+            return await db.RevokedMcpKeys.AnyAsync(k => k.Fingerprint == fingerprint) ? null : Principal(scope);
+        var made = await db.McpKeys.AsNoTracking().Where(k => k.Fingerprint == fingerprint && k.RevokedAt == null)
+            .Select(k => new { k.Id, k.Scope, k.Name }).FirstOrDefaultAsync();
+        if (made is null || !Tools.ContainsKey(made.Scope)) return null;
+        var now = DateTime.UtcNow;   // "last used" to the minute: no write per call (review #198)
+        await db.McpKeys.Where(k => k.Id == made.Id && (k.LastUsedAt == null || k.LastUsedAt < now.AddMinutes(-1)))
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.LastUsedAt, now));
+        return Principal(made.Scope, made.Name);
+    }
+
+    /// #198: a new key for ONE existing scope. The key is returned once and never stored: only its SHA-256.
+    public const int KeyNameMax = 60;
+
+    public static async Task<(string? Key, string? Error)> MakeKeyAsync(AppDbContext db, string? name, string? scope, string who)
+    {
+        name = name is null ? null : new string(name.Where(c => !char.IsControl(c)).ToArray()).Trim();   // one line in the audit log
+        if (name is not { Length: > 0 and <= KeyNameMax })
+            return (null, $"Give the key a name of 1 to {KeyNameMax} characters, like \"Marieke's Claude Desktop\".");
+        if (scope is null || !Tools.ContainsKey(scope)) return (null, "Pick one of the scopes in the list.");
+        var key = "lcmcp_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        db.McpKeys.Add(new McpKey { Name = name, Scope = scope, Fingerprint = Fingerprint(key), MadeBy = who, MadeAt = DateTime.UtcNow });
+        Audit.Add(db, who, "mcp.key-made", scope, name);
+        await db.SaveChangesAsync();
+        return (key, null);
+    }
+
+    /// #198: revoked at once: the next call with the key gets 401. Already revoked or unknown = nothing happens.
+    public static async Task<string> RevokeKeyAsync(AppDbContext db, int id, string who)
+    {
+        if (await db.McpKeys.AsNoTracking().FirstOrDefaultAsync(k => k.Id == id && k.RevokedAt == null) is not { } key)
+            return "That key is revoked already.";
+        await db.McpKeys.Where(k => k.Id == id && k.RevokedAt == null).ExecuteUpdateAsync(s => s
+            .SetProperty(k => k.RevokedAt, DateTime.UtcNow).SetProperty(k => k.RevokedBy, who));
+        await Audit.WriteAsync(db, who, "mcp.key-revoked", key.Scope, key.Name);
+        return $"Revoked: \"{key.Name}\" gets no answer from now on.";
     }
 
     // The arguments for the audit log, short. The key is a header, never an argument.

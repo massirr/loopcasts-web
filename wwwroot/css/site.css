@@ -180,6 +180,12 @@ input[readonly] { background: var(--thumb); }
 .field { display: grid; gap: 4px; min-width: 0; }
 .field-hint { color: var(--ink-2); font-size: .875rem; font-weight: 400; }
 .check { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+/* #198: a radio with a second line (Connections: the scope and its tools) */
+.check-list { display: grid; gap: 8px; }
+.check-list .check { align-items: start; }
+.check-list .check input { margin-top: 5px; }
+.check-text { display: grid; gap: 2px; min-width: 0; }
+.check-text .muted { font-weight: 400; }
 
 /* person chip + support line */
 .chip { width: 28px; height: 28px; border-radius: 50%; background: var(--enamel); color: #fff; font: 700 .68rem/1 var(--font-body); display: inline-grid; place-items: center; flex: none; letter-spacing: .02em; }

@@ -65,7 +65,7 @@ document.querySelectorAll("[data-copy]").forEach(button => {
   const fallback = document.getElementById(button.dataset.copy);
   const label = button.textContent;
   button.hidden = false;
-  fallback.hidden = true;
+  if (!button.hasAttribute("data-copy-show")) fallback.hidden = true;   // #198: the key page keeps its text visible
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(fallback.value);

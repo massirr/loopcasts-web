@@ -167,6 +167,16 @@ public class SecurityAgentTests
         var later = await FindAsync(db, DateTime.UtcNow.AddDays(100));
         Assert.Contains(later, f => f is { Severity: Severity.Medium } && f.Text == "The MCP key of \"agent-finance\" is 100 days old: time for a new one (docs/mcp.md).");
         Assert.Contains(later, f => f is { Severity: Severity.Low } && f.Text.StartsWith("The MCP key of \"agent-it\" was refused"));
+
+        // #198: a key made on Admin › Connections ages from when it was made; a revoked one no longer counts
+        await McpScopes.MakeKeyAsync(db, "Claude Desktop", "content", "marieke@loopcasts.example");
+        await McpScopes.MakeKeyAsync(db, "Old n8n", "content", "marieke@loopcasts.example");
+        await McpScopes.RevokeKeyAsync(db, db.McpKeys.Single(k => k.Name == "Old n8n").Id, "marieke@loopcasts.example");
+        later = await FindAsync(db, DateTime.UtcNow.AddDays(91));
+        Assert.Contains(later, f => f is { Severity: Severity.Medium }
+            && f.Text == "The MCP key \"Claude Desktop\" (content) is 91 days old: make a new one in Admin › Connections and revoke this one.");
+        Assert.DoesNotContain(later, f => f.Text.Contains("Old n8n"));
+        Assert.DoesNotContain(await FindAsync(db, DateTime.UtcNow.AddDays(89)), f => f.Text.Contains("Claude Desktop"));
     }
 
     [Fact]   // criteria 1, 7: rule 6 per person, staff only, at fixed times (30/11/2026 is a Monday, Brussels = UTC+1)

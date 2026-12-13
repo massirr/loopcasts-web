@@ -50,3 +50,9 @@ in the editor (Koze, docs/n8n.md §6).
   signs with the agent's name + ", LoopCasts"); `setup.sh` re-run: all six agents "on", Support's tools include
   `resend_invoice`. The first run over ssh couldn't find `hermes` (not on the PATH of an ssh command): fixed in
   `setup.sh` (#196), nothing was paused.
+- **#197 talk to agents** (13/12, after its deploy; `setup.sh` re-run: the five department agents have `ask_question`,
+  the orchestrator not). As Marieke on live: **New task** to Support "How many questions in the last 7 days, and
+  about what?" (C-67) at 12:42 → taken and closed with a topic summary at 12:44. **New task** to Content "Add a video
+  to the course." (C-68) at 12:42 → at 12:43 the agent asked which course, title, length and chapters (Waiting for
+  Marieke, answer box) → answered at 12:46 "No video this time" → taken again and closed at 12:47 with "nothing was
+  added". No mail was sent (Mailtrap quota).

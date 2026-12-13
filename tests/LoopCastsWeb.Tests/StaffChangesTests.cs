@@ -236,4 +236,20 @@ public class StaffChangesTests
         Assert.Equal(2, code.Count);
         Assert.Equal(Allowlist(code[0]), Allowlist(code[1]));        // offboard and onboard report the same way
     }
+
+    [Fact]   // #198: offboarding stops the keys made on Admin › Connections for the scopes the leaver's department uses
+    public async Task Offboard_RevokesTheDepartmentsPageKeys()
+    {
+        var (marieke, tom) = await Team();
+        await McpScopes.MakeKeyAsync(Db, "IT laptop", "agent-it", "marieke@loopcasts.example");
+        await McpScopes.MakeKeyAsync(Db, "Marieke's Claude Desktop", "content", "marieke@loopcasts.example");
+
+        Assert.Null((await Changes.OffboardAsync(tom.Id, As(marieke, StaffService.Admin))).Error);
+
+        Db.ChangeTracker.Clear();
+        var keys = Db.McpKeys.AsNoTracking().ToDictionary(k => k.Name);
+        Assert.NotNull(keys["IT laptop"].RevokedAt);
+        Assert.Equal("offboarding of tom@loopcasts.example", keys["IT laptop"].RevokedBy);
+        Assert.Null(keys["Marieke's Claude Desktop"].RevokedAt);   // not a key IT uses
+    }
 }
