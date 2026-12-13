@@ -18,7 +18,10 @@ public static class PublicApi
         api.MapGet("/courses", Courses);
         api.MapGet("/plans", PlansList);
         api.MapGet("/faq", async (IWebHostEnvironment env, IConfiguration config, AppDbContext db) =>
-            Faq(env.ContentRootPath, config, await db.FaqEntries.AsNoTracking().OrderBy(f => f.Id).ToListAsync()));
+            // #186: the chat sends the whole FAQ with every question: the newest 30 approved entries keep it under the
+            // model's tokens per minute (ponytail: a cap, not a search; search the entries if they ever get many more)
+            Faq(env.ContentRootPath, config, (await db.FaqEntries.AsNoTracking().OrderByDescending(f => f.Id).Take(Services.Faq.PublicMax)
+                .ToListAsync()).OrderBy(f => f.Id).ToList()));
     }
 
     // Prices: the same two numbers the website shows (#67): incl. VAT for a private customer in Belgium
