@@ -11,9 +11,9 @@ public static class FinanceAgent
 {
     public static readonly AgentDef Definition = new(
         Key: "finance",
-        Name: "Finance agent",
+        Name: "Finance check",
         Department: StaffService.Finance,
-        Owner: "Marieke De Smet",
+        Checks: "Differences between Stripe and the invoices; one the site can fix opens a case. A weekly summary on Monday.",
         Instructions: "Every morning and after each Stripe sync, explain each difference between Stripe and the invoices in plain words, and put "
             + "the ones the site can fix on the board for Finance. On Monday, send Marieke a short summary of last week. Friendly, short and "
             + "factual; never promise or move money.",

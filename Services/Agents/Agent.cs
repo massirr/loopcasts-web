@@ -5,11 +5,13 @@ using Microsoft.EntityFrameworkCore;
 namespace LoopCastsWeb.Services.Agents;
 
 /// <summary>
-/// #104 (ADR 0006): an agent lives in the app as code. Name, department, owner, instructions (Admin can edit them),
-/// a trigger and the ONLY catalogue actions it may propose. Run is ordinary C# that decides every step; no AI
-/// picks what happens. Add an agent = one file like ContentAgent.cs + one line in AgentRunner.All + tests.
+/// #104 (ADR 0006), #196 (ADR 0010): an automatic check lives in the app as code. Name, the department whose board gets
+/// its cases, what it checks (Checks, one line for Admin › Automatic checks), Instructions (the style of its texts, code
+/// only: nobody edits them), a trigger and the ONLY catalogue actions it may open a case for. Run is ordinary C# that
+/// decides every step; no AI picks what happens. The AI agents are the Hermes profiles; a check only opens cases for them.
+/// Add a check = one file like ContentAgent.cs + one line in AgentRunner.All + tests.
 /// </summary>
-public record AgentDef(string Key, string Name, string Department, string Owner, string Instructions,
+public record AgentDef(string Key, string Name, string Department, string Checks, string Instructions,
     AgentTrigger Trigger, string[] Actions, Func<AgentContext, Task> Run);
 
 /// When an agent runs: every day at a Brussels time, and/or when the site raises one of its app events (AgentRunner.Raise),
@@ -18,10 +20,20 @@ public record AgentTrigger(TimeOnly? DailyAt = null, string[]? OnEvents = null, 
 {
     public bool Listens(string appEvent) => OnEvents?.Contains(appEvent) == true;
 
+    // #196: Admin › Automatic checks says when in words; an event without words shows as "on X"
+    private static readonly Dictionary<string, string> Words = new()
+    {
+        [ContentAgent.CourseChanged] = "a course changes", [FinanceAgent.StripeSynced] = "a Stripe sync ran",
+        [SecurityAgent.StaffChanged] = "staff access changes", [CoderAgent.AgentFailed] = "a check fails",
+        [CoderAgent.SecurityHigh] = "the security check finds something high", [CoderAgent.StripeSyncFailed] = "a Stripe sync fails",
+    };
+
     public override string ToString() => string.Join(" + ", new[]
     {
         DailyAt is { } at ? $"daily {at:HH:mm}" : null,
-        OnEvents is { Length: > 0 } e ? $"on {string.Join(", ", e)}" : null,
+        OnEvents is { Length: > 0 } e
+            ? e.All(Words.ContainsKey) ? $"when {string.Join(" or ", e.Select(x => Words[x]))}" : $"on {string.Join(", ", e)}"
+            : null,
         WhileWork is not null ? "every minute while work waits" : null,
     }.Where(t => t is not null));
 }
@@ -89,7 +101,7 @@ public class AgentContext
     public string Trigger { get; init; } = "";
     public int Handled { get; set; }
     public int Proposals { get; private set; }   // #159: cases opened (the run's column kept its name)
-    public string ProposedBy => $"agent: {Agent.Name}";
+    public string Actor => Agent.Name;   // #196: the audit's "who", e.g. "Content check"
     /// The site's public address, for links in texts that leave the site (a newsletter, #102).
     public string SiteUrl => _n8n.BaseUrl;
 
@@ -112,7 +124,7 @@ public class AgentContext
         }
     }
 
-    /// #159 (ADR 0008): an in-app agent no longer proposes; it is a SOURCE of work. It opens a case for its department,
+    /// #159 (ADR 0008): an automatic check no longer proposes; it is a SOURCE of work. It opens a case for its department,
     /// once per subject ("course.lessons 61"), with its finding and suggestion as the first step; that department's AI
     /// agent decides what to do. The site's check runs first: no case for work that can't be done. Refused (and
     /// audit-logged) when the action isn't in this agent's list.
@@ -121,11 +133,11 @@ public class AgentContext
         if (!Agent.Actions.Contains(type))
         {
             const string problem = "Not one of this agent's allowed actions.";
-            await Audit.WriteAsync(Db, ProposedBy, "agent.refused", $"{type} {target}", problem);
+            await Audit.WriteAsync(Db, Actor, "agent.refused", $"{type} {target}", problem);
             Log($"Refused {type} {target}: {problem}");
             return new(problem);
         }
-        if (await _approvals.ProblemAsync(type, target, payload, reason, ProposedBy) is { } refused)
+        if (await _approvals.ProblemAsync(type, target, payload, reason, Actor) is { } refused)
         {
             Log($"{(DryRun ? "Dry run, no" : "No")} case for {type} {target}: {refused}");
             return new(refused);
@@ -207,7 +219,7 @@ public class AgentContext
             Log($"\"{subject}\" not mailed: n8n isn't set up or didn't answer. The next run tries again.");
             return false;
         }
-        await Audit.WriteAsync(Db, ProposedBy, ReportAction, Agent.Key, subject);
+        await Audit.WriteAsync(Db, Actor, ReportAction, Agent.Key, subject);
         Log($"Mailed \"{subject}\" to {to.Count} person(s).");
         return true;
     }
@@ -218,7 +230,7 @@ public class AgentContext
 
     /// Text of an allowlisted MCP read tool, or null (not configured, not allowed, failed). Audit-logged.
     public Task<string?> ReadMcpAsync(string server, string tool, IReadOnlyDictionary<string, object?>? args = null) =>
-        _mcp.ReadAsync(ProposedBy, server, tool, args);
+        _mcp.ReadAsync(Actor, server, tool, args);
 
     /// Set by the runner (#106): reads GitHub, and raises app events. Null (a test's own context) = off.
     public GitHub? GitHub { private get; init; }
@@ -234,7 +246,7 @@ public class AgentContext
         return await github.SnapshotAsync(mcp);
     }
 
-    /// #106: tell the agents that listen (e.g. the security check found something High → the Coder agent). Not in a dry run.
+    /// #106: tell the agents that listen (e.g. the security check found something High → the Coder check). Not in a dry run.
     public void Signal(string appEvent)
     {
         if (!DryRun) OnSignal?.Invoke(appEvent);

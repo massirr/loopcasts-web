@@ -10,7 +10,7 @@ using ModelContextProtocol.Protocol;
 namespace LoopCastsWeb.Api;
 
 /// <summary>
-/// #93: every outside AI client has its own key and a fixed list of tools, like the in-app agents (#104) have their
+/// #93: every outside AI client has its own key and a fixed list of tools, like the automatic checks (#104) have their
 /// actions. Keys live only in settings: Mcp:Clients:&lt;scope&gt;:Key (user-secrets locally, Mcp__Clients__finance__Key
 /// on Azure); a new key = a settings change. The key decides the scope on the server; the client never says who it is.
 /// A client sees only its tools; another tool is refused ("Forbidden") and audit-logged. Every call is audit-logged.
@@ -56,7 +56,7 @@ public static class McpScopes
     public static string Fingerprint(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
     /// #101: which keys are set: scope + the first 12 hex of the fingerprint (never the key), written to the audit log
-    /// at start-up when the set changed. A key's age = since the first entry of its unbroken run (the Security agent).
+    /// at start-up when the set changed. A key's age = since the first entry of its unbroken run (the Security check).
     /// ponytail: a key set before #101 counts from the first start-up with #101; a stored "set on" date would need a table
     public const string KeysAction = "mcp.keys";
 

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LoopCastsWeb.Services.Agents;
 
 /// <summary>
-/// #104: runs the in-app agents, like ExpireAccountsService runs the account expiry. Checks every minute which daily
+/// #104: runs the site's automatic checks (#196: called "agents" until then; the AI agents are the Hermes profiles), like ExpireAccountsService runs the account expiry. Checks every minute which daily
 /// agents are due; app events (Raise) and "Run now" start a run too. Every run is stored (AgentRun). The runs of one
 /// agent never overlap, and a failing agent never stops the others or the site.
 /// Singleton: it is the one place that knows which agent is running right now.
@@ -30,7 +30,7 @@ public class AgentRunner : BackgroundService
 
     public static AgentDef? Find(string key) => All.FirstOrDefault(a => a.Key == key);
 
-    /// Pause, resume and run now: Admin, or the agent's own department. Instructions: Admin only.
+    /// Pause, resume and run now: Admin, or the check's own department.
     public static bool MayManage(ClaimsPrincipal user, AgentDef agent) =>
         user.IsInRole(StaffService.Admin) || user.IsInRole(agent.Department);
 
@@ -114,9 +114,10 @@ public class AgentRunner : BackgroundService
         db.AgentRuns.Add(run);
         await db.SaveChangesAsync();
 
-        // #106: signals go to the Coder agent only when GitHub is set up (else: tests and a local run stay quiet)
+        // #106: signals go to the Coder check only when GitHub is set up (else: tests and a local run stay quiet)
         var github = services.GetRequiredService<GitHub>();
-        var context = new AgentContext(agent, setting?.Instructions ?? agent.Instructions, db,
+        // #196: the instructions are the code's; an old override stored in AgentSetting.Instructions is no longer read
+        var context = new AgentContext(agent, agent.Instructions, db,
             services.GetRequiredService<Approvals>(), services.GetRequiredService<TextPolish>(),
             services.GetRequiredService<McpReader>(), services.GetRequiredService<N8nNotifier>(), run.StartedAt)
             {
@@ -138,13 +139,12 @@ public class AgentRunner : BackgroundService
         }
         (run.EndedAt, run.Handled, run.Proposals, run.Log) = (DateTime.UtcNow, context.Handled, context.Proposals, context.LogText);
         await db.SaveChangesAsync();
-        // #106: a failed run becomes an issue proposal; raised after the save, because the Coder agent reads this run
+        // #106: a failed run becomes an issue proposal; raised after the save, because the Coder check reads this run
         if (run.Status == AgentRunStatus.Failed && agent.Key != CoderAgent.Key) context.Signal(CoderAgent.AgentFailed);
         return run;
     }
 
-    // ---- what people do in Admin › Agents (checked here, on the server, and audit-logged) ----
-    public const int MaxInstructions = 2000;
+    // ---- what people do in Admin › Automatic checks (checked here, on the server, and audit-logged) ----
     public record Result(string? Error, string? Done = null);
 
     public async Task<Result> SetPausedAsync(AppDbContext db, string key, bool paused, ClaimsPrincipal user)
@@ -156,20 +156,8 @@ public class AgentRunner : BackgroundService
         return new(null, paused ? $"{agent.Name} is paused: it doesn't run until someone resumes it." : $"{agent.Name} runs again.");
     }
 
-    public async Task<Result> SetInstructionsAsync(AppDbContext db, string key, string? text, ClaimsPrincipal user)
-    {
-        if (Find(key) is not { } agent || !user.IsInRole(StaffService.Admin)) return new("Only an Admin changes an agent's instructions.");
-        text = text?.Trim() ?? "";
-        if (text.Length == 0) return new("Write the instructions, or keep the current ones.");
-        if (text.Length > MaxInstructions) return new($"Keep the instructions under {MaxInstructions} characters.");
-        (await SettingAsync(db, key)).Instructions = text == agent.Instructions ? null : text;   // the default = no copy
-        Audit.Add(db, Audit.Who(user), "agent.instructions", key, $"{text.Length} characters");
-        await db.SaveChangesAsync();
-        return new(null, $"{agent.Name} uses the new instructions from its next run.");
-    }
-
-    /// Run now waits for the run (seconds), so the person sees what it did. Dry run (#100, demos): the same run, but
-    /// proposals only go to its log (Recent runs).
+    /// Run now waits for the run (seconds), so the person sees what it did. Dry run (#100): the same run, but cases only
+    /// go to its log; #196: no button any more, kept for the tests.
     public async Task<Result> RunNowAsync(AppDbContext db, string key, ClaimsPrincipal user, bool dryRun = false)
     {
         if (Find(key) is not { } agent || !MayManage(user, agent)) return new("You can't run this agent.");
@@ -202,9 +190,11 @@ public class AgentRunner : BackgroundService
     private static async Task<AgentSetting> SettingAsync(AppDbContext db, string key) =>
         await db.AgentSettings.FindAsync(key) ?? db.AgentSettings.Add(new AgentSetting { Agent = key }).Entity;
 
-    /// What Admin › Agents and the office view (#105) show for each agent.
-    public record Status(string Key, string Name, string Department, string Owner, string Trigger, string State,
-        bool Paused, DateTime? LastRunAt, string? LastResult, DateTime? NextRunAt, string Instructions, string? Now = null);
+    /// What Admin › Automatic checks shows for each check. CasesOpened = in the last CasesDays days (#196).
+    public record Status(string Key, string Name, string Department, string Checks, string Trigger, string State,
+        bool Paused, DateTime? LastRunAt, string? LastResult, DateTime? NextRunAt, int CasesOpened, string? Now = null);
+
+    public const int CasesDays = 30;
 
     public async Task<List<Status>> StatusAsync(AppDbContext db, DateTime nowUtc)
     {
@@ -221,8 +211,10 @@ public class AgentRunner : BackgroundService
             DateTime? next = paused || agent.Trigger.DailyAt is not { } at ? null : Schedule.NextSlotUtc(at, nowUtc);
             // SQLite gives the time back without "UTC" on it; say so, or a browser (office view) reads it as local time
             DateTime? lastAt = last is null ? null : DateTime.SpecifyKind(last.StartedAt, DateTimeKind.Utc);
-            list.Add(new(agent.Key, agent.Name, agent.Department, agent.Owner, agent.Trigger.ToString(), state, paused,
-                lastAt, last is null ? null : Words(last.Status), next, setting?.Instructions ?? agent.Instructions, Now(agent.Key)));
+            var since = nowUtc.AddDays(-CasesDays);
+            var cases = await db.AgentRuns.Where(r => r.Agent == agent.Key && r.StartedAt >= since).SumAsync(r => r.Proposals);
+            list.Add(new(agent.Key, agent.Name, agent.Department, agent.Checks, agent.Trigger.ToString(), state, paused,
+                lastAt, last is null ? null : Words(last.Status), next, cases, Now(agent.Key)));
         }
         return list;
     }

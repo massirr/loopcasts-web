@@ -90,7 +90,7 @@ public class PeopleModel : PageModel
         else
         {
             Message = ok;
-            if (staffChanged) _ = _agents?.Raise(SecurityAgent.StaffChanged);   // #136: the security agent checks at once
+            if (staffChanged) _ = _agents?.Raise(SecurityAgent.StaffChanged);   // #136: the security check runs at once
             if (result.SetupCode is { } code)
                 SetupUrl = Url.Page("/Account/ResetPassword", null, new { area = "Identity", code }, Request.Scheme);
         }

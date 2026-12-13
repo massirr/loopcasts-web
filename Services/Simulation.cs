@@ -125,7 +125,6 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
                 }
                 if (await StepOnceAsync(sp, rnd, now, stoppingToken) is not { } step) continue;
                 Note(step.Line, now);
-                if (step.Ticket) _ = sp.GetRequiredService<AgentRunner>().Raise(CustomerServiceAgent.Event);   // like the contact form
             }
             catch (Exception ex) when (ex is not OperationCanceledException)   // one failed step (busy database) never stops the site or the run
             {
@@ -144,7 +143,7 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
 
     // ---- one step: what a visitor does ----------------------------------------------------------------------------------
 
-    public record Step(string Line, bool Ticket = false);
+    public record Step(string Line);
     private record Person(string Name, string Email);
 
     private static readonly string[] First = ["Anouk", "Bram", "Chloé", "Dries", "Elif", "Femke", "Gilles", "Hanne", "Ilias",
@@ -183,7 +182,7 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
             var angry = rnd.Next(3) == 0;
             var (subject, message) = angry ? Angry[rnd.Next(Angry.Length)] : Questions[rnd.Next(Questions.Length)];
             var ticket = await sp.GetRequiredService<Tickets>().OpenAsync(who.Name, who.Email, subject, message, Ticket.Form);
-            return new($"{who.Name} asked \"{subject}\" ({ticket.Reference}{(angry ? ", angry" : "")}).", Ticket: true);
+            return new($"{who.Name} asked \"{subject}\" ({ticket.Reference}{(angry ? ", angry" : "")}).");
         }
         if (roll >= 80 && Member() is { } member)
         {
@@ -272,7 +271,7 @@ public class Simulation(IServiceScopeFactory scopes, ILogger<Simulation> logger)
             await sp.GetRequiredService<PaymentService>().MarkPaidAsync(order.Id);
             var ticket = await sp.GetRequiredService<Tickets>().OpenAsync(who.Name, who.Email, "Money back, please",
                 $"Hi, I paid for {order.ProductName} today, but it isn't what I need. I want my money back, please.", Ticket.Form);
-            var step = new Step($"{who.Name} paid for {order.ProductName} and asks for the money back ({ticket.Reference}).", Ticket: true);
+            var step = new Step($"{who.Name} paid for {order.ProductName} and asks for the money back ({ticket.Reference}).");
             Note(step.Line, nowUtc);
             return step;
         }

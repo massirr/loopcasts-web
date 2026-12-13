@@ -2,6 +2,9 @@
 
 Date: 09/12/2026 · Status: accepted (Koze approved the design, 09/12) · Issues: #159 (work board), #160–#166
 Supersedes [ADR 0006](0006-agents-propose-humans-approve.md) (agents propose, a person of the department approves).
+Amended by [ADR 0010](0010-one-agent-system-people-watch-agents.md) (13/12/2026): the agents are AI agents per
+department with their own names and an AI label, and a person per department watches its agent. This replaces "every
+employee except Marieke is an AI agent" below; the gate stays Marieke's.
 
 ## Context
 Teacher feedback (09/12/2026): the agents must work like a real workflow, and Marieke must see what every agent does

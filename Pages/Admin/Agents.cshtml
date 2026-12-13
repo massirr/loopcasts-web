@@ -2,7 +2,7 @@
 @model LoopCastsWeb.Pages.Admin.AgentsModel
 @using LoopCastsWeb.Services.Agents
 @{
-    ViewData["Title"] = "Agents";
+    ViewData["Title"] = "Automatic checks";
     var brussels = TimeZoneInfo.FindSystemTimeZoneById("Europe/Brussels");
     string When(DateTime? utc) => utc is { } u ? TimeZoneInfo.ConvertTimeFromUtc(u, brussels).ToString("dd/MM/yyyy HH:mm") : "never";
     string StateClass(string state) => state switch
@@ -10,22 +10,21 @@
         "failing" => "status-error", "paused" => "status-off", "running" => "status-warn", _ => "status-ok",
     };
     string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
-    string ActionTitle(string type) => Approvals.Catalogue.TryGetValue(type, out var a) ? a.Title : type;
-    var isAdmin = User.IsInRole(StaffService.Admin);
 }
 
 <div class="page admin">
 
     <header class="page-head">
-        <h1>Agents</h1>
-        <p>Each agent is code in the site. It reads, and it proposes changes in Approvals; a person decides.</p>
+        <h1>Automatic checks</h1>
+        <p>The site's own checks: plain code, no AI. Each one looks for work and opens a case for its department, where
+            that department's AI agent takes it on. The AI agents, and the people who watch them, are under People.</p>
     </header>
 
     @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
     @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
 
     <section class="section" aria-labelledby="agents-title">
-        <h2 id="agents-title">Department agents</h2>
+        <h2 id="agents-title">Checks</h2>
         <div class="grid">
             @foreach (var a in Model.Agents)
             {
@@ -36,49 +35,26 @@
                         <h3 id="agent-@a.Key">@a.Name</h3>
                         <p class="status @StateClass(a.State)">@Cap(a.State)</p>
                     </div>
+                    <p>@a.Checks</p>
                     <dl class="facts">
-                        <dt>Department</dt><dd>@a.Department</dd>
-                        <dt>Owner</dt><dd>@a.Owner</dd>
+                        <dt>Cases for</dt><dd>@a.Department</dd>
                         <dt>Runs</dt><dd>@a.Trigger</dd>
                         <dt>Last run</dt><dd>@When(a.LastRunAt)@(a.LastResult is null ? "" : $", {a.LastResult}")</dd>
                         <dt>Next run</dt><dd>@(a.Paused ? "paused" : a.NextRunAt is null ? "on its event" : When(a.NextRunAt))</dd>
-                        <dt>May propose</dt><dd>@string.Join(", ", agent.Actions.Select(ActionTitle))</dd>
+                        <dt>Cases opened</dt><dd>@a.CasesOpened in the last @AgentRunner.CasesDays days</dd>
                     </dl>
 
-                    <div class="card-foot stack">   @* #144: instructions and buttons line up across a row *@
-                        @if (isAdmin)
-                        {
-                            <form method="post" asp-page-handler="Instructions" asp-route-key="@a.Key" class="stack">
-                                <div class="field">
-                                    <label for="instructions-@a.Key">Instructions</label>
-                                    <textarea id="instructions-@a.Key" name="instructions" rows="5" required maxlength="@AgentRunner.MaxInstructions">@a.Instructions</textarea>
-                                </div>
-                                <div><button class="btn-quiet btn-small" data-busy-text="Saving…">Save instructions</button></div>
+                    @if (may)
+                    {
+                        <div class="card-foot row">
+                            <form method="post" asp-page-handler="Run" asp-route-key="@a.Key">
+                                <button class="btn-ink btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Run now: @a.Name">Run now</button>
                             </form>
-                        }
-                        else
-                        {
-                            <div class="stack">
-                                <h4 class="small muted">Instructions</h4>
-                                <p>@a.Instructions</p>
-                            </div>
-                        }
-
-                        @if (may)
-                        {
-                            <div class="row">
-                                <form method="post" asp-page-handler="Run" asp-route-key="@a.Key">
-                                    <button class="btn-ink btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Run now: @a.Name">Run now</button>
-                                </form>
-                                <form method="post" asp-page-handler="DryRun" asp-route-key="@a.Key">
-                                    <button class="btn-quiet btn-small" disabled="@a.Paused" data-busy-text="Running…" aria-label="Dry run (proposes nothing): @a.Name">Dry run</button>
-                                </form>
-                                <form method="post" asp-page-handler="@(a.Paused ? "Resume" : "Pause")" asp-route-key="@a.Key">
-                                    <button class="btn-quiet btn-small" aria-label="@(a.Paused ? "Resume" : "Pause"): @a.Name">@(a.Paused ? "Resume" : "Pause")</button>
-                                </form>
-                            </div>
-                        }
-                    </div>
+                            <form method="post" asp-page-handler="@(a.Paused ? "Resume" : "Pause")" asp-route-key="@a.Key">
+                                <button class="btn-quiet btn-small" aria-label="@(a.Paused ? "Resume" : "Pause"): @a.Name">@(a.Paused ? "Resume" : "Pause")</button>
+                            </form>
+                        </div>
+                    }
                 </article>
             }
         </div>
@@ -95,7 +71,7 @@
         {
             <div class="table-scroll">
                 <table class="table table-dense">
-                    <thead><tr><th>Started</th><th>Agent</th><th>Why</th><th>Result</th><th>Handled</th><th>Proposals</th><th>Log</th></tr></thead>
+                    <thead><tr><th>Started</th><th>Check</th><th>Why</th><th>Result</th><th>Handled</th><th>Cases opened</th><th>Log</th></tr></thead>
                     <tbody>
                         @foreach (var r in Model.Runs)
                         {

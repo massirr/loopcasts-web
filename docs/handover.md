@@ -20,18 +20,18 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **AI agents on the VM** (#161, `hermes/README.md`): Hermes profiles `loopcasts-orchestrator/-support/-finance/
   -content/-marketing/-it` (Haiku, 40 steps a run, only the site's tools), job `check-inbox` every minute ticked by
   Koze's gateway; the model runs only on `wake` (`AgentWakes`: new work, not its own steps). Update: copy `hermes/`
-  to `~/.loopcasts/hermes`, `bash setup.sh` (keys `~/.loopcasts/agents.env`; again after any tool change).
+  to `~/.loopcasts/hermes`, `bash setup.sh` (keys `~/.loopcasts/agents.env`; again after any tool change; ssh is fine).
 - **Flows on live** (#163, `docs/specs/done/163-live-flows.md`): Simulation "A customer wants a refund" (~6 min) and
   Course "Ask Content to write the lessons" (→ newsletter, ~12 min); IT: a `security.check` case a day. F1 19.0
   CPU-min / 24 h (of 60), $0.015 a refund, $0.022 a course (Haiku), VM 1.3 / 7.9 GB.
 - **Chat → board + FAQ** (#164, spec in done/): "Ask a person" → /Contact?from=chat → ticket → case. Support reads
   `recent_questions`; a question 2+ others asked → `propose_faq` → the gate → `/api/public/faq` (Admin › Tickets).
-- **UI pass** (#165, `docs/specs/done/165-ui-pass.md`): public Courses search + level, `/Courses/{id}` = what's inside
-  (live lesson titles), People departments as a fixed grid, Invoices & accounts = first 50 + count, no chat on /Admin.
+- **UI pass** (#165, spec in done/): Courses search + level, `/Courses/{id}` lessons, People grid, no chat on /Admin.
 - **12/12 live test fixes** (#184 →, roadmap #168): per finding what changed and how it was checked =
   `docs/analysis/e2e-retest.md` (also the retest of 15/12). Chat: the FAQ rides in every question (#186, VM applied).
   An order's status = `Order.State` + `_OrderStatus` (#188). A request card + decision bar = `_RequestCard` (#189:
-  Approvals and the case page). #190: agents = "<Dept> agent (AI)", `Cases.Cover`, `resend_invoice`. Next: #196-#199.
+  Approvals and the case page). #190: agents = "<Dept> agent (AI)", `Cases.Cover`, `resend_invoice`. #196 (ADR 0010):
+  the C# "agents" are Automatic checks (`/Admin/Agents`), they only open cases; Coder reads no tickets. Next: #197-#199.
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry
@@ -54,7 +54,7 @@ row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
   note; check-ins in memory. #187 Left: spelled-out numbers without a currency word pass the safety net. #188: a
   failed Stripe refund leaves the order Refunded + an audit line (refund it in the Stripe dashboard); no credit note.
-- #164 Left: no cap on approved FAQ entries in `recent_questions` (cut at ~20); the public FAQ: newest 30 (#186).
+- #164 Left: `recent_questions` cut at ~20; public FAQ newest 30 (#186). #196: old instruction overrides unread in db.
 
 ## Team (handbook)
 Marieke De Smet (Admin), Lotte (support), Pieter (content), Yasmine (marketing), Tom (IT): `<firstname>@loopcasts.admin`.

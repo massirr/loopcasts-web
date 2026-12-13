@@ -6,6 +6,7 @@
 # model doesn't work gets its check paused ("OFF"): the site works as before and its cases wait.
 set -uo pipefail
 cd "$(dirname "$0")"
+export PATH="$HOME/.local/bin:$PATH"   # #196: hermes lives here; an ssh command doesn't read .bashrc
 SITE=https://loopcasts-koze.azurewebsites.net
 KEYS=$HOME/.loopcasts/agents.env
 ORCH_MODEL=${ORCH_MODEL:-claude-haiku-5-5}   # the triage test decides (docs/specs/done/161-hermes-profiles.md)
