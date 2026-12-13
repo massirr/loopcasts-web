@@ -53,55 +53,65 @@ someone else; its own steps don't count), once more after an hour, never when pa
 agent that was refused or left a case as it was isn't woken every minute.
 
 ## Keys (one per client)
-Header `X-LoopCasts-Mcp-Key`. The key decides the client on the server; no key or a wrong key = 401. A client whose
-key isn't set is off. The old `Mcp:Key` (#84) still works as the `content` key. Azure allows no `-` in a setting
-name, so `agent-support` uses `Mcp:Clients:agent_support:Key` (Azure `Mcp__Clients__agent_support__Key`).
+The key decides the client on the server; no key, a wrong or a revoked key = 401. Send it as `Authorization: Bearer
+<key>` (Claude Desktop, n8n) or `X-LoopCasts-Mcp-Key: <key>` (#198: both work, for `/mcp` and the agents' inbox).
+Two kinds, checked the same way in `McpScopes` (tools, pause, daily limit, audit log, offboarding, key age):
+
+| Kind | Made | Revoke | Used by |
+|---|---|---|---|
+| **Admin › Connections** (#198, [ADR 0011](decisions/0011-mcp-keys-made-on-a-page.md)) | Marieke: a name + one scope; the key shows once | Revoke on the page: 401 on the next call | Claude Desktop, Claude Code, n8n |
+| **App Service setting** (#93) | `Mcp:Clients:<scope>:Key` (user-secrets locally, Azure `Mcp__Clients__agent_support__Key`: no `-` in a setting name) | set a new value (the site restarts) | the agents on the Hermes VM (`hermes/setup.sh`) |
+
+The site stores only a key's SHA-256, never the key (`McpKeys`, `RevokedMcpKeys`). The audit log names a page key
+(`mcp.call … (key "Marieke's Claude Desktop")`). The old `Mcp:Key` (#84) still works as the `content` key.
 ```bash
-dotnet user-secrets set "Mcp:Clients:agent_finance:Key" "$(openssl rand -hex 24)"   # local; Azure: Mcp__Clients__agent_finance__Key
+dotnet user-secrets set "Mcp:Clients:agent_finance:Key" "$(openssl rand -hex 24)"   # a settings key, local
 dotnet user-secrets list | grep -c "Mcp:Clients"                              # how many are set (never print the values)
 ```
-Rotate = set a new value (user-secrets or App Service setting) and give it to the client. No code change.
-
-**Someone leaves (#95):** Offboard in Admin › People refuses the keys their departments' clients use (`McpScopes.Department`:
-each agent key = its agent's department, the orchestrator's = Admin, content = Content; an Admin knew all). The site can't change settings, so it stores the key's SHA-256 fingerprint (never the key) in
-`RevokedMcpKeys` and answers 401 to it. Rotate the key (new value) to switch the client on again.
-
-## Connect Claude Code (local)
-```bash
-claude mcp add --transport http loopcasts-content http://localhost:5180/mcp --header "X-LoopCasts-Mcp-Key: <content key>"
-```
-Then ask: *"Which courses have no lessons yet? Publish course 12, it has 3 lessons now."*
-Check: the course is live (or the answer says why not); Admin › Audit shows `mcp.call` by `mcp: content`.
-Live: same command with `https://loopcasts-koze.azurewebsites.net/mcp` and the Azure key.
+**Someone leaves (#95):** Offboard in Admin › People refuses the keys of their departments' scopes
+(`McpScopes.Department`: each agent key = its agent's department, the orchestrator's = Admin, content = Content; an
+Admin knew all): page keys are revoked, settings keys get their fingerprint in `RevokedMcpKeys` (set a new value to
+switch that client on again). The Security check warns about any key older than 90 days.
 
 ## Connect Claude Desktop
-Claude Desktop only starts local programs, so `mcp-remote` is the bridge: it forwards to `/mcp` and adds the header.
-In `~/Library/Application Support/Claude/claude_desktop_config.json` (on the laptop, never in the repo; `chmod 600`):
+1. Admin › Connections: name *Marieke's Claude Desktop*, scope `content`, **Make the key**. Copy the key: it shows once.
+2. Claude Desktop: Settings › Connectors › **Add custom connector**: URL `https://loopcasts-koze.azurewebsites.net/mcp`;
+   under **Request headers** pick `authorization` with the value `Bearer <key>` (the page shows it ready to copy).
+   Request headers are a beta that not every account has ([Anthropic: custom connectors](https://claude.com/docs/connectors/custom));
+   the call then comes from Anthropic's servers, so it works only with the live site, not with localhost.
+3. Ask: *"Which courses have no lessons yet? Add a draft course 'n8n for beginners', level Beginner."* → Admin ›
+   Audit shows `mcp.call` by `mcp: content` with the key's name.
+
+No Request headers in your Claude Desktop, or a local site? `mcp-remote` is the bridge (it forwards to `/mcp` and adds the
+header). In `~/Library/Application Support/Claude/claude_desktop_config.json` (on the laptop, never in the repo; `chmod 600`):
 ```json
 "mcpServers": {
-  "loopcasts-local": {
+  "loopcasts": {
     "command": "/usr/local/bin/npx",
-    "args": ["-y", "mcp-remote", "http://localhost:5180/mcp", "--header", "X-LoopCasts-Mcp-Key:${LOOPCASTS_MCP_KEY}"],
-    "env": { "LOOPCASTS_MCP_KEY": "<local content key>", "PATH": "/usr/local/bin:/usr/bin:/bin" }
+    "args": ["-y", "mcp-remote", "http://localhost:5180/mcp", "--header", "Authorization:Bearer ${LOOPCASTS_MCP_KEY}"],
+    "env": { "LOOPCASTS_MCP_KEY": "<a key from Admin › Connections>", "PATH": "/usr/local/bin:/usr/bin:/bin" }
   }
 }
 ```
-`loopcasts-live` is the same with `https://loopcasts-koze.azurewebsites.net/mcp` and the Azure key (a different key per
-side). `PATH`: an app started from the Dock has no `/usr/local/bin`, and `npx` needs `node`. Start `dotnet watch`
-before Claude Desktop; after a config change quit it with ⌘Q. Ask: *"Using loopcasts-local, add a draft course
-'n8n for beginners', level Beginner."* → Admin › Office, Content row. A new App Service setting restarts the site:
-expect 401 for about a minute.
+`PATH`: an app started from the Dock has no `/usr/local/bin`, and `npx` needs `node`. After a config change quit
+Claude Desktop with ⌘Q. A local key works only locally, a live key only live (each site has its own database).
+
+## Connect Claude Code
+Admin › Connections shows the command with the key filled in:
+```bash
+claude mcp add --transport http loopcasts-content https://loopcasts-koze.azurewebsites.net/mcp --header "Authorization: Bearer <key>"
+```
 
 ## Connect n8n (MCP Client Tool)
-In an AI Agent node: add the tool **MCP Client Tool** → Endpoint `https://loopcasts-koze.azurewebsites.net/mcp`
-(or a local URL through a tunnel), Server Transport **HTTP Streamable**, Authentication **Header
-Auth** with name `X-LoopCasts-Mcp-Key` and the client's key as value (an n8n credential, never in the workflow).
-Tools to include: **All** (the server only offers this client's tools anyway).
+In an AI Agent node: add the tool **MCP Client Tool** → Endpoint `https://loopcasts-koze.azurewebsites.net/mcp`,
+Server Transport **HTTP Streamable**, Authentication **Header Auth** with name `Authorization` and value
+`Bearer <key>` (an n8n credential, never in the workflow; Admin › Connections shows the value). Tools to include:
+**All** (the server only offers this client's tools anyway).
 
 ## Test without a client
 ```bash
 curl -s -X POST http://localhost:5180/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -H "X-LoopCasts-Mcp-Key: <a key>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+  -H "Authorization: Bearer <a key>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 Without the header: 401. A fake agent that walks a case through the board: `python3 hermes/fake_agent.py` (#159).
 

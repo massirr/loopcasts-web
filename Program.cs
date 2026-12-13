@@ -164,7 +164,7 @@ app.MapPost("/webhooks/stripe", async (HttpRequest request, StripeService stripe
 app.MapAutomationApi();
 // Read-only public data (courses, plans, FAQ) for the chat assistant
 app.MapPublicApi();
-// MCP server: the key in the X-LoopCasts-Mcp-Key header decides the client's scope; no or a wrong key = 401
+// MCP server: the key (X-LoopCasts-Mcp-Key or, #198, Authorization: Bearer) decides the client's scope; no or a wrong key = 401
 app.MapLoopCastsMcp();
 
 app.MapRazorPages()

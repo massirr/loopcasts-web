@@ -42,3 +42,18 @@ public class RevokedMcpKey
     public DateTime At { get; set; }
     public string Reason { get; set; } = "";    // "offboarding 3"
 }
+
+/// #198 (ADR 0011): an MCP key made on Admin › Connections. Only its SHA-256 (McpScopes.Fingerprint), never the key:
+/// the page shows the key once. Revoked = RevokedAt set; its next call gets 401 (no restart).
+public class McpKey
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Scope { get; set; } = "";
+    public string Fingerprint { get; set; } = "";
+    public string MadeBy { get; set; } = "";
+    public DateTime MadeAt { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+    public string? RevokedBy { get; set; }   // who clicked Revoke, or "offboarding of …"
+}

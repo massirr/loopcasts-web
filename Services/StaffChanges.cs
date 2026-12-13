@@ -102,6 +102,12 @@ public class StaffChanges
                 if (!revoked.Contains(scope)) revoked.Add(scope);
             }
         }
+        // #198: keys made on Admin › Connections for those scopes stop at once too
+        foreach (var made in await db.McpKeys.Where(k => scopes.Contains(k.Scope) && k.RevokedAt == null).ToListAsync())
+        {
+            (made.RevokedAt, made.RevokedBy) = (now, $"offboarding of {user.Email}");
+            if (!revoked.Contains(made.Scope)) revoked.Add(made.Scope);
+        }
         var keys = revoked.Count > 0
             ? $"Refused from now on: {string.Join(", ", revoked)}. Whoever still uses them gets a new key (docs/mcp.md)."
             : scopes.Count > 0 ? $"No key set for {string.Join(", ", scopes)}: nothing to revoke." : "Their departments use no MCP client.";

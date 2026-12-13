@@ -20,6 +20,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
     public DbSet<AgentSetting> AgentSettings => Set<AgentSetting>();   // #104
     public DbSet<StaffChange> StaffChanges => Set<StaffChange>();     // #95
     public DbSet<RevokedMcpKey> RevokedMcpKeys => Set<RevokedMcpKey>();   // #95
+    public DbSet<McpKey> McpKeys => Set<McpKey>();   // #198: keys made on Admin › Connections (SHA-256 only)
     public DbSet<Ticket> Tickets => Set<Ticket>();                       // #96
     public DbSet<StripeTransaction> StripeTransactions => Set<StripeTransaction>();   // #97
     public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();   // #87
@@ -90,6 +91,7 @@ public class AppDbContext : IdentityDbContext<IdentityUser>
         modelBuilder.Entity<StaffChange>().HasIndex(c => c.At);
         modelBuilder.Entity<StaffChangeStep>().Property(s => s.Status).HasConversion<string>();
         modelBuilder.Entity<RevokedMcpKey>().HasIndex(k => k.Fingerprint).IsUnique();
+        modelBuilder.Entity<McpKey>().HasIndex(k => k.Fingerprint).IsUnique();
         modelBuilder.Entity<Ticket>().Property(t => t.Status).HasConversion<string>();
         modelBuilder.Entity<Ticket>().HasIndex(t => t.Email);
         modelBuilder.Entity<Ticket>().HasIndex(t => new { t.Status, t.WaitingSince });

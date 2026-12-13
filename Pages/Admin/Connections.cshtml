@@ -1,0 +1,113 @@
+@page
+@model LoopCastsWeb.Pages.Admin.ConnectionsModel
+@using LoopCastsWeb.Api
+@{
+    ViewData["Title"] = "Connections";
+    var url = Model.McpUrl;
+}
+
+<div class="page admin">
+    <header class="page-head">
+        <h1>Connections</h1>
+        <p>Keys for AI clients (Claude Desktop, Claude Code, n8n) to use the site's tools. A key gets the tools of one scope, nothing more, and every call goes in the audit log with the key's name.</p>
+    </header>
+
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+    @if (Model.NewKey is { } key)
+    {
+        <section class="flash flash-info stack key-once" aria-labelledby="key-title">
+            <h2 id="key-title">"@Model.NewKeyName" is made</h2>
+            <p>Copy the key now: this page shows it only once. Lost it? Make a new key and revoke this one.</p>
+            @* site.js shows the Copy buttons; data-copy-show keeps the text visible next to them *@
+            <div class="field">
+                <label for="new-key">Key (scope @Model.NewKeyScope)</label>
+                <input id="new-key" readonly value="@key" autofocus onfocus="this.select()" />
+                <div><button type="button" class="btn-ink btn-small" data-copy="new-key" data-copy-show aria-live="polite" hidden>Copy key</button></div>
+            </div>
+            <div class="field">
+                <label for="paste-url">Address <span class="field-hint">Claude Desktop: Settings, Connectors, Add custom connector. n8n: the MCP Client Tool's endpoint.</span></label>
+                <input id="paste-url" readonly value="@url" onfocus="this.select()" />
+                <div><button type="button" class="btn-ink btn-small" data-copy="paste-url" data-copy-show aria-live="polite" hidden>Copy address</button></div>
+            </div>
+            <div class="field">
+                <label for="paste-header">Authorization header <span class="field-hint">Claude Desktop: under Request headers pick authorization and paste this. n8n: Header Auth, name Authorization, this value. No Request headers in your Claude Desktop? See docs/mcp.md (mcp-remote).</span></label>
+                <input id="paste-header" readonly value="Bearer @key" onfocus="this.select()" />
+                <div><button type="button" class="btn-ink btn-small" data-copy="paste-header" data-copy-show aria-live="polite" hidden>Copy value</button></div>
+            </div>
+            <div class="field">
+                <label for="paste-code">Claude Code <span class="field-hint">run in a terminal</span></label>
+                <textarea id="paste-code" readonly rows="2" onfocus="this.select()">claude mcp add --transport http loopcasts-@Model.NewKeyScope @url --header "Authorization: Bearer @key"</textarea>
+                <div><button type="button" class="btn-ink btn-small" data-copy="paste-code" data-copy-show aria-live="polite" hidden>Copy command</button></div>
+            </div>
+        </section>
+    }
+
+    <form method="post" asp-page-handler="Make" class="form form-wide card">
+        <h2>Make a key</h2>
+        <div class="field">
+            <label for="key-name">Name <span class="field-hint">who or what uses it, like "Marieke's Claude Desktop"</span></label>
+            <input id="key-name" name="KeyName" value="@Model.KeyName" maxlength="@McpScopes.KeyNameMax" required />
+        </div>
+        <fieldset class="check-list">
+            <legend>Scope: the tools this key may use</legend>
+            @foreach (var (scope, tools) in McpScopes.Tools)
+            {
+                <label class="check">
+                    <input type="radio" name="Scope" value="@scope" required checked="@(Model.Scope == scope)" />
+                    <span class="check-text"><span>@scope</span><span class="muted wrap-any">@string.Join(", ", tools)</span></span>
+                </label>
+            }
+        </fieldset>
+        <div><button type="submit" class="btn-sign" data-busy-text="Making…">Make the key</button></div>
+    </form>
+
+    <section class="section" aria-labelledby="keys-title">
+        <h2 id="keys-title">Keys</h2>
+        @if (Model.Keys.Count == 0 && Model.SettingKeys.Count == 0)
+        {
+            <p class="muted">No keys yet.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="table table-dense">
+                    <thead><tr><th>Name</th><th>Scope</th><th>Made</th><th>Last used</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var k in Model.Keys)
+                        {
+                            <tr>
+                                <td class="wrap-any">@k.Name</td>
+                                <td>@k.Scope</td>
+                                <td class="num wrap-any">@k.MadeAt.ToString("dd/MM/yyyy HH:mm") UTC <span class="muted">by @k.MadeBy</span></td>
+                                <td class="num">@(k.LastUsedAt?.ToString("dd/MM/yyyy HH:mm") + (k.LastUsedAt is null ? "never" : " UTC"))</td>
+                                <td class="wrap-any">
+                                    @if (k.RevokedAt is { } at)
+                                    {
+                                        <span class="muted wrap-any">Revoked @at.ToString("dd/MM/yyyy HH:mm") UTC by @k.RevokedBy</span>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-page-handler="Revoke" asp-route-id="@k.Id" data-confirm="Revoke &quot;@k.Name&quot;? Whatever uses it stops at once.">
+                                            <button type="submit" class="btn-outline btn-small">Revoke</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var (scope, refused) in Model.SettingKeys)
+                        {
+                            <tr>
+                                <td>Azure setting</td>
+                                <td>@scope</td>
+                                <td class="muted">in Azure</td>
+                                <td class="muted">audit log</td>
+                                <td class="muted wrap-any">@(refused ? "Refused since an offboarding: set a new value in Azure" : "Works (change it in Azure)")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

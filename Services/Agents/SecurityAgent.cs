@@ -139,6 +139,11 @@ public static class SecurityAgent
                     findings.Add(new(Severity.Medium, $"The MCP key of \"{scope}\" is {(nowUtc - since).Days} days old: time for a new one (docs/mcp.md)."));
             }
         }
+        // #198: keys made on Admin › Connections: their age counts from when they were made
+        foreach (var made in await db.McpKeys.AsNoTracking().Where(k => k.RevokedAt == null).ToListAsync())
+            if ((nowUtc - made.MadeAt).Days >= KeyDays)
+                findings.Add(new(Severity.Medium, $"The MCP key \"{made.Name}\" ({made.Scope}) is {(nowUtc - made.MadeAt).Days} days old: "
+                    + "make a new one in Admin › Connections and revoke this one."));
 
         // 6. Staff actions outside office hours in the last 24 hours
         var emails = staff.Select(s => s.Email).Concat(changes.Select(c => c.Email)).ToHashSet(StringComparer.OrdinalIgnoreCase);
