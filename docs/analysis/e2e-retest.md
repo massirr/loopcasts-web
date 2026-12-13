@@ -12,7 +12,7 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 3 | "Change it first" opens an empty reply box (T-72, a held reply) | fixed | #184, PR #185 | `TicketsTests` (both kinds); screenshot before/after |
 | 4-6 | Talking to an agent: no way to give it a task, a note doesn't wake it, it can't ask a person | open | #9 | |
 | 7 | Near-duplicate requests in the gate (approval fatigue) | explained | below | Marieke rejects the duplicates with a note |
-| 8 | The safety check holds harmless replies ("8 lessons", "/Pricing") | open | #187 | |
+| 8 | The safety check holds harmless replies ("8 lessons", "/Pricing") | fixed | #187 | `WorkBoardTests` (72 sentences: live examples + reviewer's tricks), MCP test |
 | 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | open | #190 | |
 | 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | open | #9 | |
 | 11 | The AI agents borrow the handbook people's names; no AI label | open | #190 | |

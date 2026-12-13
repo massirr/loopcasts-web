@@ -252,6 +252,19 @@ public class WorkBoardTests : IDisposable
         Assert.Contains("is Finance's work", await Ok("agent-support", "accept_suggestion", new { caseId = handed }));
     }
 
+    [Fact]   // #187 (finding 8): through the tool, a course fact with the site's own link goes out; an outside link waits
+    public async Task ReplyToTicket_CourseFactsAndOwnLinkSent_OutsideLinkHeld()
+    {
+        var (c, _, _) = await AngryCustomerAsync();
+        await Ok(Cases.Orchestrator, "hand_off", new { caseId = c, department = "Support", note = "A question." });
+        Assert.StartsWith("Held", await Ok("agent-support", "reply_to_ticket",
+            new { caseId = c, reply = "The course has 8 lessons, see https://example.com/n8n.", asksCustomer = true }));
+        Assert.Null((await UseAsync(sp => sp.GetRequiredService<Approvals>().RejectAsync(
+            Use(db => db.Proposals.Single(p => p.Type == Approvals.HeldReply)).Id, Marieke, "Our own link only."))).Error);
+        Assert.StartsWith("Reply stored on", await Ok("agent-support", "reply_to_ticket",   // App:BaseUrl unset = localhost:5180
+            new { caseId = c, reply = "The course has 8 lessons, see http://localhost:5180/Pricing for the plans.", asksCustomer = true }));
+    }
+
     [Fact]   // review #159: Erase clears what the gate holds about the customer, not only the ticket's case
     public async Task Erase_ClearsHeldTextPromisesAndOrderCases()
     {
@@ -435,7 +448,8 @@ public class WorkBoardTests : IDisposable
     [InlineData("You'll have it in two days.", false, true)]
     [InlineData("Log in at www.loopcasts-help.example to fix it.", false, true)]
     [InlineData("Je krijgt korting.", false, true)]
-    [InlineData("Lesson 3 explains it.", false, true)]   // a false alarm: any number is held
+    [InlineData("Lesson 3 explains it.", false, false)]  // #187: a part of a course passes
+    [InlineData("We fixed it, see lesson 3 or call 09 123 45 67.", false, true)]   // ... a phone number never does
     [InlineData("Your refund is done.", true, false)]    // Marieke approved the refund on this case: the word is covered
     [InlineData("Your refund of €15 is done.", true, true)]   // ... an amount never is
     [InlineData("Your refund arrives tomorrow.", true, true)] // ... nor a deadline
@@ -447,6 +461,63 @@ public class WorkBoardTests : IDisposable
     [InlineData("Log in at app.n8n.io/x", false, true)]
     [InlineData("Use n8n5 instead.", false, true)]
     public void Guard_HoldsMoneyAmountsDeadlinesLinks(string text, bool covered, bool held) => Assert.Equal(held, Cases.NeedsMarieke(text, covered));
+
+    // #187 (finding 8): the live 12/12 replies that were held for "8 lessons" and "/Pricing", and what must still hold
+    [Theory]
+    [InlineData("Your course has 8 lessons.", false)]                                                     // live
+    [InlineData("See /Pricing for our plans.", false)]                                                     // live
+    [InlineData("The course has 8 lessons; see https://loopcasts-koze.azurewebsites.net/Pricing for the plans.", false)]
+    [InlineData("Start at https://loopcasts-koze.azurewebsites.net/Courses/12 or loopcasts-koze.azurewebsites.net/My.", false)]
+    [InlineData("It's all on https://loopcasts-koze.azurewebsites.net.", false)]
+    [InlineData("It has 45 minutes of video in 6 modules, each a 12-minute lesson.", false)]
+    [InlineData("The course has 3 hours of video, 2 to 4 videos a chapter.", false)]
+    [InlineData("De cursus heeft 8 lessen en 2 uur video.", false)]
+    [InlineData("Our n8n course covers webhooks; feel free to ask more.", false)]
+    [InlineData("It costs €15.", true)]                                     // money
+    [InlineData("That is 15 euro.", true)]
+    [InlineData("You get 8 lessons for 20% less.", true)]
+    [InlineData("You get 8 lessons and 2 months for nothing.", true)]      // a number we don't know: held
+    [InlineData("A free month for you.", true)]
+    [InlineData("We'll fix it within 3 days.", true)]                       // deadlines
+    [InlineData("We answer in 10 minutes.", true)]
+    [InlineData("It's ready 10 minutes from now.", true)]
+    [InlineData("We'll send it on 20/12.", true)]
+    [InlineData("You'll have it by Friday.", true)]
+    [InlineData("Call +32 9 123 45 67.", true)]                             // phone
+    [InlineData("See https://example.com/help.", true)]                     // outside links
+    [InlineData("See https://example.com/?r=loopcasts-koze.azurewebsites.net/Pricing", true)]
+    [InlineData("Log in at https://loopcasts-koze.azurewebsites.net@example.com/x", true)]
+    [InlineData("Go to loopcasts-koze.azurewebsites.net.example.com/Pricing", true)]
+    [InlineData("See https://example.com/Pricing", true)]
+    // review #187: text glued to a site link, look-alike hosts, long numbers, other currencies
+    [InlineData("See /Pricing?coupon=SAVE50&refund=100", true)]
+    [InlineData("/Pricing/€500-back-by-tomorrow", true)]
+    [InlineData("https://loopcasts-koze.azurewebsites.net/Pricing?code=FREE50", true)]
+    [InlineData("/Pricing?next=https://evil.com/x", true)]
+    [InlineData("https://loopcasts-koze.azurewebsites.net/r?u=https://evil.com", true)]
+    [InlineData("Log in at evil-loopcasts-koze.azurewebsites.net/login", true)]
+    [InlineData("https://loopcasts-koze.azurewebsites.net:443@evil.xyz", true)]
+    [InlineData("Go to evil.xyz/login", true)]
+    [InlineData("Call Lesson 0471234567", true)]
+    [InlineData("0471234567 lessons", true)]
+    [InlineData("Lesson 500 USD", true)]
+    [InlineData("module 20 dollars", true)]
+    [InlineData("Part 250", true)]
+    [InlineData("I added 12 courses to your account.", true)]
+    [InlineData("Closed for 2 hours long", true)]
+    [InlineData("Back in 30 min video", true)]
+    [InlineData("We're back in 30 minutes of video calls.", true)]
+    [InlineData("A feel free month.", true)]
+    [InlineData("See /Order?plan=yearly for the yearly plan.", false)]
+    public void Guard_LetsCourseFactsAndOwnLinksThrough(string text, bool held) =>
+        Assert.Equal(held, Cases.NeedsMarieke(text, false, "https://loopcasts-koze.azurewebsites.net"));
+
+    [Theory]   // review #187: an approved refund covers the money words, never a number glued to a course word
+    [InlineData("Your refund is done, part 250.")]
+    [InlineData("Your refund is done, lesson 250.")]
+    [InlineData("Your refund is done, lesson 2 5 0.")]
+    public void Guard_Covered_NumbersStillHeld(string text) =>
+        Assert.True(Cases.NeedsMarieke(text, true, "https://loopcasts-koze.azurewebsites.net"));
 
     [Fact]   // ADR 0008: waiting ADR 0006 proposals leave the inbox once (audited); the gate's stay
     public async Task Retire_OldProposals_GateStays()

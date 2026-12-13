@@ -297,7 +297,7 @@ public static class McpTools
 
     [McpServerTool(Name = "reply_to_ticket")]
     [Description("Send the customer a reply on the case's ticket (e-mail + their My page), signed with your first name as an AI agent. A reply that mentions money back or a discount is held for Marieke unless she approved a refund or promise on this case; one with an amount (any number), a deadline or a link is always held.")]
-    public static async Task<string> ReplyToTicket(AppDbContext db, Approvals approvals, IHttpContextAccessor http,
+    public static async Task<string> ReplyToTicket(AppDbContext db, Approvals approvals, IHttpContextAccessor http, N8nNotifier n8n,
         [Description("The case id (a ticket case)")] int caseId,
         [Description("The reply as the customer reads it; the e-mail starts with \"Hi {name},\" itself")] string reply,
         [Description("True when the reply asks the customer something (the ticket then waits for them)")] bool asksCustomer)
@@ -309,7 +309,7 @@ public static class McpTools
         if (kind != "ticket") return $"Not sent: {c.Reference} is not about a ticket.";
         var payload = JsonSerializer.Serialize(new Tickets.Draft(reply.Trim(),
             asksCustomer ? TicketStatus.Waiting : TicketStatus.Answered, $"{me.FirstName} (AI agent)"));
-        if (Cases.NeedsMarieke(reply, await Cases.CoveredAsync(db, c.Id)))
+        if (Cases.NeedsMarieke(reply, await Cases.CoveredAsync(db, c.Id), n8n.BaseUrl))
             return await HoldAsync(db, approvals, me, c, Approvals.HeldReply, ticketId.ToString(), payload, "reply");
         return await ActAsync(db, http, caseId, () => approvals.RunNowAsync("ticket.reply", ticketId.ToString(), payload, McpScopes.Actor(me.Scope)), "Not sent");
     }
@@ -401,7 +401,7 @@ public static class McpTools
         var (material, why) = await MarketingAgent.GatherAsync(db, now);
         if (material is null) return $"Not sent: {why}";
         var payload = JsonSerializer.Serialize(MarketingAgent.Compose(material, opening, n8n.BaseUrl));
-        if (Cases.NeedsMarieke(opening, await Cases.CoveredAsync(db, c!.Id)))
+        if (Cases.NeedsMarieke(opening, await Cases.CoveredAsync(db, c!.Id), n8n.BaseUrl))
             return await HoldAsync(db, approvals, me, c, Approvals.HeldNewsletter, material.Month, payload, "newsletter opening");
         return await ActAsync(db, http, caseId, () => approvals.RunNowAsync(MarketingAgent.SendAction, material.Month, payload, McpScopes.Actor(me.Scope)), "Not sent");
     }
