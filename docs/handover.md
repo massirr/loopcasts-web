@@ -30,7 +30,9 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   (live lesson titles), People departments as a fixed grid, Invoices & accounts = first 50 + count, no chat on /Admin.
 
 - **12/12 live test fixes**: #184 a held reply opens in "Change it first" (`ticket.reply` + `ticket.held`; sending settles
-  it and its case); People shows a merged twin's offboarding as "Merged a duplicate login".
+  it and its case); People shows a merged twin's offboarding as "Merged a duplicate login". #186 the chat gets the FAQ
+  (newest 30 approved entries) in its system message every time (`Get the FAQ` node; applied on the VM 13/12).
+  Findings → status: `docs/analysis/e2e-retest.md` (also the retest of 15/12).
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry
@@ -48,12 +50,11 @@ row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
 ## Known leftovers
 - 29 of 54 live courses had no lessons (09/12; Content opens lesson cases). `Course.Price` unused: Koze confirms #68, #62.
 - #163 Left: a finding that stays true = a new IT case each day; simulated subscribers count until Simulation › Remove.
-- #162 Left: a case into a full cell counts in "N more"; Approvals in dept menus. #165 Left: see its spec (Reviews).
+  Business dates are UTC, the dashboard counts Brussels months. #162/#165 Left: see their specs (Reviews).
 - The VM powers off at 22:00 UTC (Koze's crontab): n8n and the agents run only while it is on. Koze decides the hours.
-- Business dates are UTC app-wide, the dashboard counts Brussels months (00:00-02:00 on the 1st = previous month).
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
   note; the guard holds any digit except "n8n" (Marieke writes policy without digits); check-ins in memory.
-- #164 Left: no cap on approved FAQ entries in `recent_questions` (cut at ~20); VM backups `loopcasts-support/*.bak-164`.
+- #164 Left: no cap on approved FAQ entries in `recent_questions` (cut at ~20); the public FAQ: newest 30 (#186).
 
 ## Team (handbook)
 Marieke De Smet (Admin), Lotte (support), Pieter (content), Yasmine (marketing), Tom (IT): `<firstname>@loopcasts.admin`.

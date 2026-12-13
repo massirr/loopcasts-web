@@ -1,0 +1,45 @@
+# End-to-end test 12/12 → fixes → live retest
+
+Koze tested the live site end to end on 11-12/12/2026: the refund flow worked (10 minutes, 0 failures) and the test
+found 17 problems plus one wrong line in People. This page says, per finding, what happened to it (fixed / explained /
+left), where, and how it was checked. The retest on live (15/12) is at the end. Roadmap #168.
+
+## Findings
+| # | Finding (12/12) | Status | Where | How it was checked |
+|---|---|---|---|---|
+| 1 | Approvals: each card is one long stack, Approve / Reject / Edit not grouped | open | #189 | |
+| 2 | The login mail goes to Mailtrap, not Mailpit; "Forgot password" never says whether a mail went | explained | below | by design |
+| 3 | "Change it first" opens an empty reply box (T-72, a held reply) | fixed | #184, PR #185 | `TicketsTests` (both kinds); screenshot before/after |
+| 4-6 | Talking to an agent: no way to give it a task, a note doesn't wake it, it can't ask a person | open | #9 | |
+| 7 | Near-duplicate requests in the gate (approval fatigue) | explained | below | Marieke rejects the duplicates with a note |
+| 8 | The safety check holds harmless replies ("8 lessons", "/Pricing") | open | #187 | |
+| 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | open | #190 | |
+| 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | open | #9 | |
+| 11 | The AI agents borrow the handbook people's names; no AI label | open | #190 | |
+| 12 | Mailpit on the VM loses all mail at the nightly shutdown | open | #191 | |
+| 13 | The case page says "waiting for you" but has no Approve button | open | #189 | |
+| 14 | A refunded order still shows Paid (T-75) | open | #188 | |
+| 15 | The chat ignores approved FAQ answers ("Can I pause?" → "contact support") | fixed | #186 | eval questions 19-20; live 3/3 (below) |
+| 16 | Two agent systems (C# "agents" page with owners and instructions that never reach Hermes) | open | #8 | |
+| 17 | The Coder check labels course questions as bug reports (T-59/64/66) | open | #8 | |
+| – | People › Joiners and leavers: "Offboarded Marieke De Smet 09/12" while she is active | fixed | #184, PR #185 | `StaffTests` (merged twin label) |
+
+Also found while fixing #184: the VM's n8n never had `LOOPCASTS_N8N_TRANSFER_PROJECT` or `LOOPCASTS_N8N_API_KEY`, so
+an offboarding's n8n line always said "manual". The transfer project is set (13/12); the API key needs the n8n owner
+in the editor (Koze, docs/n8n.md §6).
+
+## Explained, not built
+- **Finding 2 (login mail, "Forgot password"):** on purpose. The site's own login mails go to Mailtrap so they work when
+  the VM is down (ADR 0009 point 5), and "Forgot password" answers the same for every address, so nobody can find out
+  which e-mail addresses have an account (account enumeration).
+- **Finding 7 (near-duplicates in the gate):** agents that run every minute can ask twice for nearly the same thing.
+  Each request is checked on its own, so a duplicate can't do harm, but many look-alike cards tire the approver
+  (approval fatigue). With more time: one waiting request per case and action (a second one becomes a note on the
+  first), and a "same as …" hint on cards with the same case and type. Before the retest Marieke clears the duplicates
+  herself (Reject with a note).
+
+## Live checks
+- **#186 chat FAQ** (13/12 ~07:35, VM n8n, Groq): "Can I pause?" and "Kan ik mijn abonnement pauzeren?", 3 times each
+  (`ONLY=19,20 REPEAT=3 node n8n/eval/run-eval.mjs <live chat URL>`) → 6 of 6 gave the approved answer (no pausing;
+  cancel a monthly plan and order again later; a yearly plan runs its year; the Pricing link). One Dutch answer said
+  "annuleren" where the check expected "annuleer": the pattern was widened, the answer was right.

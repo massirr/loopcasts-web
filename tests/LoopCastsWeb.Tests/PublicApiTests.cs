@@ -90,10 +90,20 @@ public class PublicApiTests
         var agent = nodes.Single(n => n.GetProperty("type").GetString()!.EndsWith(".agent"));
         var prompt = agent.GetProperty("parameters").GetProperty("options").GetProperty("systemMessage").GetString();
 
-        Assert.Equal(File.ReadAllText(Path.Combine(root, "n8n", "knowledge", "system-prompt.md")).Trim(), prompt);
+        // an n8n expression ("=" first): the rules + the FAQ that "Get the FAQ" fetched for this question (#186)
+        Assert.Equal("=" + File.ReadAllText(Path.Combine(root, "n8n", "knowledge", "system-prompt.md")).Trim(), prompt);
+        Assert.Contains("$('Get the FAQ').item.json.data || 'The FAQ could not be loaded", prompt);   // FAQ down or empty
         var toolUrls = nodes.Where(n => n.GetProperty("type").GetString() == "n8n-nodes-base.httpRequestTool")
             .Select(n => n.GetProperty("parameters").GetProperty("url").GetString()!).ToList();
-        Assert.Equal(3, toolUrls.Count);
+        Assert.Equal(2, toolUrls.Count);   // courses, plans
         Assert.All(toolUrls, u => Assert.Contains("/api/public/", u));   // never /api/automation or customer data
+
+        // #186 (finding 15): the FAQ is fetched before the agent, every time: the trigger → Get the FAQ → the agent
+        var faq = nodes.Single(n => n.GetProperty("name").GetString() == "Get the FAQ");
+        Assert.EndsWith("/api/public/faq", faq.GetProperty("parameters").GetProperty("url").GetString());
+        Assert.Equal("continueRegularOutput", faq.GetProperty("onError").GetString());   // the FAQ down never stops the chat
+        string Next(string from) => workflow.RootElement.GetProperty("connections").GetProperty(from).GetProperty("main")[0][0]
+            .GetProperty("node").GetString()!;
+        Assert.Equal(("Get the FAQ", "LoopCasts assistant"), (Next("Chat on the website"), Next("Get the FAQ")));
     }
 }

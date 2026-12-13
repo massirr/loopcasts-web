@@ -118,11 +118,12 @@ docker compose exec -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id lcRenew
 
 ## 5. Workflow "LoopCasts assistant" (`lcAssistant00001`): the chat on the site
 `Chat on the website` (Chat Trigger, public, embedded, only http://localhost:5180 and the live site may embed it)
-→ **LoopCasts assistant** (AI Agent, rules in `n8n/knowledge/system-prompt.md`)
+→ **Get the FAQ** (HTTP GET `/api/public/faq` = `n8n/knowledge/faq.md` + the answers Marieke approved; on an error the
+chat goes on without it) → **LoopCasts assistant** (AI Agent, rules in `n8n/knowledge/system-prompt.md`, which ends
+with that FAQ: #186, the answer never depends on the model choosing a tool; the question comes from the trigger)
 with **Model (swap here)** (Groq `openai/gpt-oss-120b`, temperature 0.2, max 2000 tokens, retry 3× on failure,
-credential "Groq"), **Chat memory (per session)**
-(last 10 messages of that chat) and three tools that call the site's read-only public API:
-`courses` → `/api/public/courses`, `plans` → `/api/public/plans`, `faq` → `/api/public/faq` (= `n8n/knowledge/faq.md`).
+credential "Groq"), **Chat memory (per session)** (last 10 messages of that chat, key = the trigger's session id) and
+two tools that call the site's read-only public API: `courses` → `/api/public/courses`, `plans` → `/api/public/plans`.
 → **Check answer** (Code node, #29), the safety net after the AI:
 - no answer (the model call failed: bad key, quota, timeout; the agent is set to *continue on error*) → "Sorry, the
   assistant isn't available right now. See courses or prices, or mail support@…";
@@ -170,7 +171,7 @@ ceiling, a short answer costs the same.
    **Save, then Publish.**
 3. Export it to the repo (§2): keep the credential reference pointing to the key-less placeholder in
    `n8n/credentials/` (every n8n has its own credential ids). Run `node n8n/eval/run-eval.mjs <chat URL>` again.
-Watch the free limit of 8 000 tokens per minute: each answer uses roughly 2 000–4 000 tokens (prompt ~500 + FAQ ~1 000 + chat history), so a fast burst of
+Watch the free limit of 8 000 tokens per minute: each answer uses roughly 2 000–4 000 tokens (prompt ~500 + FAQ ~1 000, always since #186, + chat history), so a fast burst of
 questions can hit it. For the evaluation that is fine (7 s between questions); for a busy site, use a paid plan or Azure.
 
 A local model (Ollama) is free and private, but this laptop (M1, 8 GB) only runs small models that follow the rules and
