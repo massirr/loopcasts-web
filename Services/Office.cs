@@ -9,8 +9,8 @@ namespace LoopCastsWeb.Services;
 /// (#159): a column per stage, a row per agent (the orchestrator's New cases, then each department with its agent), so a
 /// hand-off moves the card to another row and the arm carries it. Above it "Waiting for you" (the gate, ADR 0008) and
 /// beside it the latest steps of every case. Admin only (StaffService.PageDepartments): case titles may quote a customer.
-/// Four small queries a poll: the pauses, the cases, the gate requests and the latest steps (a fifth for the requests'
-/// case titles when something waits).
+/// Five small queries a poll: the pauses, the cases, the gate requests, the agents' questions (#197) and the latest
+/// steps (one more for the requests' case titles when something waits).
 /// </summary>
 public class Office(AppDbContext db)
 {
@@ -22,7 +22,8 @@ public class Office(AppDbContext db)
         DateTime? DoneAt = null);
     public record Lane(string Key, string Name, Light Agent, List<Card> Cards, Dictionary<string, int> More);
     /// A gate request: what, about which case, since when, and where Marieke decides it.
-    public record Request(int Id, string What, string? Case, DateTime Since, bool Late, string Link);
+    /// Id = the request's id, or for a question (#197) its case's id; Key tells them apart (the page keeps focus by it).
+    public record Request(int Id, string What, string? Case, DateTime Since, bool Late, string Link, string Key);
     /// One step of a case (CaseEvent): the id tells the page which steps are new since its last poll.
     public record Step(int Id, DateTime At, string Who, string? WhoLink, string Kind, string Case, string Title, string Text, string Link);
     public record View(List<Column> Columns, List<Lane> Lanes, List<Request> Waiting, List<Step> Feed);
@@ -69,7 +70,15 @@ public class Office(AppDbContext db)
         var waiting = requests.Select(p => new Request(p.Id, Approvals.Catalogue[p.Type].Title,
             p.CaseId is { } id ? $"C-{id}{(titles.TryGetValue(id, out var t) ? $" {t}" : "")}"
                 : p.Type == Faq.Action ? $"\"{p.Target}\"" : null,   // #164: no case of its own; the question says what it is
-            Utc(p.CreatedAt), Approvals.IsLate(p.CreatedAt, nowUtc), $"/Admin/Approvals#prop-{p.Id}")).ToList();
+            Utc(p.CreatedAt), Approvals.IsLate(p.CreatedAt, nowUtc), $"/Admin/Approvals#prop-{p.Id}", $"request:{p.Id}")).ToList();
+        // #197: a question an agent asked (ask_question) waits for an answer on its case page; no gate request of the case is pending
+        var questions = await db.Cases.AsNoTracking()
+            .Where(c => c.Stage == CaseStage.WaitingForMarieke && !db.Proposals.Any(p => p.CaseId == c.Id && p.Status == ProposalStatus.Pending))
+            .Select(c => new { c.Id, c.Title, c.Since,
+                Who = c.Events.Where(e => e.Kind == Cases.Question).OrderByDescending(e => e.Id).Select(e => e.Actor).FirstOrDefault() })
+            .Where(q => q.Who != null).ToListAsync();
+        waiting = [.. waiting.Concat(questions.Select(q => new Request(q.Id, $"Question from {Cases.ActorName(q.Who!)}", $"C-{q.Id} {q.Title}",
+            Utc(q.Since), Approvals.IsLate(q.Since, nowUtc), $"/Admin/Case/{q.Id}#question", $"question:{q.Id}"))).OrderBy(w => w.Since)];
 
         var feed = (await db.CaseEvents.AsNoTracking().OrderByDescending(e => e.Id).Take(FeedSize)
                 .Join(db.Cases, e => e.CaseId, c => c.Id, (e, c) => new { e.Id, e.At, e.Actor, e.Kind, e.Text, e.CaseId, c.Title }).ToListAsync())

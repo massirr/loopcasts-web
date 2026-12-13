@@ -9,7 +9,8 @@ namespace LoopCastsWeb.Pages.Admin;
 
 // #160: one case and its whole timeline, written by the site (Cases): who did which step when, and its requests to
 // Marieke. Admin only (not in StaffService.PageDepartments). #189: a request still waiting shows its Approvals card here,
-// and deciding here runs the same Approvals checks, then comes back to this case.
+// and deciding here runs the same Approvals checks, then comes back to this case. #197: a question an agent asked
+// (ask_question) shows here with an answer box; a note on an open case wakes its agent. Cases checks who may.
 public class CaseModel : PageModel
 {
     private readonly AppDbContext _db;
@@ -21,6 +22,7 @@ public class CaseModel : PageModel
     public string? Suggestion { get; private set; }   // what the site suggested, in words
     public string? AboutLink { get; private set; }    // the ticket or course page it is about
     public List<RequestCard> Waiting { get; private set; } = [];   // its requests still waiting for a decision
+    public CaseEvent? Question { get; private set; }                // #197: the question it waits on, if any
 
     [TempData] public string? Message { get; set; }
     [TempData] public string? Error { get; set; }
@@ -38,6 +40,7 @@ public class CaseModel : PageModel
         var pending = Requests.Where(p => p.Status == ProposalStatus.Pending).ToList();
         var names = await _approvals.NamesAsync(pending);
         Waiting = [.. pending.Select(p => new RequestCard(p, names[p.Id]))];
+        Question = await Cases.QuestionAsync(_db, Case);
         return Page();
     }
 
@@ -46,6 +49,16 @@ public class CaseModel : PageModel
 
     public async Task<IActionResult> OnPostRejectAsync(int id, int request, string? note) =>
         Done(id, await OfThisCaseAsync(id, request) ?? await _approvals.RejectAsync(request, User, note));
+
+    public async Task<IActionResult> OnPostAnswerAsync(int id, int question, string? answer) =>
+        Done(id, new(await Cases.AnswerAsync(_db, id, question, answer, User), "Answered: the case is back with its agent."));
+
+    public async Task<IActionResult> OnPostNoteAsync(int id, string? note)
+    {
+        var waits = await _db.Cases.AnyAsync(c => c.Id == id && c.Stage == CaseStage.WaitingForMarieke);   // review #197: say it right
+        return Done(id, new(await Cases.NoteAsync(_db, id, note, User),
+            waits ? "Noted: the agent sees it when the case comes back to it." : "Noted: the agent sees it on its next look."));
+    }
 
     /// Decide here only this case's own requests (another case's request is decided on its own page or in Approvals).
     private async Task<Approvals.Outcome?> OfThisCaseAsync(int id, int request) =>

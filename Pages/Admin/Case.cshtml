@@ -24,13 +24,28 @@
     @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
     @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
 
-    @if (Model.Waiting.Count > 0)
+    @if (Model.Waiting.Count > 0 || Model.Question is not null)
     {
-        @* #189: what this case waits on, with the same decision bar as Approvals *@
+        @* #189: what this case waits on, with the same decision bar as Approvals; #197: or a question, with an answer box *@
         <section class="section" aria-labelledby="waiting-title">
             <h2 id="waiting-title">Waiting for you</h2>
             <div class="grid">
                 @foreach (var card in Model.Waiting) { <partial name="_RequestCard" model="card" /> }
+                @if (Model.Question is { } q)
+                {
+                    <article class="card stack" id="question" aria-labelledby="question-title">
+                        <h3 id="question-title">Question from @Cases.ActorName(q.Actor)</h3>
+                        <p class="wrap-any">@q.Text</p>
+                        <p class="small muted">Asked @Cases.Time(q.At). The first answer counts: it goes back to the agent on this case.</p>
+                        <form method="post" asp-page-handler="Answer" asp-route-id="@c.Id" asp-route-question="@q.Id" class="card-foot stack">
+                            <div class="field">
+                                <label for="answer">Your answer</label>
+                                <textarea id="answer" name="answer" rows="3" required maxlength="1000"></textarea>
+                            </div>
+                            <div><button class="btn-ink btn-small" data-busy-text="Sending…">Answer</button></div>
+                        </form>
+                    </article>
+                }
             </div>
         </section>
     }
@@ -67,6 +82,25 @@
             }
         </ol>
     </section>
+
+    @if (c.Stage != CaseStage.Done)
+    {
+        @* #197: a note is a timeline step and wakes the agent (Cases.NoteAsync checks who may) *@
+        <section class="section" aria-labelledby="note-title">
+            <h2 id="note-title">Add a note</h2>
+            <form method="post" asp-page-handler="Note" asp-route-id="@c.Id">
+                <div class="card stack">
+                    <div class="field">
+                        <label for="note">For the agent on this case</label>
+                        <textarea id="note" name="note" rows="3" required maxlength="1000" aria-describedby="note-help"></textarea>
+                        <p id="note-help" class="small muted">It goes on the timeline and the agent picks it up on its next look.
+                            @if (c.Stage == CaseStage.WaitingForMarieke) { <text>This case waits for you: it stays waiting until you decide or answer above.</text> }</p>
+                    </div>
+                    <div><button class="btn-outline btn-small" data-busy-text="Adding…">Add note</button></div>
+                </div>
+            </form>
+        </section>
+    }
 
     @if (Model.Requests.Count > 0)
     {

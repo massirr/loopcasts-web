@@ -166,7 +166,7 @@ public static class McpTools
     {
         if (Me(http) is not { } me) return NotAnAgent;
         var (c, problem) = await Cases.TakeAsync(db, me, caseId);
-        return problem is not null ? $"Not taken: {problem}" : $"{c!.Reference} is yours now. Do the work, then hand_off, ask_marieke or close.";
+        return problem is not null ? $"Not taken: {problem}" : $"{c!.Reference} is yours now. Do the work, then hand_off, ask_question, ask_marieke or close.";
     }
 
     [McpServerTool(Name = "hand_off")]
@@ -209,6 +209,16 @@ public static class McpTools
         Cases.Waiting(db, c, me.Scope, "asked", $"Request {outcome.Proposal!.Id} to Marieke: {what.Trim()}");
         await db.SaveChangesAsync();
         return $"Asked Marieke (request {outcome.Proposal.Id}). {c.Reference} waits for her and comes back to {c.Department} when she decides.";
+    }
+
+    [McpServerTool(Name = "ask_question")]
+    [Description("Ask Marieke or a person of this case's department something you need to know to go on (which customer, which course, what they mean). Not for a refund, a discount or credit, or a promise to a customer: that is ask_marieke. The case waits and comes back to you with the answer; leave it until then.")]
+    public static async Task<string> AskQuestion(AppDbContext db, IHttpContextAccessor http,
+        [Description("The case id")] int caseId,
+        [Description("Your question, short and plain, max 1000 characters")] string question)
+    {
+        if (Me(http) is not { } me) return NotAnAgent;
+        return await Cases.AskAsync(db, me, caseId, question);   // #197 (ADR 0010 A)
     }
 
     [McpServerTool(Name = "recent_questions", ReadOnly = true)]

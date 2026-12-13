@@ -11,18 +11,18 @@ Marieke's own assistant (Claude Desktop): she is the human, so she publishes her
 Each client has its own key and sees only its own tools. Another tool answers "Forbidden" and lands in the audit log
 (`mcp.refused`); every call is in the audit log too (`mcp.call`: client, tool, arguments, ok/error). The answer
 itself is never logged; the arguments are, so never put a secret in one. Tools whose arguments may quote a customer
-(`reply_to_ticket`, `hand_off`, `ask_marieke`, `close`, `propose_faq`) log only the argument names (#94). An agent key is refused
+(`reply_to_ticket`, `hand_off`, `ask_marieke`, `ask_question`, `close`, `propose_faq`) log only the argument names (#94). An agent key is refused
 while Marieke paused it (or all agents) and after its daily limit (`Agents:DailyActions`, default 300 calls).
 
 | Client | Tools |
 |---|---|
 | `content` | `list_courses`, `courses_without_lessons`, `add_course`, `add_video`, `publish_course` |
 | `agent-orchestrator` | `my_work`, `case_details`, `hand_off` |
-| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `reply_to_ticket`, `recent_questions`, `propose_faq`, `resend_invoice` |
-| `agent-finance` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `customer_account`, `mark_order_paid`, `income_summary` |
-| `agent-content` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `courses_without_lessons`, `add_video`, `publish_course` |
-| `agent-marketing` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `list_courses`, `newsletter_stats`, `send_newsletter` |
-| `agent-it` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `close`, `security_signals` |
+| `agent-support` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `ask_question`, `close`, `customer_account`, `reply_to_ticket`, `recent_questions`, `propose_faq`, `resend_invoice` |
+| `agent-finance` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `ask_question`, `close`, `customer_account`, `mark_order_paid`, `income_summary` |
+| `agent-content` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `ask_question`, `close`, `list_courses`, `courses_without_lessons`, `add_video`, `publish_course` |
+| `agent-marketing` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `ask_question`, `close`, `list_courses`, `newsletter_stats`, `send_newsletter` |
+| `agent-it` | `my_work`, `case_details`, `take`, `accept_suggestion`, `hand_off`, `ask_marieke`, `ask_question`, `close`, `security_signals` |
 
 | Tool | Does |
 |---|---|
@@ -32,6 +32,7 @@ while Marieke paused it (or all agents) and after its daily limit (`Agents:Daily
 | `accept_suggestion` | does what the site suggested on the case (an outline for an empty course, publish, mark paid, the newsletter draft, a GitHub change), with the site's checks |
 | `hand_off` | to Support, Finance, Content, Marketing or IT with a note (the orchestrator triages New cases this way) |
 | `ask_marieke` | the gate: a refund (with the order id) or a promise; the case waits for her and comes back when she decides |
+| `ask_question` | #197: a question for Marieke or a person of the case's department (which customer, what they mean); the case waits, the first answer (case page, linked from the Office) comes back as a step and wakes the agent. Not for the gate |
 | `close` | done, with a note of what happened |
 | `customer_account` | orders, invoices and plans of the case's customer (no names, no e-mail addresses) |
 | `reply_to_ticket` | the reply on the case's ticket, signed "Support agent (AI)" (on /My and in the mail, #190); a discount without an approved request, money going back without a refund that ran on the case, an amount, a deadline or an outside link = held for Marieke |

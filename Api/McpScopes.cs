@@ -20,7 +20,8 @@ namespace LoopCastsWeb.Api;
 public static class McpScopes
 {
     /// The work-board tools every department agent has (#159).
-    private static readonly string[] Board = ["my_work", "case_details", "take", "accept_suggestion", "hand_off", "ask_marieke", "close"];
+    private static readonly string[] Board = ["my_work", "case_details", "take", "accept_suggestion", "hand_off", "ask_marieke",
+        "ask_question", "close"];   // #197: ask_question = a question for a person, not the gate
 
     /// Scope → its tools. ONE map: docs/mcp.md shows it as a table (DocsTests keeps them in sync).
     public static readonly Dictionary<string, string[]> Tools = new()
@@ -75,7 +76,7 @@ public static class McpScopes
 
     /// Tools whose arguments may name a customer (an e-mail, a search, a reason): the audit log keeps only the argument
     /// names, because it is append-only and an erased customer must not stay in it (#94).
-    private static readonly string[] PersonalTools = ["reply_to_ticket", "hand_off", "ask_marieke", "close", "propose_faq"];
+    private static readonly string[] PersonalTools = ["reply_to_ticket", "hand_off", "ask_marieke", "ask_question", "close", "propose_faq"];
 
     /// The scope whose key was sent (constant-time compare), or null = 401. Mcp:Key from #84 still works as the
     /// content key, so a client connected before #93 keeps working.

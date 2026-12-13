@@ -8,7 +8,8 @@ namespace LoopCastsWeb.Pages.Admin;
 
 // #160: one AI agent at work: now doing, its queue, its steps (each linked to the case), hand-offs, and the pause switch.
 // Admin only (not in StaffService.PageDepartments). The data comes from Cases.PageAsync; the switch is the same rule the
-// MCP server refuses a paused key with (Cases.PausedAsync), so "Paused" here means paused there.
+// MCP server refuses a paused key with (Cases.PausedAsync), so "Paused" here means paused there. #197: New task = a case
+// for this agent's department with the person as its source (Cases.NewTaskAsync checks who may).
 public class AgentModel : PageModel
 {
     private readonly AppDbContext _db;
@@ -20,6 +21,7 @@ public class AgentModel : PageModel
     public string[] Tools { get; private set; } = [];
 
     [TempData] public string? Message { get; set; }
+    [TempData] public string? Error { get; set; }
 
     public async Task<IActionResult> OnGetAsync(string scope)
     {
@@ -37,5 +39,18 @@ public class AgentModel : PageModel
         Message = paused ? $"{agent.Name} is paused: its next call is refused and its cases wait."
             : $"{agent.Name} works again from its next check-in.";
         return RedirectToPage(new { scope });   // Post-Redirect-Get
+    }
+
+    public async Task<IActionResult> OnPostTaskAsync(string scope, string? task)
+    {
+        if (Cases.Agent(scope) is not { Department: not null } agent) return NotFound();
+        var (c, problem) = await Cases.NewTaskAsync(_db, agent.Department, task, User);
+        if (problem is not null)
+        {
+            Error = problem;
+            return RedirectToPage(new { scope });
+        }
+        Message = $"Task given: {c!.Reference} is with {agent.Name}.";   // TempData: the case page shows it
+        return RedirectToPage("/Admin/Case", new { id = c.Id });   // the case's own page: its timeline grows there
     }
 }

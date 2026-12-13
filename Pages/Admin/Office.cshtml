@@ -8,13 +8,34 @@
     <header class="page-head">
         <h1>Office</h1>
         <p>What waits for you, what the agents just did, and every case on the board. Click a card to open its case.</p>
+        @* #197 (ADR 0010 A): a task for a department's agent becomes a case with you as its source *@
+        <details class="task-toggle">
+            <summary class="btn-outline btn-small">New task</summary>
+            <form method="post" asp-page-handler="Task">
+                <div class="card stack">
+                    <div class="field">
+                        <label for="task-department">For</label>
+                        <select id="task-department" name="department" required>
+                            @foreach (var d in Cases.Departments) { <option value="@d">The @d agent</option> }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="task-text">What should it do?</label>
+                        <textarea id="task-text" name="task" rows="3" required maxlength="1000"></textarea>
+                    </div>
+                    <div><button class="btn-ink btn-small" data-busy-text="Sending…">Give the task</button></div>
+                </div>
+            </form>
+        </details>
     </header>
+
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
 
     @* #145: the saved board (office.js) belongs to whoever is logged in: someone else in the same tab starts fresh *@
     <div class="office" id="office" data-view="grid" data-state="@Url.Page("/Admin/Office", "State")"
          data-viewer="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
         <div class="office-top">
-            @* #162: the gate (ADR 0008): only Marieke decides these; each links to its request on Approvals *@
+            @* #162: the gate (ADR 0008): only Marieke decides these; each links to its request on Approvals. #197: and the agents' questions, each linked to its case *@
             <section class="card office-waiting" aria-labelledby="waiting-title">
                 <h2 id="waiting-title">Waiting for you</h2>
                 <div id="office-waiting" aria-live="polite"><p class="muted">Loading…</p></div>

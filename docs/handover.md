@@ -24,14 +24,14 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Flows on live** (#163, `docs/specs/done/163-live-flows.md`): Simulation "A customer wants a refund" (~6 min) and
   Course "Ask Content to write the lessons" (→ newsletter, ~12 min); IT: a `security.check` case a day. F1 19.0
   CPU-min / 24 h (of 60), $0.015 a refund, $0.022 a course (Haiku), VM 1.3 / 7.9 GB.
-- **Chat → board + FAQ** (#164, spec in done/): "Ask a person" → /Contact?from=chat → ticket → case. Support reads
-  `recent_questions`; a question 2+ others asked → `propose_faq` → the gate → `/api/public/faq` (Admin › Tickets).
+- **Chat → board + FAQ** (#164): "Ask a person" → ticket → case; `recent_questions` → `propose_faq` → the gate → FAQ.
 - **UI pass** (#165, spec in done/): Courses search + level, `/Courses/{id}` lessons, People grid, no chat on /Admin.
 - **12/12 live test fixes** (#184 →, roadmap #168): per finding what changed and how it was checked =
   `docs/analysis/e2e-retest.md` (also the retest of 15/12). Chat: the FAQ rides in every question (#186, VM applied).
   An order's status = `Order.State` + `_OrderStatus` (#188). A request card + decision bar = `_RequestCard` (#189:
   Approvals and the case page). #190: agents = "<Dept> agent (AI)", `Cases.Cover`, `resend_invoice`. #196 (ADR 0010):
-  the C# "agents" are Automatic checks (`/Admin/Agents`), they only open cases; Coder reads no tickets. Next: #197-#199.
+  the C# "agents" are Automatic checks (`/Admin/Agents`), they only open cases; Coder reads no tickets. #197: New task
+  (agent page, Office), Add note (wakes), `ask_question` + answer box (case page; first answer counts). Next: #198, #199.
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry

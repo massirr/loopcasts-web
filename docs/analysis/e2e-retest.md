@@ -10,11 +10,11 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 1 | Approvals: each card is one long stack, Approve / Reject / Edit not grouped | fixed | #189 | `DecisionBarTests`; screenshots before/after (desktop + phone) |
 | 2 | The login mail goes to Mailtrap, not Mailpit; "Forgot password" never says whether a mail went | explained | below | by design |
 | 3 | "Change it first" opens an empty reply box (T-72, a held reply) | fixed | #184, PR #185 | `TicketsTests` (both kinds); screenshot before/after |
-| 4-6 | Talking to an agent: no way to give it a task, a note doesn't wake it, it can't ask a person | open | #197 | |
+| 4-6 | Talking to an agent: no way to give it a task, a note doesn't wake it, it can't ask a person | fixed | #197 | ADR 0010 A: **New task** on an agent's page and in the Office = a case for that department with the person as its source; **Add note** on a case = a step, and a Working case goes back to its department so the agent wakes (`AgentWakes`); `ask_question` = the case waits, the question shows in the Office and on the case with an answer box, the first answer counts and wakes the agent (`TalkToAgentsTests`); screenshots before/after |
 | 7 | Near-duplicate requests in the gate (approval fatigue) | explained | below | Marieke rejects the duplicates with a note |
 | 8 | The safety check holds harmless replies ("8 lessons", "/Pricing") | fixed | #187 | `WorkBoardTests` (72 sentences: live examples + reviewer's tricks), MCP test |
 | 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | fixed | #190 | guard: money going back needs a refund that ran on the case (`WorkBoardTests`, `HonestAgentsTests`); `resend_invoice` makes "we sent your invoice" true; rules.md "Say only what you did" |
-| 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | open | #197 | |
+| 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | fixed | #197 | `ask_question` for questions; rules.md: ask_marieke only for money back, a discount or a promise ("Never use ask_marieke for a question") |
 | 11 | The AI agents borrow the handbook people's names; no AI label | fixed | #190 | "Support agent (AI)" everywhere (People, Office 2D/3D, timelines, replies + mail); Lotte etc. "watch" their agent; screenshots |
 | 12 | Mailpit on the VM loses all mail at the nightly shutdown | fixed | #191 | on the VM: a mail survives a restart (below) |
 | 13 | The case page says "waiting for you" but has no Approve button | fixed | #189 | `DecisionBarTests` (approve/reject on the case, Support refused); screenshots |
