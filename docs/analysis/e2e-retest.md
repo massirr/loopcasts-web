@@ -2,7 +2,7 @@
 
 Koze tested the live site end to end on 11-12/12/2026: the refund flow worked (10 minutes, 0 failures) and the test
 found 17 problems plus one wrong line in People. This page says, per finding, what happened to it (fixed / explained /
-left), where, and how it was checked. The retest on live (15/12) is at the end. Roadmap #168.
+left), where, and how it was checked. The retest on live (13/12) is at the end. Roadmap #168.
 
 ## Findings
 | # | Finding (12/12) | Status | Where | How it was checked |
@@ -16,7 +16,7 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | fixed | #190 | guard: money going back needs a refund that ran on the case (`WorkBoardTests`, `HonestAgentsTests`); `resend_invoice` makes "we sent your invoice" true; rules.md "Say only what you did" |
 | 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | fixed | #197 | `ask_question` for questions; rules.md: ask_marieke only for money back, a discount or a promise ("Never use ask_marieke for a question") |
 | 11 | The AI agents borrow the handbook people's names; no AI label | fixed | #190 | "Support agent (AI)" everywhere (People, Office 2D/3D, timelines, replies + mail); Lotte etc. "watch" their agent; screenshots |
-| 12 | Mailpit on the VM loses all mail at the nightly shutdown | fixed | #191 | on the VM: a mail survives a restart (below) |
+| 12 | Mailpit on the VM loses all mail at the nightly shutdown | fixed | #191 | on the VM: 6 mails before and after a Mailpit restart (retest below) |
 | 13 | The case page says "waiting for you" but has no Approve button | fixed | #189 | `DecisionBarTests` (approve/reject on the case, Support refused); screenshots |
 | 14 | A refunded order still shows Paid (T-75) | fixed | #188 | `RefundedEverywhereTests` (every page, Finance counts once); live T-75 below; screenshots before/after |
 | 15 | The chat ignores approved FAQ answers ("Can I pause?" → "contact support") | fixed | #186 | eval questions 19-20; live 3/3 (below) |
@@ -61,3 +61,24 @@ in the editor (Koze, docs/n8n.md §6).
   `X-LoopCasts-Mcp-Key`: HTTP 200, the five content tools → Revoke → the next call HTTP 401 (6 s after the click, no
   restart). The live `content` Azure-setting key shows "Refused since an offboarding": Marieke's Claude Desktop needs
   a key from this page.
+- **#199 department people** (13/12, locally, as Lotte (Support) before/after: before every admin page refused; after
+  her agent and a Support case open, a Finance case and the Finance agent answer 404; screenshots). On live Lotte has
+  no password yet: Koze sets it once (People › Lotte › setup link), then opens the Finance case C-71 and gets a 404.
+
+## Retest on live (13/12, 13:08-13:27 Brussels time, VM on, simulated customers, no mail to Mailtrap)
+| Flow | Timeline | Result |
+|---|---|---|
+| Chat FAQ | 13:09-13:11, the two FAQ questions 3 times each, ~21 s an answer | 6 of 6 the approved answer |
+| Course | 13:09 task "lessons for the empty course 14" → 13:09:30 Content: 4 draft lessons → 13:12 the content check opens C-72 "Ready to go live?" → 13:13:30 Content puts it live and hands it to Marketing → 13:14:30 Marketing closes it | 5.5 min, no person needed. Marketing sent no second newsletter (this month's went out 10/12): its own sound choice |
+| Refund (T-76) | 13:09 the ticket opens C-69 → **stuck** (below) → 13:20:35 triaged to Finance → 13:22:36 Finance asks Marieke (request 84, €18.15) → approved → 13:24 handed to Support → 13:26:40 reply stored, case closed | 7.3 min from the moment the orchestrator had its tools; the reply mail is in the VM's Mailpit |
+| Task from Marieke | C-71 to Finance "nothing to do, close with: checked" 13:09 → closed 13:10:30; C-67 (#197 above) | as asked |
+| Agent asks a question | C-68 (#197 above): asked 12:43, answered 12:46, closed 12:47 | the answer woke it |
+| Support can't open Finance | locally as Lotte (#199 above); on live the Koze step above | her Support case opens; a Finance case and the Finance agent: 404 |
+| Mail survives (#191) | `docker compose restart mailpit` on the VM: 6 messages before, 6 after, the T-76 reply the newest | kept |
+
+**Found in the retest (#206):** the orchestrator had no tools on live. An MCP call timed out at 07:52 while the site
+was slow (a deploy); from then on Hermes ran it without the site's tools ("Tool 'my_work' does not exist"), and the
+site counted each run as woken, so C-69 waited. Nobody saw it for 5 hours, because the department agents worked: the
+re-run of `setup.sh` at 08:08 had re-added Support's server by chance. Fixed by hand at 13:19 (`heal.sh`: the server out of the
+orchestrator's config for two ticks and back), then for good in #206: a wake without a call since is tried again
+after 5 minutes, and the VM re-adds the tools itself first (hermes/README.md "How it runs").

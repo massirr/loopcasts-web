@@ -30,19 +30,6 @@ sys.exit(0 if any(j.get("name") == "check-inbox" for j in jobs) else 1)
 PY
 }
 
-# #164: Hermes keeps an MCP server's tool list from its first connect (cache without expiry) and reconciles servers by
-# NAME every 30 s: a changed tool list only arrives when the server leaves the config for a tick and comes back.
-readd_mcp() {
-  grep -q '^mcp_servers:' "$1/config.yaml" || { echo "$1: no mcp_servers block, nothing to re-add" >&2; return; }
-  cp "$1/config.yaml" "$1/config.yaml.full"
-  trap "mv -f '$1/config.yaml.full' '$1/config.yaml'" EXIT INT TERM   # interrupted: the full config comes back
-  sed '/^mcp_servers:/,$d' "$1/config.yaml.full" > "$1/config.yaml"
-  rm -f "$1/cache/mcp_schema_cache.json"
-  sleep 75   # two reconcile ticks: the server is dropped
-  mv "$1/config.yaml.full" "$1/config.yaml"   # ...and on the next tick added again, with the site's tools of now
-  trap - EXIT INT TERM
-}
-
 umask 077
 for f in agents/*.md; do   # #199: a new department = a new agents/<dept>.md (README "Add a department")
   agent=$(basename "$f" .md)
@@ -60,14 +47,16 @@ for f in agents/*.md; do   # #199: a new department = a new agents/<dept>.md (RE
   touch "$home/.env"   # only our line changes: another key Koze adds there (ANTHROPIC_API_KEY) stays
   { grep -v '^LOOPCASTS_MCP_KEY=' "$home/.env"; printf 'LOOPCASTS_MCP_KEY=%s\n' "$key"; } > "$home/.env.new" \
     && mv "$home/.env.new" "$home/.env"
+  rm -f "$home/config.yaml.full"   # #206 review: an old heal's copy must never overwrite this fresh config
   sed -e "s|__MODEL__|$model|" -e "s|__PROVIDER__|$provider|" -e "s|__BASE_URL__|$base|" -e "s|__SITE__|$SITE|" \
     -e "s|__TOOLS__|$tools|" config.yaml > "$home/config.yaml"
   cat rules.md "agents/$agent.md" > "$home/SOUL.md"
   chmod 600 "$home/.env" "$home/config.yaml" "$home/SOUL.md"
   if [ -n "$before" ] && [ "$before" != "$(grep -o 'include: \[[^]]*\]' "$home/config.yaml")" ]; then
-    readd_mcp "$home"; echo "$p: its tools changed: MCP server re-added"
+    bash heal.sh "$home"; echo "$p: its tools changed: MCP server re-added"
   fi
-  mkdir -p "$home/scripts" && sed "s|__SITE__|$SITE|" inbox.sh > "$home/scripts/inbox.sh" && chmod 700 "$home/scripts/inbox.sh"
+  mkdir -p "$home/scripts" && sed -e "s|__SITE__|$SITE|" -e "s|__HOME__|$home|" inbox.sh > "$home/scripts/inbox.sh" \
+    && cp heal.sh "$home/scripts/heal.sh" && chmod 700 "$home/scripts/inbox.sh" "$home/scripts/heal.sh"
 
   [ -n "$off" ] || hermes -p "$p" chat -Q --oneshot -t todo -q "Reply with the one word: ready" 2>/dev/null |
     grep -qi ready || off="${off:-the model did not answer}"

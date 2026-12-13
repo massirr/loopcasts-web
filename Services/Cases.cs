@@ -440,6 +440,14 @@ public static partial class Cases
         return db.AuditEntries.CountAsync(a => a.Actor == actor && a.At >= since && (a.Action == "mcp.call" || a.Action == "mcp.refused"));
     }
 
+    /// #206: when the agent last reached the site with a tool (a refused call counts: its tools were there).
+    public static Task<DateTime?> LastCallAsync(AppDbContext db, string scope)
+    {
+        var actor = McpActor(scope);
+        return db.AuditEntries.Where(a => a.Actor == actor && (a.Action == "mcp.call" || a.Action == "mcp.refused"))
+            .MaxAsync(a => (DateTime?)a.At);
+    }
+
     /// The same actor name McpScopes writes to the audit log.
     public static string McpActor(string scope) => $"mcp: {scope}";
 
@@ -589,26 +597,37 @@ public static partial class Cases
 /// in its inbox, or a step on one by someone else (the customer wrote again, another agent handed it on, Marieke
 /// decided). Its own steps don't count, so an agent that was refused or left a case as it was isn't woken every
 /// minute; after an hour with nothing new it gets one more go (a failed run). One per app (a singleton).
+/// #206: a run that never called the site (Hermes had lost the site's tools) gets its next go after 5 minutes.
 /// ponytail: in memory like the check-ins; a restart wakes each agent with work once more
 /// </summary>
 public sealed class AgentWakes
 {
     public static readonly TimeSpan AgainAfter = TimeSpan.FromHours(1);
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
     private readonly Dictionary<string, (HashSet<string> Seen, DateTime At)> _wakes = new();
 
     /// inbox = each waiting case as "id:last step by someone else", e.g. ["12:80", "14:95"].
-    public bool ShouldWake(string scope, IReadOnlyCollection<string> inbox, DateTime nowUtc)
+    /// lastCallUtc = the agent's latest MCP call (Cases.LastCallAsync): none since its wake = its run didn't start.
+    public bool ShouldWake(string scope, IReadOnlyCollection<string> inbox, DateTime nowUtc, DateTime? lastCallUtc)
     {
         if (inbox.Count == 0) return false;
         lock (_wakes)
         {
-            if (_wakes.TryGetValue(scope, out var last) && inbox.All(last.Seen.Contains) && nowUtc - last.At < AgainAfter)
+            if (_wakes.TryGetValue(scope, out var last) && inbox.All(last.Seen.Contains)
+                && nowUtc - last.At < (lastCallUtc >= last.At ? AgainAfter : RetryAfter))
                 return false;
             var seen = last.Seen ?? [];
             seen.UnionWith(inbox);
             _wakes[scope] = (seen, nowUtc);
             return true;
         }
+    }
+
+    /// #206: woken 5 minutes ago or more and no call since: the VM re-adds the site's tools (hermes/heal.sh) first.
+    public bool Unanswered(string scope, DateTime nowUtc, DateTime? lastCallUtc)
+    {
+        lock (_wakes)
+            return _wakes.TryGetValue(scope, out var last) && nowUtc - last.At >= RetryAfter && !(lastCallUtc >= last.At);
     }
 
     /// Paused: after the resume the agent looks at all its cases again.

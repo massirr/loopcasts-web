@@ -184,7 +184,7 @@ public class WorkBoardTests : IDisposable
         Assert.False((await Call("agent-support", "my_work")).Error);   // per agent
         await Ok(Cases.Orchestrator, "hand_off", new { caseId = c, department = "IT", note = "Odd." });
         var over = await Inbox("agent-it");   // #161: a case waits, but over the limit the model isn't woken
-        Assert.Equal((1, false), ((int)over["count"]!, (bool)over["wake"]!));
+        Assert.Equal((1, false, false), ((int)over["count"]!, (bool)over["wake"]!, (bool)over["retry"]!));
     }
 
     [Fact]   // criteria 4, 7: least privilege; the inbox needs an agent key and answers a count only
@@ -199,7 +199,7 @@ public class WorkBoardTests : IDisposable
 
         using var noKey = new HttpRequestMessage(HttpMethod.Get, "/api/agents/inbox");
         Assert.Equal(HttpStatusCode.Unauthorized, (await _app.CreateClient().SendAsync(noKey)).StatusCode);
-        Assert.Equal(["count", "paused", "wake"], (await Inbox("agent-finance")).AsObject().Select(p => p.Key));
+        Assert.Equal(["count", "paused", "wake", "retry"], (await Inbox("agent-finance")).AsObject().Select(p => p.Key));
         Assert.NotNull(Cases.LastCheckIn("agent-finance"));
 
         // the customer writes again: a note on the open case, not a second case; Erase clears the case's text
@@ -389,17 +389,40 @@ public class WorkBoardTests : IDisposable
     {
         var wakes = new AgentWakes();
         var t = new DateTime(2026, 12, 10, 9, 0, 0, DateTimeKind.Utc);
-        Assert.False(wakes.ShouldWake("agent-support", [], t));                                // nothing waits
-        Assert.True(wakes.ShouldWake("agent-support", ["12:80"], t));                          // a new case
-        Assert.False(wakes.ShouldWake("agent-support", ["12:80"], t.AddMinutes(1)));           // it looked and left it
-        Assert.True(wakes.ShouldWake("agent-support", ["12:80", "14:90"], t.AddMinutes(2)));   // another case
-        Assert.False(wakes.ShouldWake("agent-support", ["14:90"], t.AddMinutes(3)));           // it closed 12: nothing new
-        Assert.True(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(4)));            // the customer wrote again
-        Assert.False(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(63)));
-        Assert.True(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(64)));           // an hour on: one more go
-        Assert.True(wakes.ShouldWake("agent-it", ["14:95"], t.AddMinutes(64)));                // per agent
-        wakes.Forget("agent-support");                                                         // paused
-        Assert.True(wakes.ShouldWake("agent-support", ["14:95"], t.AddMinutes(65)));           // resumed: it looks again
+        // each run calls the site: its last call is half a minute before each check
+        bool Wake(string scope, string[] inbox, int minute) =>
+            wakes.ShouldWake(scope, inbox, t.AddMinutes(minute), t.AddMinutes(minute).AddSeconds(-30));
+        Assert.False(Wake("agent-support", [], 0));                                // nothing waits
+        Assert.True(Wake("agent-support", ["12:80"], 0));                          // a new case
+        Assert.False(Wake("agent-support", ["12:80"], 1));                         // it looked and left it
+        Assert.True(Wake("agent-support", ["12:80", "14:90"], 2));                 // another case
+        Assert.False(Wake("agent-support", ["14:90"], 3));                         // it closed 12: nothing new
+        Assert.True(Wake("agent-support", ["14:95"], 4));                          // the customer wrote again
+        Assert.False(Wake("agent-support", ["14:95"], 63));
+        Assert.True(Wake("agent-support", ["14:95"], 64));                         // an hour on: one more go
+        Assert.True(Wake("agent-it", ["14:95"], 64));                              // per agent
+        wakes.Forget("agent-support");                                             // paused
+        Assert.True(Wake("agent-support", ["14:95"], 65));                         // resumed: it looks again
+    }
+
+    [Fact]   // #206 (live 13/12): a run without the site's tools never calls; the agent is tried again after 5 minutes
+    public void AgentWakes_NoCallSinceTheWake_TriedAgainAfter5Minutes()
+    {
+        var wakes = new AgentWakes();
+        var t = new DateTime(2026, 12, 13, 12, 10, 0, DateTimeKind.Utc);
+        var before = t.AddMinutes(-30);   // its last call was before this wake: it doesn't count
+        Assert.True(wakes.ShouldWake("agent-orchestrator", ["69:500"], t, before));
+        Assert.False(wakes.ShouldWake("agent-orchestrator", ["69:500"], t.AddMinutes(4), before));
+        Assert.False(wakes.Unanswered("agent-orchestrator", t.AddMinutes(4), before));
+        Assert.True(wakes.Unanswered("agent-orchestrator", t.AddMinutes(5), before));      // the VM heals first
+        Assert.True(wakes.ShouldWake("agent-orchestrator", ["69:500"], t.AddMinutes(5), before));
+        Assert.True(wakes.ShouldWake("agent-orchestrator", ["69:500"], t.AddMinutes(10), null));   // never called at all
+
+        var worked = t.AddMinutes(10).AddSeconds(20);
+        Assert.False(wakes.Unanswered("agent-orchestrator", t.AddMinutes(16), worked));
+        Assert.False(wakes.ShouldWake("agent-orchestrator", ["69:500"], t.AddMinutes(16), worked));   // it worked: the hour rule
+        Assert.True(wakes.ShouldWake("agent-orchestrator", ["69:500"], t.AddMinutes(70), worked));
+        Assert.False(wakes.Unanswered("agent-it", t.AddHours(2), null));                    // never woken: nothing to retry
     }
 
     [Fact]   // #161 over HTTP: one wake per new piece of work; the agent's own step on a quiet case doesn't wake it again
@@ -425,6 +448,41 @@ public class WorkBoardTests : IDisposable
         });
         await QuietAsync(c);
         Assert.True((bool)(await Inbox("agent-support"))["wake"]!);
+    }
+
+    [Fact]   // #206 over HTTP: "retry" = woken 5+ minutes ago and no call since; hermes/inbox.sh re-adds the tools on it
+    public async Task Inbox_Retry_WhenTheLastWakeGotNoCall()
+    {
+        await AngryCustomerAsync();
+        var wakes = _app.Services.GetRequiredService<AgentWakes>();
+        Assert.False((bool)(await Inbox(Cases.Orchestrator))["retry"]!);   // a first wake
+
+        wakes.ShouldWake(Cases.Orchestrator, ["an earlier case"], DateTime.UtcNow.AddMinutes(-6), null);   // a wake 6 min ago...
+        var retry = await Inbox(Cases.Orchestrator);   // ...that never called the site
+        Assert.Equal((true, true), ((bool)retry["wake"]!, (bool)retry["retry"]!));
+
+        wakes.ShouldWake(Cases.Orchestrator, ["another case"], DateTime.UtcNow.AddMinutes(-6), null);
+        await Ok(Cases.Orchestrator, "my_work");   // this time its run reached the site
+        var worked = await Inbox(Cases.Orchestrator);
+        Assert.Equal((false, false), ((bool)worked["wake"]!, (bool)worked["retry"]!));
+
+        var inboxSh = File.ReadAllText(Path.Combine(PublicApiTests.RepoRoot(), "hermes", "inbox.sh"));
+        Assert.Contains("\"retry\":true", inboxSh);   // the text the VM looks for is what the site sends
+        Assert.Contains("heal.sh", inboxSh);
+    }
+
+    [Fact]   // #206 review: its own calls count, a refused one too (its tools were there); another agent's don't
+    public async Task LastCall_OwnCallsAndRefusals_Only()
+    {
+        var db = TestDb.Create();
+        Assert.Null(await Cases.LastCallAsync(db, "agent-it"));
+        Audit.Add(db, Cases.McpActor("agent-support"), "mcp.call", "my_work");
+        Audit.Add(db, Cases.McpActor("agent-it"), "agent.paused", "agent-it");   // not a call
+        await db.SaveChangesAsync();
+        Assert.Null(await Cases.LastCallAsync(db, "agent-it"));
+        Audit.Add(db, Cases.McpActor("agent-it"), "mcp.refused", "take", "not yours");
+        await db.SaveChangesAsync();
+        Assert.NotNull(await Cases.LastCallAsync(db, "agent-it"));
     }
 
     // ten minutes without a step: a Working case is back in its holder's inbox
