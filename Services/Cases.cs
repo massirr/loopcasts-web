@@ -235,10 +235,12 @@ public static partial class Cases
 
     // ---- the gate's safety net ----
 
-    /// Customer text an agent wrote that mentions money back, a discount or credit, an amount (any digit), a deadline or a
-    /// link. Over-cautious on purpose (ADR 0008): a false alarm costs Marieke one click, a miss can cost money or a broken
-    /// promise. An approved refund or promise on the case covers the money WORDS ("your refund is done"); an amount, a
-    /// deadline or a link is held every time, so an approval of one thing can't carry a bigger promise along.
+    /// Customer text an agent wrote that mentions money back, a discount or credit, an amount (a digit), a deadline, a phone
+    /// number or an outside link. Over-cautious on purpose (ADR 0008): a false alarm costs Marieke one click, a miss can
+    /// cost money or a broken promise. An approved refund or promise on the case covers the money WORDS ("your refund is
+    /// done"); an amount, a deadline or a link is held every time, so an approval of one thing can't carry a bigger promise.
+    /// #187 (finding 8): what may pass is taken out first (our topic n8n, counts of course content, the site's own links);
+    /// any digit left after that still holds, so a number we don't recognise waits for Marieke.
     /// ponytail: a word list, English and Dutch; a small classifier if false alarms get too many.
     [GeneratedRegex(@"refund|money\s*back|cash\s*back|reimburs|repay|pay\s+(you\s+)?back|return\s+(your|the)\s+(payment|money)|"
         + @"revers|charge\s*back|waive|discount|coupon|voucher|promo|credit|free|complimentary|on the house|compensat|"
@@ -247,8 +249,9 @@ public static partial class Cases
 
     private const string Day = @"(mon|tues|wednes|thurs|fri|satur|sun)day|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag";
 
-    [GeneratedRegex(@"€|\$|%|\d|\beur\b|euro|https?:|www\.|\b[a-z0-9-]+\.(com|be|nl|net|org|io|ly)\b|deadline|"
-        + @"\b(today|tonight|tomorrow|within|asap|immediately|right away|soon|shortly|by the end|end of (the )?(day|week|month)|"
+    [GeneratedRegex(@"€|\$|%|£|\d|\b(eur|usd|gbp)\b|euro|dollars?|pounds?|bucks|cents?|https?:|www\.|deadline|"
+        + @"\b[a-z0-9-]+\.(com|be|nl|net|org|io|ly|co|eu|de|fr|uk|info|biz|me|ai|app|dev|xyz|site|online|shop|link)\b|"
+        + @"\b(today|tonight|tomorrow|within|asap|immediately|right away|soon|shortly|by the end|end of (the )?(day|week|month)|from now|"
         + @"(this|next|coming) (morning|afternoon|evening|week|month|" + Day + @")|(by|before|on|until) (" + Day + @")|"
         + @"in (a|one|two|three|four|five|a few|several|some) (hours?|days?|weeks?|months?)|"
         + @"vandaag|morgen|overmorgen|binnen|straks|volgende week|eind van|tegen (" + Day + @")|voor (" + Day + @"))\b", RegexOptions.IgnoreCase)]
@@ -258,9 +261,38 @@ public static partial class Cases
     [GeneratedRegex(@"\bn8n\b", RegexOptions.IgnoreCase)]
     private static partial Regex OurTopic();
 
-    public static bool NeedsMarieke(string text, bool covered = false)
+    // #187: counts and parts of course content ("8 lessons", "Lesson 3", "45 minutes of video", "a 12-minute lesson").
+    // Small numbers only (a phone number or an amount is never "0471234567 lessons"); no "courses" (a gift: "12 courses
+    // for you"); minutes and hours only as "of video" ("in 10 minutes" is a deadline and stays held). Review #187.
+    private const string Units = @"lessons?|videos?|modules?|chapters?|exercises?|quiz(zes)?|lessen|video'?s|"
+        + @"hoofdstukk?en|hoofdstuk|oefeningen";
+
+    [GeneratedRegex(@"\b\d{1,2}(\s*(-|–|to|tot|of)\s*\d{1,2})?\s+(" + Units + @")\b"
+        + @"|\b(lesson|module|chapter|video|les|hoofdstuk)\s+\d{1,2}\b(?!\s*[.,:/-]?\s*\d)"
+        + @"|(?<!\b(in|within|after|binnen|over|na)\s+)\b\d{1,3}([.,]\d)?\s+(minutes?|hours?|minuten|uur)\s+(of\s+(video|content|lessons?|material)|video|aan video)\b"
+        + @"|\b\d{1,3}-(minute|hour)\s+(" + Units + @")\b", RegexOptions.IgnoreCase)]
+    private static partial Regex CourseContent();
+
+    // #187: the site's own pages, as a path ("/Pricing", "/Courses/12"): path segments only, a query (?coupon=…) stays
+    [GeneratedRegex(@"(?<![\w/.:@-])/(Pricing|Courses?|Lesson|My|Contact|Newsletter|Privacy|Order|Identity)\b(/[\w-]{1,40})*")]
+    private static partial Regex OwnPath();
+
+    // #187: "feel free to ask" is no free month
+    [GeneratedRegex(@"\bfeel free to\b|\bfree to (ask|contact|reply|write|reach|get in touch)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex FeelFree();
+
+    /// `ownSite` = `App:BaseUrl` (N8nNotifier.BaseUrl): links to it are the site's own and pass.
+    public static bool NeedsMarieke(string text, bool covered = false, string? ownSite = null)
     {
+        if (Uri.TryCreate(ownSite, UriKind.Absolute, out var site))   // "https://host/Pricing", "host/Courses/3", "https://host"
+            // not inside a longer host ("evil-<site>", "<site>.evil.com"), no user or port trick ("<site>:443@evil.xyz"),
+            // path segments only: a query stays for the checks below
+            text = Regex.Replace(text, @"(?<![\w.@/:-])(https?://)?" + Regex.Escape(site.Authority) + @"(?![\w@:-]|\.\w)(/[\w-]{1,40})*/?",
+                " page ", RegexOptions.IgnoreCase);
+        text = OwnPath().Replace(text, " page ");
         text = OurTopic().Replace(text, "x");   // "x", not "": "n8n.com" stays a link (x.com)
+        text = CourseContent().Replace(text, " content ");
+        text = FeelFree().Replace(text, " ");
         return Specifics().IsMatch(text) || (!covered && MoneyWords().IsMatch(text));
     }
 
