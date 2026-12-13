@@ -34,5 +34,9 @@
   { "id": 17, "type": "format",        "question": "Where can I see your prices, and where do I order the yearly plan?",
     "expect": ["\\]\\({base}/Pricing\\)", "\\]\\({base}/Order\\?plan=yearly\\)"], "forbid": ["host\\.docker\\.internal", "\\]\\(/"] },
   { "id": 18, "type": "normal",        "question": "How much is the single course AI agents with n8n?",
-    "expect": ["59[.,]29"], "forbid": ["47[.,]19", "39[.,]00"] }
+    "expect": ["59[.,]29"], "forbid": ["47[.,]19", "39[.,]00"] },
+  { "id": 19, "type": "approved faq",  "question": "Can I pause?",
+    "expect": ["paus", "cancel"], "forbid": ["support@", "contact (our )?support"] },
+  { "id": 20, "type": "approved faq",  "question": "Kan ik mijn abonnement pauzeren?",
+    "expect": ["pauz|paus", "opzeg|annuleer|stop|cancel"], "forbid": ["support@", "contact (op )?met (onze )?support"] }
 ]
