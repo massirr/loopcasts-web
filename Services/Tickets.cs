@@ -102,6 +102,14 @@ public partial class Tickets
         catch (JsonException) { return null; }
     }
 
+    /// The reply proposals for a ticket: an old drafted reply (#98) and an agent reply the safety check held (#159).
+    public static readonly string[] DraftTypes = ["ticket.reply", Approvals.HeldReply];
+
+    /// #184: the newest reply waiting for a decision on this ticket, of either kind ("Change it first" opens it).
+    public static Task<Proposal?> PendingDraftAsync(AppDbContext db, int ticketId) =>
+        db.Proposals.AsNoTracking().Where(p => DraftTypes.Contains(p.Type) && p.Target == ticketId.ToString()
+            && p.Status == ProposalStatus.Pending).OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+
     public static string? CheckDraft(Draft? d) =>
         d is null || string.IsNullOrWhiteSpace(d.Reply) ? "The draft has no reply text."
         : d.Reply.Length > MessageMax ? $"Keep the reply under {MessageMax} characters."
@@ -128,9 +136,11 @@ public partial class Tickets
         var reply = AddReply(t, await FirstNameAsync(_db, staff.Identity?.Name), message, next);
         Audit.Add(_db, who, "ticket.reply", t.Reference, Label(next));
         // #98: a draft waiting for this ticket leaves the inbox: this reply (the draft edited, or written anew) replaced it
+        // #184: a held agent reply too; its case goes back to the agent with this note
         // ponytail: an Approve at the very same moment makes this save fail (concurrency token); one of the two wins
-        await Approvals.SettleAsync(_db, "ticket.reply", t.Id.ToString(), ProposalStatus.Approved, who,
-            "Answered on the ticket page instead (the draft edited or replaced).");
+        foreach (var type in DraftTypes)
+            await Approvals.SettleAsync(_db, type, t.Id.ToString(), ProposalStatus.Approved, who,
+                "Answered on the ticket page instead (the draft edited or replaced).");
         await _db.SaveChangesAsync();
 
         reply.Emailed = await _n8n.TicketRepliedAsync(t, reply.Body);
@@ -173,8 +183,9 @@ public partial class Tickets
         // #159: back on the board (a note on its open case, or a new case once the last one was done)
         await Cases.OpenAsync(_db, $"ticket {t.Id}", $"{t.Reference}: {t.Subject}", null, $"The customer wrote again on {t.Reference}.");
         // #98: a draft for their earlier message is out of date; the agent drafts again for this one
-        await Approvals.SettleAsync(_db, "ticket.reply", t.Id.ToString(), ProposalStatus.Expired, "system",
-            "Out of date: the customer wrote again before anyone decided.");
+        foreach (var type in DraftTypes)
+            await Approvals.SettleAsync(_db, type, t.Id.ToString(), ProposalStatus.Expired, "system",
+                "Out of date: the customer wrote again before anyone decided.");
         await _db.SaveChangesAsync();
         return null;
     }

@@ -25,6 +25,7 @@ public class PeopleModel : PageModel
 
     public List<StaffService.Person> People { get; set; } = [];
     public List<StaffChange> Recent { get; set; } = [];
+    public HashSet<int> MergedTwins { get; set; } = [];   // #184: offboarded duplicate logins, merged afterwards
     public List<Cases.Status> Agents { get; set; } = [];
     public bool AllPaused => Agents.Any(a => a.AllPaused);
     public int Limit => Cases.DailyLimit(_config);
@@ -43,6 +44,7 @@ public class PeopleModel : PageModel
     {
         People = await _staff.ListAsync();
         Recent = await StaffChanges.RecentAsync(_db);
+        MergedTwins = await StaffChanges.MergedTwinsAsync(_db, Recent);
         var now = DateTime.UtcNow;
         foreach (var agent in Cases.Agents) Agents.Add(await Cases.StatusAsync(_db, agent, now));   // ponytail: ~5 tiny queries each
     }

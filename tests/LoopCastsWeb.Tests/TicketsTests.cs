@@ -186,4 +186,24 @@ public class TicketsTests
         Assert.Equal("Order 1042 of €149.00 on 02/12/2026", Tickets.Mask("Order 1042 of €149.00 on 02/12/2026"));
         Assert.Equal("[hidden] please", Tickets.Mask("NL91 ABNA 0417 1643 00 please"));   // bank code with letters; the word stays
     }
+    [Theory]   // #184 (finding 3): "Change it first" opens the waiting reply of either kind; sending it settles it and its case
+    [InlineData("ticket.reply")]
+    [InlineData(Approvals.HeldReply)]
+    public async Task ChangeItFirst_OpensWaitingReply_SendingSettlesItAndItsCase(string type)
+    {
+        var t = await Ask();
+        var c = Db.Cases.Single(x => x.About == $"ticket {t.Id}");   // the ticket's own case, waiting on the held reply
+        (c.Department, c.Stage) = (StaffService.Support, CaseStage.WaitingForMarieke);
+        Db.Proposals.Add(new Proposal { Type = type, Target = t.Id.ToString(), CaseId = c.Id, Reason = "It mentions 8 lessons.",
+            Payload = """{"Reply":"Hi, your course has 8 lessons.","Next":2}""", CreatedAt = DateTime.UtcNow, Department = StaffService.Admin });
+        await Db.SaveChangesAsync();
+
+        var draft = await LoopCastsWeb.Services.Tickets.PendingDraftAsync(Db, t.Id);
+        Assert.Equal("Hi, your course has 8 lessons.", LoopCastsWeb.Services.Tickets.ParseDraft(draft!.Payload)!.Reply);
+
+        Assert.Null((await Tickets.ReplyAsync(t.Id, "Hi, your course has eight lessons.", TicketStatus.Answered, Lotte)).Error);
+        Db.ChangeTracker.Clear();
+        Assert.Null(await LoopCastsWeb.Services.Tickets.PendingDraftAsync(Db, t.Id));
+        Assert.Equal(CaseStage.WithDepartment, Db.Cases.AsNoTracking().Single(x => x.Id == c.Id).Stage);   // back to its agent
+    }
 }

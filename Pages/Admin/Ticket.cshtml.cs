@@ -33,8 +33,7 @@ public class TicketModel : PageModel
     {
         if (await _tickets.FindAsync(id) is not { } ticket) return NotFound();
         Ticket = ticket;
-        var draft = await _db.Proposals.AsNoTracking().Where(p => p.Type == "ticket.reply" && p.Target == id.ToString()
-            && p.Status == ProposalStatus.Pending).OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+        var draft = await Tickets.PendingDraftAsync(_db, id);   // #184: an old draft or an agent reply the safety check held
         (Draft, DraftReason) = (draft is null ? null : Tickets.ParseDraft(draft.Payload), draft?.Reason);
         Assessment = CustomerServiceAgent.Assess(ticket);
         Plans = await CustomerData.SubscriptionsAsync(_db, ticket.Email);

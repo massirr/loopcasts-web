@@ -165,7 +165,7 @@
             <ul class="plain-list">
                 @foreach (var c in Model.Recent)
                 {
-                    <li><a href="@Url.Page("/Admin/StaffChange", new { id = c.Id })">@(c.Kind == LoopCastsWeb.Models.StaffChange.Offboard ? "Offboarded" : "Onboarded") @c.Name</a>
+                    <li><a href="@Url.Page("/Admin/StaffChange", new { id = c.Id })">@(Model.MergedTwins.Contains(c.Id) ? "Merged a duplicate login:" : c.Kind == LoopCastsWeb.Models.StaffChange.Offboard ? "Offboarded" : "Onboarded") @c.Name</a>
                         <span class="muted">@TimeZoneInfo.ConvertTimeFromUtc(c.At, brussels).ToString("dd/MM/yyyy HH:mm")</span></li>
                 }
             </ul>
