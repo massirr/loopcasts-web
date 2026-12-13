@@ -16,7 +16,7 @@ left), where, and how it was checked. The retest on live (15/12) is at the end. 
 | 9 | False promises (T-72 "we are sending the invoice", T-75 "money is on its way") | open | #190 | |
 | 10 | Agents use "Allow a promise" to ask Marieke a question (C-10) | open | #9 | |
 | 11 | The AI agents borrow the handbook people's names; no AI label | open | #190 | |
-| 12 | Mailpit on the VM loses all mail at the nightly shutdown | open | #191 | |
+| 12 | Mailpit on the VM loses all mail at the nightly shutdown | fixed | #191 | on the VM: a mail survives a restart (below) |
 | 13 | The case page says "waiting for you" but has no Approve button | open | #189 | |
 | 14 | A refunded order still shows Paid (T-75) | open | #188 | |
 | 15 | The chat ignores approved FAQ answers ("Can I pause?" → "contact support") | fixed | #186 | eval questions 19-20; live 3/3 (below) |

@@ -234,6 +234,8 @@ az vm run-command invoke -g RG-HERMES -n hermes-vm --command-id RunShellScript -
   for id in lcEmailsFlow0001 lcRenewalFlow001 lcAssistant00001 lcStaffFlow00001; do $C exec -T n8n n8n publish:workflow --id=$id; done && \
   $C restart n8n'
 ```
+**Mail stays** (#191): on the VM Mailpit keeps its mail in the volume `mailpit_data` (`MP_DATABASE`), so the nightly
+shutdown loses nothing; it keeps the newest 500 messages (Mailpit's default). The laptop's Mailpit still starts empty.
 **The VM's `.env`** (`/opt/loopcasts/.env`, chmod 600, never in git): `LOOPCASTS_SECRET` (= the live `N8n__Secret`;
 made on the VM with `openssl rand -hex 24`), `LOOPCASTS_SITE_URL` + `LOOPCASTS_PUBLIC_URL` (the live site),
 `LOOPCASTS_N8N_HOST` (the DNS name), `LOOPCASTS_N8N_TRANSFER_PROJECT` (#184: the n8n owner's personal project, from

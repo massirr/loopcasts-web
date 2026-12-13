@@ -13,6 +13,10 @@ services:
       # N8N_SECURE_COOKIE stays "false" (docker-compose.yml): the editor is only reached as http://localhost (SSH tunnel)
   mailpit:
     restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db   # #191: mail survives the nightly shutdown (without it Mailpit keeps a temp file)
+    volumes:
+      - mailpit_data:/data
   caddy:
     image: caddy:2.10
     restart: unless-stopped
@@ -31,3 +35,4 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  mailpit_data:
