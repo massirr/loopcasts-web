@@ -56,3 +56,8 @@ in the editor (Koze, docs/n8n.md §6).
   to the course." (C-68) at 12:42 → at 12:43 the agent asked which course, title, length and chapters (Waiting for
   Marieke, answer box) → answered at 12:46 "No video this time" → taken again and closed at 12:47 with "nothing was
   added". No mail was sent (Mailtrap quota).
+- **#198 Connections** (13/12 ~12:55, after its deploy; script, key in a 600 file, never printed): Admin › Connections
+  as Marieke → key "Live check 13-12", scope `content` → tools/list with `Authorization: Bearer` and with
+  `X-LoopCasts-Mcp-Key`: HTTP 200, the five content tools → Revoke → the next call HTTP 401 (6 s after the click, no
+  restart). The live `content` Azure-setting key shows "Refused since an offboarding": Marieke's Claude Desktop needs
+  a key from this page.

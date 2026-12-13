@@ -12,7 +12,7 @@
         {
             <p><a href="@Url.Page("/Admin/Agent", new { scope = owner.Scope })">@owner.Name</a></p>
         }
-        else
+        else if (StaffService.MayOpen(User, "/Admin/People"))
         {
             <p><a href="@Url.Page("/Admin/People")">People</a></p>
         }
@@ -28,7 +28,7 @@
     {
         @* #189: what this case waits on, with the same decision bar as Approvals; #197: or a question, with an answer box *@
         <section class="section" aria-labelledby="waiting-title">
-            <h2 id="waiting-title">Waiting for you</h2>
+            <h2 id="waiting-title">@(Model.Question is not null || User.IsInRole(StaffService.Admin) ? "Waiting for you" : "Waiting for Marieke")</h2>
             <div class="grid">
                 @foreach (var card in Model.Waiting) { <partial name="_RequestCard" model="card" /> }
                 @if (Model.Question is { } q)
@@ -68,7 +68,7 @@
             {
                 <li>
                     <p class="timeline-head"><span class="num">@Cases.Time(e.At)</span>
-                        @if (Cases.Agent(e.Actor) is { } agent)
+                        @if (Cases.Agent(e.Actor) is { } agent && Cases.MaySpeak(User, agent.Department))   @* #199: a link only to an agent page you may open *@
                         {
                             <a href="@Url.Page("/Admin/Agent", new { scope = agent.Scope })">@agent.Name</a>
                         }
@@ -94,7 +94,7 @@
                         <label for="note">For the agent on this case</label>
                         <textarea id="note" name="note" rows="3" required maxlength="1000" aria-describedby="note-help"></textarea>
                         <p id="note-help" class="small muted">It goes on the timeline and the agent picks it up on its next look.
-                            @if (c.Stage == CaseStage.WaitingForMarieke) { <text>This case waits for you: it stays waiting until you decide or answer above.</text> }</p>
+                            @if (c.Stage == CaseStage.WaitingForMarieke) { <text>This case waits: it stays waiting until its request is decided or its question answered above.</text> }</p>
                     </div>
                     <div><button class="btn-outline btn-small" data-busy-text="Adding…">Add note</button></div>
                 </div>

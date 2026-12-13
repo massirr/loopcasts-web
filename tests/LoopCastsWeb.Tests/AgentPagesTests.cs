@@ -160,24 +160,24 @@ public class AgentPagesTests : IDisposable
         Assert.False(await UseAsync(db => Cases.PausedAsync(db, "agent-it")));
     }
 
-    [Fact]   // criterion 5: only an Admin: a department login can't open the pages or pause
-    public async Task Staff_NotAdmin_Refused()
+    [Fact]   // criterion 5, changed by #199 (ADR 0010 C): a department login opens only its OWN agent; another one, or a
+             // case that isn't its department's, is "not found", and pausing it does nothing
+    public async Task Staff_OtherDepartment_Refused()
     {
         var staff = await AsAsync("help@example.com", StaffService.Support);
-        foreach (var url in new[] { "/Admin/Agent/agent-support", "/Admin/Case/1" })
+        foreach (var url in new[] { "/Admin/Agent/agent-finance", "/Admin/Agent/agent-orchestrator", "/Admin/Case/1" })
         {
             var response = await staff.GetAsync(url);
-            Assert.True(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect, url);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             Assert.DoesNotContain("Last check-in", await response.Content.ReadAsStringAsync());
         }
-        // a valid antiforgery token (from a Support page), so only the role check can refuse it
+        // a valid antiforgery token (from a Support page), so only the department check can refuse it
         var token = Token(await staff.GetStringAsync("/Admin/Tickets"));
         Assert.NotEmpty(token);
-        var post = await staff.PostAsync("/Admin/Agent/agent-support?handler=Pause",
+        var post = await staff.PostAsync("/Admin/Agent/agent-finance?handler=Pause",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["paused"] = "true", ["__RequestVerificationToken"] = token }));
-        Assert.True(post.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect, post.StatusCode.ToString());
-        if (post.StatusCode == HttpStatusCode.Redirect) Assert.Contains("AccessDenied", post.Headers.Location!.ToString());
-        Assert.False(await UseAsync(db => Cases.PausedAsync(db, "agent-support")));
+        Assert.Equal(HttpStatusCode.NotFound, post.StatusCode);
+        Assert.False(await UseAsync(db => Cases.PausedAsync(db, "agent-finance")));
     }
 
     [Fact]   // criterion 4: in the Office, a person who works as an agent shows check-ins, not "online / last seen"

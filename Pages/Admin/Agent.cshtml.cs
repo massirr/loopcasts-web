@@ -25,7 +25,7 @@ public class AgentModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(string scope)
     {
-        if (Cases.Agent(scope) is not { } agent) return NotFound();
+        if (Mine(scope) is not { } agent) return NotFound();
         View = await Cases.PageAsync(_db, agent, DateTime.UtcNow);
         Limit = Cases.DailyLimit(_config);
         Tools = McpScopes.Tools.GetValueOrDefault(agent.Scope, []);
@@ -34,7 +34,7 @@ public class AgentModel : PageModel
 
     public async Task<IActionResult> OnPostPauseAsync(string scope, bool paused)
     {
-        if (Cases.Agent(scope) is not { } agent) return NotFound();
+        if (Mine(scope) is not { } agent) return NotFound();
         await Cases.SetPausedAsync(_db, agent.Scope, paused, Audit.Who(User));
         Message = paused ? $"{agent.Name} is paused: its next call is refused and its cases wait."
             : $"{agent.Name} works again from its next check-in.";
@@ -43,7 +43,7 @@ public class AgentModel : PageModel
 
     public async Task<IActionResult> OnPostTaskAsync(string scope, string? task)
     {
-        if (Cases.Agent(scope) is not { Department: not null } agent) return NotFound();
+        if (Mine(scope) is not { Department: not null } agent) return NotFound();
         var (c, problem) = await Cases.NewTaskAsync(_db, agent.Department, task, User);
         if (problem is not null)
         {
@@ -53,4 +53,8 @@ public class AgentModel : PageModel
         Message = $"Task given: {c!.Reference} is with {agent.Name}.";   // TempData: the case page shows it
         return RedirectToPage("/Admin/Case", new { id = c.Id });   // the case's own page: its timeline grows there
     }
+
+    // #199: an Admin sees every agent; a department person only their own (the orchestrator: Admin only). Another
+    // department's agent is "not found", as if it didn't exist.
+    private Cases.AgentInfo? Mine(string scope) => Cases.Agent(scope) is { } a && Cases.MaySpeak(User, a.Department) ? a : null;
 }

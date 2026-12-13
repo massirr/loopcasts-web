@@ -31,7 +31,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   Approvals and the case page). #190: agents = "<Dept> agent (AI)", `Cases.Cover`, `resend_invoice`. #196 (ADR 0010):
   the C# "agents" are Automatic checks (`/Admin/Agents`), they only open cases; Coder reads no tickets. #197: New task
   (agent page, Office), Add note (wakes), `ask_question` + answer box (case page; first answer counts). #198
-  Connections. Next: #199 department people; then the live retest (Tue 15/12) and #166 (docs, other chat).
+  Connections. #199: department people see their own agent + cases (`Cases.MaySpeak`). Next: live retest, then #166.
 
 ## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
 demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry
@@ -54,7 +54,7 @@ row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
   note; check-ins in memory. #187 Left: spelled-out numbers without a currency word pass the safety net. #188: a
   failed Stripe refund leaves the order Refunded + an audit line (refund it in the Stripe dashboard); no credit note.
-- #164 Left: `recent_questions` cut at ~20; public FAQ newest 30 (#186). #196: old instruction overrides unread in db.
+- #164 Left: `recent_questions` cut at ~20; FAQ newest 30 (#186). #196: old overrides unread. #199: see its spec.
 
 ## Team (handbook)
 Marieke De Smet (Admin), Lotte (support), Pieter (content), Yasmine (marketing), Tom (IT): `<firstname>@loopcasts.admin`.

@@ -11,7 +11,7 @@
 <div class="page admin">
 
     <header class="page-head">
-        <p><a href="@Url.Page("/Admin/People")">People</a></p>
+        @if (StaffService.MayOpen(User, "/Admin/People")) { <p><a href="@Url.Page("/Admin/People")">People</a></p> }   @* #199: Admin only *@
         <h1 class="wrap-any">@a.Name</h1>
         <p>@(a.Department is { } dept ? $"The AI agent for {dept}." : "The AI agent that triages new cases to a department.")
             It checks the work board every minute and works only through the site's tools and rules.</p>
@@ -55,7 +55,7 @@
         </dl>
         @if (st.AllPaused)
         {
-            <p class="muted">All agents are paused. <a href="@Url.Page("/Admin/People")">Resume them on People</a>.</p>
+            <p class="muted">All agents are paused.@if (StaffService.MayOpen(User, "/Admin/People")) { <text> <a href="@Url.Page("/Admin/People")">Resume them on People</a>.</text> } else { <text> Marieke resumes them.</text> }</p>
         }
         else
         {

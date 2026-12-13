@@ -221,7 +221,8 @@ public static partial class Cases
     // ---- people talk to agents (#197, ADR 0010 A): a task, a note, a question and its answer ----
 
     /// Who may give a department's agent a task, a note or an answer: Admin, or a person of that department (the rule
-    /// of Approvals.MayDecide). A case without a department (New) is Admin only.
+    /// of Approvals.MayDecide). A case without a department (New) is Admin only. #199: also who may open that
+    /// department's cases and its agent's page, and pause or resume that agent (never the gate: Approvals decides that).
     public static bool MaySpeak(ClaimsPrincipal user, string? department) =>
         user.IsInRole(StaffService.Admin) || (department is not null && user.IsInRole(department));
 

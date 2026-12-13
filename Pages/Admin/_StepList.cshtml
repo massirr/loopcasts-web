@@ -1,5 +1,6 @@
 @* #160: steps on the work board (what an agent did, hand-offs): when, which case (link to its timeline), the step and
-   its words. The words are the site's or an agent's and may quote a customer: Razor encodes them. *@
+   its words. The words are the site's or an agent's and may quote a customer: Razor encodes them. #199: a case that
+   is now another department's shows only its number and where it went (no link, no words) to a department person. *@
 @model (List<Cases.Step> Steps, string Empty, bool ShowWho)
 @if (Model.Steps.Count == 0)
 {
@@ -13,12 +14,13 @@ else
             <tbody>
                 @foreach (var s in Model.Steps)
                 {
+                    var mine = Cases.MaySpeak(User, s.Case.Department);
                     <tr>
                         <td class="num">@Cases.Time(s.Event.At)</td>
-                        <td><a href="@Url.Page("/Admin/Case", new { id = s.Case.Id })">@s.Case.Reference</a></td>
+                        <td>@if (mine) { <a href="@Url.Page("/Admin/Case", new { id = s.Case.Id })">@s.Case.Reference</a> } else { @s.Case.Reference }</td>
                         @if (Model.ShowWho) { <td>@Cases.ActorName(s.Event.Actor)</td> }
                         <td>@s.Event.Kind</td>
-                        <td class="wrap-any">@s.Event.Text</td>
+                        <td class="wrap-any">@(mine ? s.Event.Text : $"Now with {s.Case.Department ?? "Marieke (no department yet)"}.")</td>
                     </tr>
                 }
             </tbody>

@@ -66,3 +66,10 @@ The live test of 12/12 found:
 - B (automatic checks): #196. Admin › Agents is titled "Automatic checks" (the address `/Admin/Agents` stayed); the
   Coder check no longer reads tickets for bug words (it labelled course questions as bugs, T-59/64/66). Instructions
   live in the code only; an old override in `AgentSetting.Instructions` is no longer read.
+- A (talking through cases): #197. New task (agent page, Office), Add note (wakes the agent), `ask_question` with an
+  answer box (case page, Office "Waiting for you"; the first answer counts). #198 (ADR 0011): MCP keys made on a page.
+- C (department people): #199. Lotte, Pieter, Yasmine and Tom open their own agent and its cases ("Your agent" in
+  their menu): task, note, answer, pause/resume. Another department's case or agent is "not found" on every handler;
+  the gate (Approvals) and Office, People, Connections stay Marieke's.
+- D (a department is a PR): #199. `hermes/README.md` "Add a department"; `setup.sh` makes one profile per
+  `hermes/agents/*.md`; `DepartmentPeopleTests.Departments_AreNamedAlikeInRolesAgentsToolsAndHermes` keeps roles, agents, tools and files in step.

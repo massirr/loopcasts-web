@@ -133,8 +133,9 @@ public class DashboardTests
     public void Navigation_PerDepartment()
     {
         var lotte = StaffService.NavigationFor(Lotte);
-        Assert.Equal(["Overview", "Finance", "Customers and support"], lotte.Select(g => g.Group));
-        Assert.Equal(["/Admin/Tickets", "/Admin/Orders", "/Admin/Customers"], lotte[2].Links.Select(l => l.Page));   // not Import (Admin only)
+        Assert.Equal(["Your agent", "Overview", "Finance", "Customers and support"], lotte.Select(g => g.Group));   // #199: her agent first
+        Assert.Equal([("/Admin/Agent", "agent-support")], lotte[0].Links.Select(l => (l.Page, l.Scope!)));
+        Assert.Equal(["/Admin/Tickets", "/Admin/Orders", "/Admin/Customers"], lotte[3].Links.Select(l => l.Page));   // not Import (Admin only)
 
         var marieke = StaffService.NavigationFor(Marieke);
         Assert.Contains("Marketing", marieke.Select(g => g.Group));   // #87: the newsletter; Admin sees every page
