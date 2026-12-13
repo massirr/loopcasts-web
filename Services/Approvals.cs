@@ -275,7 +275,10 @@ public class Approvals
     public static async Task SettleAsync(AppDbContext db, string type, string target, ProposalStatus status, string who, string note)
     {
         foreach (var p in await db.Proposals.Where(p => p.Type == type && p.Target == target && p.Status == ProposalStatus.Pending).ToListAsync())
+        {
             Settle(db, p, status, who, note);
+            await Cases.BackFromMariekeAsync(db, p.CaseId, who, status.ToString().ToLowerInvariant(), note);   // #184: its case too
+        }
     }
 
     /// #102: settles this proposal as it was read. Its save fails (DbUpdateConcurrencyException) when someone decided it

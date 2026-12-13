@@ -1,6 +1,6 @@
 # Handover: current state
 
-Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **10/12/2026**.
+Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **13/12/2026**.
 
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
@@ -20,7 +20,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **AI agents on the VM** (#161, `hermes/README.md`): Hermes profiles `loopcasts-orchestrator/-support/-finance/
   -content/-marketing/-it` (Haiku, 40 steps a run, only the site's tools), job `check-inbox` every minute ticked by
   Koze's gateway; the model runs only on `wake` (`AgentWakes`: new work, not its own steps). Update: copy `hermes/`
-  to `~/.loopcasts/hermes`, `bash setup.sh` (keys `~/.loopcasts/agents.env`). qwen failed (Hermes needs 64K context).
+  to `~/.loopcasts/hermes`, `bash setup.sh` (keys `~/.loopcasts/agents.env`; again after any tool change).
 - **Flows on live** (#163, `docs/specs/done/163-live-flows.md`): Simulation "A customer wants a refund" (~6 min) and
   Course "Ask Content to write the lessons" (→ newsletter, ~12 min); IT: a `security.check` case a day. F1 19.0
   CPU-min / 24 h (of 60), $0.015 a refund, $0.022 a course (Haiku), VM 1.3 / 7.9 GB.
@@ -28,19 +28,20 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   `recent_questions`; a question 2+ others asked → `propose_faq` → the gate → `/api/public/faq` (Admin › Tickets).
 - **UI pass** (#165, `docs/specs/done/165-ui-pass.md`): public Courses search + level, `/Courses/{id}` = what's inside
   (live lesson titles), People departments as a fixed grid, Invoices & accounts = first 50 + count, no chat on /Admin.
-- **Hermes keeps an MCP server's first tool list**: after a deploy that changes an agent's tools, re-run
-  `bash setup.sh` on the VM (it takes that server out for ~75 s and back, `readd_mcp`).
 
-## Roadmap now: #168 "Agent orchestration" (teacher 09/12; ADR 0008/0009). Order: #167 → #157 → #158 → #159
-→ #160 → #161 → #162 → #163 → #164 → #165 → **#166 next** (docs/orchestration.md, the 5-minute demo script, a cost
-table with the measured numbers, docs/analysis/automating-a-company.md). Freeze 27/12.
-New action = `Approvals.Catalogue` entry + test; new admin page = PageDepartments + Navigation line; new MCP tool =
-`McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
+- **12/12 live test fixes**: #184 a held reply opens in "Change it first" (`ticket.reply` + `ticket.held`; sending settles
+  it and its case); People shows a merged twin's offboarding as "Merged a duplicate login".
+
+## Roadmap now: #168 (ADR 0008/0009): #167 → … → #165 done; 12/12 test fixes, then **#166** (docs/orchestration.md,
+demo script, cost table, docs/analysis/automating-a-company.md). Freeze 27/12. New action = `Approvals.Catalogue` entry
++ test; new admin page = PageDepartments + Navigation line; new MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md
+row (+ `setup.sh` on the VM). `AppHost` = the app in memory.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
-- Done 09/12: MCP `content` key + the six `agent_*` keys (Azure + VM env file, chmod 600); n8n `.env` (#95).
 - Koze: Hermes uses the Claude Code login (OAuth, no per-key cap): a hard cap = an Anthropic API key with a monthly
   limit as `ANTHROPIC_API_KEY` in the six profiles' `.env`. The Groq key in the VM's n8n (Credentials → Groq).
+- #184: the VM's n8n has no API key since the 12/12 owner reset: n8n › Settings › n8n API → key → VM `.env`
+  `LOOPCASTS_N8N_API_KEY` (umask 077) → `up -d n8n` (n8n.md §6). Transfer project set 13/12. Without it: "manual".
 - `GitHub:Token` (#106, Azure `GitHub__Token`): classic token, `public_repo` + `project`. Optional `Anthropic:ApiKey`
   (in-app text, model `Anthropic:Model`); then one Run now. Agent MCP reads: `Agents:Mcp:<name>:*` (none = off).
 
@@ -48,12 +49,10 @@ New action = `Approvals.Catalogue` entry + test; new admin page = PageDepartment
 - 29 of 54 live courses had no lessons (09/12; Content opens lesson cases). `Course.Price` unused: Koze confirms #68, #62.
 - #163 Left: a finding that stays true = a new IT case each day; simulated subscribers count until Simulation › Remove.
 - #162 Left: a case into a full cell counts in "N more"; Approvals in dept menus. #165 Left: see its spec (Reviews).
-- The VM powers off at 22:00 UTC (Koze's crontab; also off 13-15 UTC on 10/12): n8n and the agents run only while
-  it is on. Koze decides the hours.
+- The VM powers off at 22:00 UTC (Koze's crontab): n8n and the agents run only while it is on. Koze decides the hours.
 - Business dates are UTC app-wide, the dashboard counts Brussels months (00:00-02:00 on the 1st = previous month).
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
-  note; the guard holds any digit except "n8n", also in Marieke's own decision text ("12 months" held 5 replies on
-  10/12: she writes policy without digits); check-ins in memory.
+  note; the guard holds any digit except "n8n" (Marieke writes policy without digits); check-ins in memory.
 - #164 Left: no cap on approved FAQ entries in `recent_questions` (cut at ~20); VM backups `loopcasts-support/*.bak-164`.
 
 ## Team (handbook)

@@ -205,7 +205,7 @@ az vm run-command invoke -g RG-HERMES -n hermes-vm --command-id RunShellScript \
 ```
 **Editor and Mailpit** = an SSH tunnel, then http://localhost:5678 and http://localhost:8025 on your laptop:
 ```bash
-ssh -N -L 5678:127.0.0.1:5678 -L 8025:127.0.0.1:8025 azureuser@<label>.belgiumcentral.cloudapp.azure.com
+ssh -N -L 5678:127.0.0.1:5678 -L 8025:127.0.0.1:8025 azureuser@loopcasts-n8n.belgiumcentral.cloudapp.azure.com
 ```
 SSH only works from the address in the NSG rule `default-allow-ssh`, with a key the VM knows. New address (other
 network) or a new key:
@@ -235,9 +235,11 @@ az vm run-command invoke -g RG-HERMES -n hermes-vm --command-id RunShellScript -
 ```
 **The VM's `.env`** (`/opt/loopcasts/.env`, chmod 600, never in git): `LOOPCASTS_SECRET` (= the live `N8n__Secret`;
 made on the VM with `openssl rand -hex 24`), `LOOPCASTS_SITE_URL` + `LOOPCASTS_PUBLIC_URL` (the live site),
-`LOOPCASTS_N8N_HOST` (the DNS name). Live App Service settings: `N8n__WebhookUrl` = `https://<host>/webhook/loopcasts`,
-`Chat__Url` = `https://<host>/webhook/6f0d3c1e-2b7a-4c8e-9a51-1c2d3e4f5a60/chat`, `N8n__Secret`. The host name and the
-VM's address are not in the repo.
+`LOOPCASTS_N8N_HOST` (the DNS name), `LOOPCASTS_N8N_TRANSFER_PROJECT` (#184: the n8n owner's personal project, from
+n8n's `project` table) and `LOOPCASTS_N8N_API_KEY` (n8n › Settings › n8n API, made in the editor by the owner; none
+since the 12/12 owner reset: until then a leaver's n8n line says "manual"). After a change: `$C up -d n8n`. Live App Service settings: `N8n__WebhookUrl` = `https://<host>/webhook/loopcasts`,
+`Chat__Url` = `https://<host>/webhook/6f0d3c1e-2b7a-4c8e-9a51-1c2d3e4f5a60/chat`, `N8n__Secret`. The VM's IP address is not
+in the repo (the DNS name is, in the SSH line above: Koze's choice, 13/12).
 **Every published workflow with a Webhook or Chat Trigger is public**: give each new one its own secret check.
 `LOOPCASTS_SECRET` also opens the live `/api/automation/*` (customer e-mails): leaked → new value in `.env` and Azure.
 Check from outside: `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<host>/webhook/loopcasts` → 200;

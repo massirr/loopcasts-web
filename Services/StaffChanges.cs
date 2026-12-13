@@ -240,6 +240,20 @@ public class StaffChanges
     public static Task<List<StaffChange>> RecentAsync(AppDbContext db, int count = 10) =>
         db.StaffChanges.AsNoTracking().OrderByDescending(c => c.Id).Take(count).ToListAsync();
 
+    /// #184: offboardings of a duplicate login that a #141 merge later moved onto the person's one login. They were
+    /// the clean-up of a twin, not a leaver: People shows them as "Merged a duplicate login" (the person stays active).
+    public static async Task<HashSet<int>> MergedTwinsAsync(AppDbContext db, IEnumerable<StaffChange> changes)
+    {
+        var offs = changes.Where(c => c.Kind == StaffChange.Offboard).ToList();
+        if (offs.Count == 0) return [];
+        var ids = offs.Select(c => c.UserId).ToList();
+        var emails = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Email!);
+        var merges = await db.AuditEntries.AsNoTracking().Where(a => a.Action == "staff.merged").ToListAsync();
+        return offs.Where(c => emails.TryGetValue(c.UserId, out var email)
+                && merges.Any(a => a.At > c.At && a.Target.EndsWith($"→ {email}")))
+            .Select(c => c.Id).ToHashSet();
+    }
+
     private static StaffChangeStep Step(int position, string system, StepStatus status, string detail) =>
         new() { Position = position, System = system, Status = status, Detail = detail, At = DateTime.UtcNow };
 

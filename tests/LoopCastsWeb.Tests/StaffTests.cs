@@ -385,7 +385,14 @@ public class StaffTests
     public async Task Seed_HandbookAdminTwinSwitchedOff_SeededAdminStaysOn()
     {
         await OldTeam();
-        await SwitchOff(await User("marieke@loopcasts.example"));
+        var twin = await User("marieke@loopcasts.example");
+        await SwitchOff(twin);
+        var db = _sp.GetRequiredService<AppDbContext>();   // #184: the twin's offboarding report (live 09/12)
+        db.StaffChanges.Add(new() { Kind = "offboard", UserId = twin.Id, Email = twin.Email!, Name = "Marieke De Smet",
+            By = "tom@loopcasts.admin", At = DateTime.UtcNow.AddMinutes(-5) });
+        db.StaffChanges.Add(new() { Kind = "offboard", UserId = (await User("tom@loopcasts.example")).Id, Email = "tom@loopcasts.example",
+            Name = "Tom", By = "marieke@loopcasts.admin", At = DateTime.UtcNow.AddMinutes(-5) });   // a real leaver
+        await db.SaveChangesAsync();
         var marieke = await SeededTwin("marieke@loopcasts.admin", StaffService.Admin);
 
         await Seed(SeedAdmins("marieke@loopcasts.admin"));
@@ -393,6 +400,9 @@ public class StaffTests
         Assert.False(await Users.IsLockedOutAsync(marieke));
         Assert.True(await Users.IsInRoleAsync(marieke, StaffService.Admin));
         Assert.Null(await Users.FindByEmailAsync("marieke@loopcasts.example"));
+        var recent = await StaffChanges.RecentAsync(db);   // People › Joiners and leavers: the merge, not an offboarding
+        var merged = await StaffChanges.MergedTwinsAsync(db, recent);
+        Assert.Equal("Marieke De Smet", recent.Single(c => merged.Contains(c.Id)).Name);
     }
 
     [Fact]   // #141 review: a seeded login keeps Admin when it is the only active Admin left

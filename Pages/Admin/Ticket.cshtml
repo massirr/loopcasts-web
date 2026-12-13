@@ -39,8 +39,8 @@
             }
             @if (Model.Draft is not null)
             {
-                <p class="flash flash-info"><span>The Customer service agent drafted the reply below. @Model.DraftReason It also waits in
-                    Approvals: change it here and send it, or approve it there as it is.</span></p>
+                <p class="flash flash-info"><span>An agent wrote the reply below and it waits for a decision. @Model.DraftReason Change it
+                    here and send it, or approve it in Approvals as it is.</span></p>
             }
             else if (t.Status == TicketStatus.New && Model.Assessment.NeedsPerson is { } why)
             {
