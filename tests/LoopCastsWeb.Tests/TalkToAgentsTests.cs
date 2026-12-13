@@ -53,7 +53,7 @@ public class TalkToAgentsTests
         var (c, _) = await Cases.NewTaskAsync(db, StaffService.Support, "Look at T-3.", Marieke);
         Assert.Null((await Cases.TakeAsync(db, Support, c!.Id)).Problem);
         var wakes = new AgentWakes();
-        Assert.True(wakes.ShouldWake(Support.Scope, ["seen before the note"], DateTime.UtcNow));
+        Assert.True(wakes.ShouldWake(Support.Scope, ["seen before the note"], DateTime.UtcNow, null));
         Assert.Empty(await InboxAsync(db, Support));   // working on it, not quiet yet: nothing new for its inbox
 
         Assert.Null(await Cases.NoteAsync(db, c.Id, "It is about the yearly plan.", Marieke));
@@ -63,7 +63,7 @@ public class TalkToAgentsTests
         Assert.Equal([c.Id], await InboxAsync(db, Support));
         var note = await db.CaseEvents.OrderBy(e => e.Id).LastAsync(e => e.CaseId == c.Id);
         Assert.Equal(("marieke@loopcasts.example", "noted", "It is about the yearly plan."), (note.Actor, note.Kind, note.Text));
-        Assert.True(wakes.ShouldWake(Support.Scope, [$"{c.Id}:{note.Id}"], DateTime.UtcNow));   // new work: the model starts
+        Assert.True(wakes.ShouldWake(Support.Scope, [$"{c.Id}:{note.Id}"], DateTime.UtcNow, null));   // new work: the model starts
 
         Assert.Equal("You can't add a note to this case.", await Cases.NoteAsync(db, c.Id, "Hi", Pieter));   // not Content's case
         Assert.EndsWith("is done.", await Cases.CloseAsync(db, Support, c.Id, "Done."));

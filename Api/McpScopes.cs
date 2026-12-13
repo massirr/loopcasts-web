@@ -188,9 +188,12 @@ public static class McpScopes
             var inbox = (await Cases.Inbox(db, agent, now).OrderBy(c => c.Id)
                     .Select(c => new { c.Id, Last = c.Events.Where(e => e.Actor != scope).Max(e => (int?)e.Id) }).ToListAsync())
                 .Select(c => $"{c.Id}:{c.Last}").ToList();
+            var lastCall = inbox.Count > 0 ? await Cases.LastCallAsync(db, scope) : null;   // nothing waits: no query
+            var unanswered = wakes.Unanswered(scope, now, lastCall);   // read before a wake moves its time
             var wake = inbox.Count > 0 && await Cases.CallsTodayAsync(db, scope, now) < Cases.DailyLimit(app.Configuration)
-                && wakes.ShouldWake(scope, inbox, now);
-            return Results.Ok(new { count = inbox.Count, paused = false, wake });
+                && wakes.ShouldWake(scope, inbox, now, lastCall);
+            // retry: its last run never called the site, so hermes/inbox.sh re-adds the tools before the next one (#206)
+            return Results.Ok(new { count = inbox.Count, paused = false, wake, retry = wake && unanswered });
         });
     }
 
