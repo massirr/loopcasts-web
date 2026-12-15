@@ -638,6 +638,26 @@ dotnet ef migrations add AddCaseTimeline</pre>
 </div>
 </section>
 
+<!-- Say: "These are the most important limitations I would address next; the handover records the rest." -->
+<section class="slide" data-title="Limitations">
+<div class="panel">
+<span class="chip" style="background:var(--coral)">what is left</span>
+<h2>What I would improve next.</h2>
+<div class="cards">
+<div class="card a"><b>Duplicate purchases</b><span>Already-accessible courses can still show Buy; a second order is possible.</span></div>
+<div class="card b"><b>Team management</b><span>Seat controls work, but are easy to miss below the lesson list.</span></div>
+<div class="card r"><b>Refund accuracy</b><span>A failed Stripe refund can still appear Refunded; manual follow-up is needed.</span></div>
+<div class="card g"><b>Real course content</b><span>The presenter is an animated placeholder, not a streamed video.</span></div>
+<div class="card"><b>Production readiness</b><span>Real email, payments, backups, monitoring and capacity planning remain.</span></div>
+<div class="card"><b>More failure testing</b><span>Rehearse agent recovery and end-to-end flows under outages.</span></div>
+</div>
+<details><summary>Go deeper: other recorded limitations</summary><div class="deep">
+<p>Some forms lose typed input after validation errors; agent questions have no deadline; duplicate approval requests need manual rejection; a department person can resume a paused agent; a 404 can appear blank; an agent repair may occur during a silent run. Offboarding an Admin revokes page-made MCP keys. See <code>docs/handover.md</code>, <code>docs/analysis/e2e-retest.md</code>, and the Reviews sections of specs #197–#199 and #206 for context and further limits.</p>
+<p>Login mail uses a Mailtrap sandbox, workflow mail uses Mailpit, Stripe is in test mode, and the VM is a single point of failure for agents and n8n. Actual production cost and sizing have not been measured.</p>
+</div></details>
+</div>
+</section>
+
 <!-- Say the title. Then: "Questions?" -->
 <section class="slide" data-title="End">
 <div class="panel">
@@ -648,7 +668,7 @@ dotnet ef migrations add AddCaseTimeline</pre>
 <li><b>“Here's a feature, how would you build it?”</b> Run ADR 0001's eight questions. Money/data/security → C#; notify/schedule/outside → n8n; judgement on text → an agent with a narrow tool.</li>
 <li><b>“What if the agent goes rogue?”</b> It can only call its own tools, every call is checked in C#, money waits for Marieke, pause + 300/day stop it, and every step is on the timeline.</li>
 <li><b>“Why not let n8n run the agents?”</b> Agents need many tool calls, their own rules and keys per agent; n8n stays for mails and the chat.</li>
-<li><b>“Who can talk to the agents?”</b> Today: customers through tickets and the chat, Marieke through Approvals. Open: a way for Marieke to give a task or ask a question.</li>
+<li><b>“Who can talk to the agents?”</b> Customers create tickets through the contact form and chat hand-off. Marieke can create tasks, add notes and answer agents' questions on cases.</li>
 <li><b>“How do you know the chatbot is safe?”</b> 17 test questions incl. injection and card numbers, a code check after the model, and only public data.</li>
 </ul>
 </div></details>
