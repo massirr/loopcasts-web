@@ -18,6 +18,8 @@ These are short prompts for speaking in your own words, not a script to memorise
 | Prompt injection | The code requires approval for a refund. | Customer text is untrusted; prompts guide the model, scopes limit tools, and the site's code requires Marieke's approval for the refund. These layers reduce risk; they do not make all prompt injection impossible. |
 | VM stopped | Agents, n8n and its mail stop; the site and separate login mail continue. | Hermes, n8n, chatbot and Mailpit depend on the VM. The separate App Service can serve pages and stored invoices; Mailtrap captures login mail in a sandbox, and payments still depend on Stripe. |
 | Lesson presenter | It is currently a placeholder. | The presenter is an animated SVG with simulated playback, chapters and sometimes lesson text; it does not stream an actual AI-generated video. Do not call the lesson text timed subtitles. |
+| Customer walkthrough | I bought a course and a team licence, but Buy still appeared; I found the team controls after looking. | The catalogue and pricing do not reflect existing access, and duplicate single-course orders appear possible. The existing Your team card is below the Lessons list; the buyer has one of five seats. These are demo limitations, not fixes already made. |
+| Cost and savings | The old manual process took time and the prototype has running costs. | The handbook-based example estimates about 13–14 hours/week of old manual work under stated assumptions; actual time saved and net euro savings are unknown. The old €9/month hosting included mail and domain. |
 | Next improvements | Add real video, improve agents and test more. | Prioritise real content and playback; end-to-end and failure tests, including failed Stripe refunds; then add agent tools or instructions only for demonstrated needs while retaining the gate. |
 
 ## Short opening
@@ -26,4 +28,4 @@ These are short prompts for speaking in your own words, not a script to memorise
 
 ## Continue practising
 
-Open the [five-minute demo script](../demo-script.md) and practise clicking through it. The public journey reached the order form; the authenticated lesson, payment and live-agent flows still need rehearsal. Use the existing case timeline if a live agent run takes too long.
+Open the [five-minute demo script](../demo-script.md) and practise clicking through it. You reported completing the customer purchases and finding team management; the lesson presenter and live-agent flow should be rechecked before the oral. Use an existing case timeline if a live agent run takes too long.

@@ -10,4 +10,4 @@ Open [the final presentation](loopcasts-final-deck.html) in a browser. This copy
 - [Reusable company-automation checklist](../analysis/automating-a-company.md)
 - [Microsoft tutorials to read after the oral](../post-oral-learning.md)
 
-The recorded live tests, their limits and fallback demo evidence are in [the end-to-end retest](../analysis/e2e-retest.md). The latest walkthrough stopped at the order form; the authenticated lesson, payment and live agent flows still need rehearsal. Check the actual Azure bill and usage assumptions before presenting a production total.
+The recorded live tests, their limits and fallback demo evidence are in [the end-to-end retest](../analysis/e2e-retest.md). During the later customer walkthrough, Koze reported buying a course and a team licence and located the team controls; repeat-purchase prompts remain a gap. Recheck the lesson presenter and live agent flow before presenting them. Check the actual Azure bill and usage assumptions before presenting a production total.

@@ -11,7 +11,7 @@
 | Time | Show | Say |
 |---|---|---|
 | 0:00–0:45 | Public homepage → Courses → a course | A customer finds a course and sees its lessons, price and VAT. On live, “Claude Code for n8n builders” is course 62 and lists four lessons (checked 15 December). |
-| 0:45–1:20 | Buy → order form, stop before submitting | Explain plan, invoice details, Stripe test payment, and login. The visible lesson player is an animated SVG prototype, not a real streamed video. |
+| 0:45–1:20 | Buy → order form; optionally show My courses → Your team | Explain plan, invoice details, Stripe test payment and login. The team controls are below Lessons. Point out that the Buy button can still appear for an accessible course. |
 | 1:20–2:10 | Admin → Office / People | The site is the shared case board; Hermes profiles check for work and use scoped MCP tools. Point to a case's timeline. |
 | 2:10–3:20 | Existing refund case and Approvals | Finance asks; Marieke approves or rejects. Show the decision and hand-off. A failed Stripe refund still needs manual follow-up. |
 | 3:20–4:10 | Agent page → New task, or existing question and answer | A person can create work and answer an agent. The site can wake the appropriate agent on a subsequent inbox check. Avoid waiting for a full run if time is short. |
@@ -21,4 +21,4 @@ Use the 13 December retest as evidence: 7.3 minutes **after** the orchestrator's
 
 ## New customer and the lesson presenter
 
-The live public path was checked on 15 December: homepage → “Claude Code for n8n builders” → four listed lessons → Buy → preselected course, €35.09 including VAT → order form. No order was submitted. For the presenter, sign in with an entitled account or an Admin/Content account and open `/Lesson/62/1`; access and current lesson status still need a live check. Course IDs differ between the live and local databases. The SVG presenter is shared by the lesson page; a playable preview needs a live lesson, and members need access to the course.
+The live public path was checked on 15 December: homepage → “Claude Code for n8n builders” → four listed lessons → Buy → preselected course, €35.09 including VAT → order form. That automated check did not submit an order. Koze later reported buying a course and team licence, seeing Buy remain visible and finding the Your team card below Lessons. The code review indicates a duplicate single-course order is possible; the team controls already exist. For the presenter, sign in with an entitled account or an Admin/Content account and open `/Lesson/62/1`; access and current lesson status still need a live check. Course IDs differ between the live and local databases. The SVG presenter is shared by the lesson page; a playable preview needs a live lesson, and members need access to the course.
