@@ -538,6 +538,9 @@ dotnet ef migrations add AddCaseTimeline</pre>
 <details><summary>Go deeper: what the measurements mean</summary><div class="deep">
 <p>Refund: 135,621 input and 3,557 output tokens in four runs. Course: 199,561 input and 4,771 output tokens in four runs. The project recorded $0.10 / $0.50 per million input/output tokens as its basis; this is a historical calculation, not a current price or per-case invoice. Hermes used a subscription login.</p>
 <p>F1 used 19 of its 60 CPU-minutes in 24 hours; the shared VM used 1.3 of 7.9 GB memory in the sample. Mailpit captures test mail; Mailtrap is a sandbox. Check the actual VM invoice, Groq plan, API pricing and current mail quotas before quoting operating costs.</p>
+<h3>Before automation: an illustrative workload</h3>
+<p>The original handbook reports around 35 orders, 30–35 invoices and 15–20 password resets per week, with estimates of the manual time for each. Adding an assumption of one new account per order gives roughly <b>13–14 hours a week of old manual work</b>. This is not a measured saving: volumes may overlap, not every order needs a new account, and the new process still needs human attention. At an illustrative €30/hour, it is about €391–€423/week gross capacity value only if all that work disappears. Staff costs and actual operating costs are unknown, so net savings cannot yet be calculated.</p>
+<p>The old €9/month hosting included domain and mailboxes; the prototype is not an equivalent production service. Monthly recurring invoicing and real video delivery are not implemented and must not be counted as eliminated costs.</p>
 <p>Source: <code>docs/specs/done/163-live-flows.md</code>. Budget worksheet: <code>docs/defence-costs.md</code>.</p>
 </div></details></div></section>
 
