@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoopCasts: how it works</title>
+<meta name="claude:search" content="A clickable slide deck that explains the LoopCasts school project: an ASP.NET Core webshop for video courses run by AI agents, with n8n, a chatbot and an Azure setup. Each slide has a few words and a 'Go deeper' drop-down with details, code paths and numbers. Neo-brutalist style with thick borders, offset shadows and pastel blocks, like a project defence presentation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#16191e;--muted:#59616b;--paper:#f4f4f2;--surface:#f8f9f6;--white:#fff;--blue:#b0c9e2;--apricot:#ecaa4f;--coral:#e28568;--rose:#d983ae;--green:#a9d3a0;--shadow:7px 7px 0 var(--ink);--display:Manrope,"Avenir Next",sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;display:grid;grid-template-rows:1fr auto;color:var(--ink);font:16px/1.5 var(--display);background:var(--paper);background-image:radial-gradient(rgba(22,25,30,.14) 1.5px,transparent 1.5px);background-size:22px 22px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2.2rem,5vw,4.4rem);line-height:1.04;letter-spacing:-.05em}h2{font-size:clamp(1.7rem,3.4vw,3rem);line-height:1.05;letter-spacing:-.045em}h3{font-size:1.05rem}
+code,pre{font-family:var(--mono)}code{overflow-wrap:anywhere}
+.lede{max-width:760px;margin-top:16px;color:var(--muted);font-size:clamp(1rem,1.6vw,1.2rem)}
+.chip{display:inline-block;margin-bottom:16px;padding:6px 10px;border:2px solid var(--ink);background:var(--apricot);font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.deck{min-height:0;overflow-y:auto;padding:3vh 4vw 2vh}
+.slide{display:none;width:min(1120px,94vw);margin:auto;animation:enter .35s ease both}.slide.active{display:block}
+@keyframes enter{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.panel{background:var(--surface);border:2px solid var(--ink);box-shadow:var(--shadow);padding:clamp(20px,3.6vw,46px);height:calc(94vh - 90px);min-height:400px;overflow-y:auto;scrollbar-gutter:stable}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:26px}
+.card{border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);background:var(--white);padding:16px}
+.card b{display:block;font-size:1.08rem}.card span{display:block;margin-top:6px;font-size:.93rem;color:var(--muted)}
+.card code{font-size:.8rem}
+.b{background:var(--blue)}.a{background:var(--apricot)}.r{background:var(--rose)}.g{background:var(--green)}.c{background:var(--coral)}
+.b span,.a span,.r span,.g span,.c span{color:var(--ink)}
+.note{margin-top:22px;border-left:4px solid var(--coral);padding:2px 0 2px 14px;color:var(--muted);max-width:860px}
+details{margin-top:26px;border:2px solid var(--ink);background:var(--white)}
+summary{cursor:pointer;list-style:none;padding:12px 16px;font-weight:800;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";font:800 1.2rem var(--mono)}
+details[open] summary{background:var(--apricot);border-bottom:2px solid var(--ink)}details[open] summary::after{content:"−"}
+summary:focus-visible{outline:3px solid var(--coral)}
+.deep{padding:16px 18px;font-size:.95rem}.deep p+p,.deep p+ul,.deep ul+p,.deep table+p,.deep p+table,.deep pre+p,.deep p+pre{margin-top:10px}
+.deep ul{margin:8px 0 0;padding-left:20px}.deep li+li{margin-top:4px}
+.deep h3{margin-top:14px}.deep h3:first-child{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1.5px solid var(--ink);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--surface)}
+.scroll{overflow-x:auto}
+pre{margin:0;white-space:pre;overflow-x:auto;font-size:.78rem;line-height:1.55;background:var(--ink);color:#e8e8e4;padding:12px 14px;border:2px solid var(--ink)}
+.path{display:inline-block;margin-top:12px;font:700 .75rem var(--mono);background:var(--surface);border:1.5px solid var(--ink);padding:3px 7px}
+.k{color:var(--apricot)}.cm{color:#8f98a3}.s{color:var(--green)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:26px}
+.step{border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:var(--white);padding:14px;display:grid;gap:6px;align-content:start}
+.step .t{font:700 .75rem var(--mono);color:var(--muted)}
+.step.b{background:var(--blue)}.step.a{background:var(--apricot)}.step.r{background:var(--rose)}.step.g{background:var(--green)}.step.b .t,.step.a .t,.step.r .t,.step.g .t{color:var(--ink)}.step b{font-size:1.02rem}.step span{font-size:.88rem}
+.versus{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch;margin-top:26px}
+.versus .mid{align-self:center;text-align:center;font:800 .8rem var(--mono)}
+.versus ul{margin:10px 0 0;padding-left:18px;font-size:.93rem}
+.bars{display:grid;gap:12px;margin-top:24px}
+.row{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;font-weight:700;font-size:.92rem}
+.bar{min-height:40px;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:flex;align-items:center;padding:0 12px;font:700 .85rem var(--mono);white-space:nowrap}
+.tree{font:500 .86rem/1.7 var(--mono);background:var(--white);border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:14px 18px;margin-top:22px;white-space:pre;overflow-x:auto}
+.tree b{background:var(--apricot);padding:0 4px}.tree i{font-style:normal;color:var(--muted)}
+svg text{font-family:var(--display)}
+.panel > svg{display:block;width:auto!important;max-width:100%;max-height:48vh;margin-left:auto;margin-right:auto}
+@media (max-width:760px){body{height:auto;min-height:100svh}.panel{height:auto;min-height:0;overflow:visible}.versus{grid-template-columns:1fr}.versus .mid{transform:rotate(90deg)}.row{grid-template-columns:1fr}}
+</style>
+<main class="deck" aria-live="polite">
+
+<!-- Say: "LoopCasts sells video courses. I rebuilt its website so most of the company runs itself: code for money, n8n for messages, AI agents for the work, and Marieke decides money and promises." -->
+<section class="slide active" data-title="Start">
+<div class="panel">
+<span class="chip">Automation Tools · final</span>
+<h1>LoopCasts runs itself.<br>Marieke decides.</h1>
+<p class="lede">A webshop for video courses where AI agents do the daily work, and the one human only says yes or no to money and promises.</p>
+<div class="cards">
+<div class="card b"><b>Website</b><span>ASP.NET Core + EF Core on Azure</span></div>
+<div class="card a"><b>n8n</b><span>mails, reminders, chatbot</span></div>
+<div class="card r"><b>6 AI agents</b><span>Hermes on an Azure VM</span></div>
+<div class="card g"><b>1 human</b><span>Marieke approves the gate</span></div>
+</div>
+<details><summary>Go deeper: the project in numbers</summary><div class="deep">
+<table><tr><th>What</th><th>Number</th></tr>
+<tr><td>Build time</td><td>07/10/2026 → 15/12/2026, about 10 weeks</td></tr>
+<tr><td>Commits / finished specs</td><td>210 commits, 76 specs in <code>docs/specs/done/</code></td></tr>
+<tr><td>Automated tests</td><td>759 xUnit tests passed in the last local run (13/12); CI runs tests on pull requests</td></tr>
+<tr><td>Decisions written down</td><td>11 ADRs in <code>docs/decisions/</code></td></tr>
+<tr><td>Live</td><td><code>loopcasts-koze.azurewebsites.net</code>, every green CI run on <code>main</code> deploys</td></tr>
+</table>
+<p>How it was built: Claude Code wrote the code from spec files (one issue = one spec = one branch = one pull request). I wrote the specs, answered questions and decided. That is the context-management deck in <code>cowork/context-deck/</code>.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "Four layers, each with one job. The site is the rule book. n8n only informs. Hermes thinks. Marieke decides the dangerous things." -->
+<section class="slide" data-title="Big picture">
+<div class="panel">
+<span class="chip" style="background:var(--blue)">big picture</span>
+<h2>Four parts, one job each.</h2>
+<svg viewBox="0 -10 1000 400" role="img" aria-label="Architecture: the customer uses the website and the n8n chat; the website sends events to n8n; n8n reads the site API; the AI agents use the site through MCP tools; Marieke approves; the site talks to Stripe and VIES." style="width:100%;height:auto;margin-top:18px"><defs><marker id="ae-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="26" y="46" width="170" height="64" fill="#16191e"/><rect x="20" y="40" width="170" height="64" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="105.0" y="69.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Customer</text><text x="105.0" y="86.5" text-anchor="middle" font-size="13" fill="#16191e">browser</text><rect x="26" y="306" width="170" height="64" fill="#16191e"/><rect x="20" y="300" width="170" height="64" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="105.0" y="329.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Marieke</text><text x="105.0" y="346.5" text-anchor="middle" font-size="13" fill="#16191e">the only human</text><rect x="386" y="126" width="260" height="150" fill="#16191e"/><rect x="380" y="120" width="260" height="150" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="510.0" y="175.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Website (C#)</text><text x="510.0" y="192.5" text-anchor="middle" font-size="13" fill="#16191e">the rule book</text><text x="510.0" y="209.5" text-anchor="middle" font-size="13" fill="#16191e">orders · invoices · logins</text><text x="510.0" y="226.5" text-anchor="middle" font-size="13" fill="#16191e">cases · the gate</text><rect x="816" y="46" width="170" height="64" fill="#16191e"/><rect x="810" y="40" width="170" height="64" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="895.0" y="69.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">n8n</text><text x="895.0" y="86.5" text-anchor="middle" font-size="13" fill="#16191e">mails · chat · reminders</text><rect x="816" y="306" width="170" height="64" fill="#16191e"/><rect x="810" y="300" width="170" height="64" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="895.0" y="329.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">6 AI agents</text><text x="895.0" y="346.5" text-anchor="middle" font-size="13" fill="#16191e">Hermes on the VM</text><rect x="430" y="330" width="160" height="50" fill="#fff" stroke="#16191e" stroke-width="2.5" stroke-dasharray="6 5"/><text x="510.0" y="361.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Stripe · VIES</text><path d="M190 72 C290 72 300 150 376 160" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)"/><text x="282" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">order · pay · ask</text><path d="M806 52 C620 -14 380 -14 194 52" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)" marker-start="url(#as-1)"/><text x="500" y="12" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">chat · invoice mail</text><path d="M640 150 C720 150 730 90 806 88" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)"/><text x="734" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">event + secret</text><path d="M840 104 C840 200 720 205 644 205" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)"/><text x="782" y="180" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">reads /api</text><path d="M806 332 C720 332 700 252 644 248" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)" marker-start="url(#as-1)"/><text x="740" y="306" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">MCP tools</text><path d="M194 332 C290 332 300 252 376 248" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)" marker-start="url(#as-1)"/><text x="282" y="306" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">yes / no</text><path d="M510 274 V326" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-1)" marker-start="url(#as-1)"/></svg>
+<p class="note">If n8n or the agents go down, customers can still order, pay and log in.</p>
+<details><summary>Go deeper: why this split</summary><div class="deep">
+<table><tr><th>Part</th><th>Job</th><th>Never does</th></tr><tr><td>Website (C#)</td><td>decides: money, data, logins, every rule</td><td>—</td></tr><tr><td>n8n</td><td>informs: mails, reminders, the chat</td><td>change orders or money</td></tr><tr><td>AI agents</td><td>think: read cases, write replies, hand work on</td><td>act outside their tools; send money</td></tr><tr><td>Marieke</td><td>approves refunds, discounts, promises</td><td>wait on routine work</td></tr></table>
+<p>The split comes from two decisions:</p>
+<ul>
+<li><b>ADR 0001 (code or n8n):</b> anything with money, data, security or that must always work is C# code, tested in CI. n8n only informs people; the site decides.</li>
+<li><b>ADR 0008 (agents act, Marieke approves):</b> in the new LoopCasts every employee except Marieke is an AI agent. If every step waited for her, she would be a queue, not a manager. So agents act alone through the site's rules, and only money and promises wait for her.</li>
+</ul>
+<p>Before ADR 0008 there was ADR 0006 (agents propose, a person approves everything). The in-app C# agents from that time still exist in <code>Services/Agents/</code>; today they open cases with a suggestion instead of asking for approval.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "This is the core automation the teacher asked for: from choosing a plan to watching a course, with no person in between." -->
+<section class="slide" data-title="Customer journey">
+<div class="panel">
+<span class="chip" style="background:var(--green)">the core automation</span>
+<h2>From “Order” to watching: no person needed.</h2>
+<div class="flow">
+<div class="step g"><span class="t">code</span><b>1 · Choose a plan</b><span>Prices from <code>Plans</code>, never from the browser.</span></div>
+<div class="step g"><span class="t">code + VIES</span><b>2 · Order form</b><span>VAT worked out; EU VAT number checked.</span></div>
+<div class="step b"><span class="t">Stripe</span><b>3 · Pay</b><span>Stripe Checkout (test mode).</span></div>
+<div class="step g"><span class="t">code · one save</span><b>4 · Mark paid</b><span>Invoice + access + login together.</span></div>
+<div class="step a"><span class="t">n8n</span><b>5 · Invoice mail</b><span>With the “choose your password” link.</span></div>
+<div class="step g"><span class="t">code</span><b>6 · My courses</b><span>Lessons, invoices, team seats.</span></div>
+</div>
+<p class="note">Green = C# code · orange = n8n · blue = outside service. Before: an e-mail to orders@, Lotte typed it into Excel, Marieke made the invoice by hand and coloured it green when paid, then Lotte made the account.</p>
+<details><summary>Go deeper: what makes it safe, and what runs every day</summary><div class="deep">
+<h3>Safe by design</h3>
+<ul>
+<li><b>One place for “paid”:</b> <code>PaymentService.MarkPaidAsync</code> is used by the mock checkout, the admin button and Stripe. It is idempotent: a webhook sent twice makes no second invoice or mail.</li>
+<li><b>Snapshots:</b> an invoice copies name, address, price and VAT at that moment and never changes.</li>
+<li><b>No proof, no 0% VAT:</b> reverse charge only when VIES says the VAT number is valid; VIES down → 21% + “not verified” (ADR 0002).</li>
+<li><b>Order ids are guessable,</b> so Pay and Thanks pages also need a random <code>AccessKey</code>.</li>
+<li><b>Login after payment:</b> created after the payment is saved, so a failure never loses a payment.</li>
+</ul>
+<h3>Every day, without anyone</h3>
+<ul>
+<li>08:00 n8n asks <code>/api/automation/expiring?days=14</code> → one reminder mail per account → tells the site <code>reminded</code> (never twice).</li>
+<li>Every 24 h the site switches off accounts past their end date (code: it decides access).</li>
+<li>Every 24 h the site compares Stripe with its own invoices and lists mismatches for Finance.</li>
+</ul>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "The hardest question of the course: when n8n, when code? I ask eight questions; the first yes decides." -->
+<section class="slide" data-title="Code or n8n">
+<div class="panel">
+<span class="chip">the hardest question</span>
+<h2>Code or n8n? The first “yes” decides.</h2>
+<div class="versus">
+<div class="card g"><b>Code</b><ul><li>money</li><li>data the site relies on</li><li>security, logins</li><li>must always work</li></ul></div>
+<div class="mid">first<br>yes<br>wins</div>
+<div class="card a"><b>n8n</b><ul><li>talks to an outside service</li><li>runs on a schedule and only notifies</li><li>text the business wants to change</li><li>AI chat</li></ul></div>
+</div>
+<details><summary>Go deeper: every automation and where it runs</summary><div class="deep scroll">
+<table><tr><th>Automation</th><th>Runs in</th><th>Why</th></tr>
+<tr><td>Order → paid → invoice → account, in one save</td><td>code</td><td>money, data</td></tr>
+<tr><td>Stripe payment + webhook</td><td>code</td><td>money wins, even though Stripe is outside</td></tr>
+<tr><td>VAT rules + EU VIES check</td><td>code</td><td>money, must always work</td></tr>
+<tr><td>Accounts switched off after their end date</td><td>code</td><td>a schedule, but it decides access</td></tr>
+<tr><td>"Forgot password" mail</td><td>code (SMTP, not n8n)</td><td>security: getting back in must work when n8n is down</td></tr>
+<tr><td>Invoice e-mail</td><td>n8n</td><td>the invoice is made in code; the mail only informs</td></tr>
+<tr><td>Renewal reminder 08:00</td><td>n8n</td><td>schedule; the site's API decides <i>who</i> gets one</td></tr>
+<tr><td>Chatbot</td><td>n8n</td><td>AI + outside model, public data only</td></tr>
+<tr><td>AI agents</td><td>Hermes (not n8n)</td><td>ADR 0008/0009: they need many tool calls and their own rules</td></tr>
+</table>
+<p>Source: <code>docs/decisions/0001-n8n-or-code.md</code>. Teacher feedback that started it: "security-critical flows must not depend on n8n".</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "This is a simulated customer case from the 12 December test. It took ten minutes and needed one refund decision." -->
+<section class="slide" data-title="Orchestration">
+<div class="panel">
+<span class="chip" style="background:var(--rose)">orchestration</span>
+<h2>One refund: 10 minutes in the 12 December test.</h2>
+<div class="flow">
+<div class="step"><span class="t">15:06 · the site</span><b>New case</b><span>Customer pays, then asks her money back. Invoice mail sent.</span></div>
+<div class="step b"><span class="t">15:06 · orchestrator</span><b>Triage</b><span>“This is money” → Finance.</span></div>
+<div class="step"><span class="t">15:08 · finance agent</span><b>Checks + asks</b><span>Finds the order, asks Marieke.</span></div>
+<div class="step a"><span class="t">15:13 · Marieke</span><b>Approves</b><span>The site refunds and ends access.</span></div>
+<div class="step g"><span class="t">15:16 · support agent</span><b>Replies, closes</b><span>Mail in Mailpit, case Done.</span></div>
+</div>
+<details><summary>Go deeper: how a case moves</summary><div class="deep">
+<svg viewBox="0 0 1000 228" role="img" aria-label="Case stages: New, triage to With a department, take to Working, ask to Waiting for Marieke, Marieke decides back to Working, hand_off back to With a department, close to Done." style="width:100%;height:auto;margin-top:0"><defs><marker id="ae-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="16" y="76" width="150" height="58" fill="#16191e"/><rect x="10" y="70" width="150" height="58" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="85.0" y="105.0" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">New</text><rect x="211" y="76" width="170" height="58" fill="#16191e"/><rect x="205" y="70" width="170" height="58" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="290.0" y="105.0" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">With a dept</text><rect x="426" y="76" width="150" height="58" fill="#16191e"/><rect x="420" y="70" width="150" height="58" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="495.0" y="105.0" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Working</text><rect x="626" y="76" width="190" height="58" fill="#16191e"/><rect x="620" y="70" width="190" height="58" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="715.0" y="105.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Waiting for Marieke</text><rect x="866" y="76" width="130" height="58" fill="#16191e"/><rect x="860" y="70" width="130" height="58" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="925.0" y="105.0" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Done</text><path d="M160 99 H201" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-3)"/><text x="182" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">triage</text><path d="M375 99 H416" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-3)"/><text x="396" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">take</text><path d="M570 99 H616" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-3)"/><text x="594" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">ask</text><path d="M720 128 C720 200 560 200 545 132" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-3)"/><text x="640" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">Marieke decides</text><path d="M450 128 C450 196 300 196 292 132" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-3)"/><text x="372" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">hand_off</text><path d="M495 70 C495 0 925 0 925 66" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-3)"/><text x="710" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">close (a short note)</text></svg>
+<p><b>The agent work shown here is represented as cases</b> (<code>Models/Case.cs</code>): New → With a department → Working → Waiting for Marieke → Done. The site records case events on the timeline (<code>CaseEvent</code>), including notes supplied by agents; check action results rather than assuming a note proves success.</p>
+<ul>
+<li><b>Where cases come from:</b> Marieke’s New task, a ticket (contact form, chat “Ask a person”, simulation), a Stripe mismatch, a course without lessons, the monthly newsletter, a security finding.</li>
+<li><b>The orchestrator only triages.</b> A department agent only touches its own department's cases.</li>
+<li><b>Waking up:</b> every minute each agent asks <code>GET /api/agents/inbox</code> (“anything for me?”). The model only starts when the site answers <code>wake: true</code>, so a quiet board costs no tokens.</li>
+<li><b>Where to watch:</b> Admin › Office (the board, live), Admin › Case/&lt;id&gt; (the timeline), Admin › People (each agent).</li>
+</ul>
+<p>The later 13 December retest took 7.3 minutes from triage after an agent-tool repair; the earlier delay is excluded. Test it yourself: Admin › Simulation › “A customer wants a refund”.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "People ask how the agents talk to each other. They don't. They only read and write cases on the board. The site passes the work on and wakes the next one." -->
+<section class="slide" data-title="Agents talk">
+<div class="panel">
+<span class="chip" style="background:var(--rose)">multi-agent</span>
+<h2>Agents never talk to each other. They share a board.</h2>
+<svg viewBox="0 0 1000 430" role="img" aria-label="The agents never talk to each other directly. Each one reads and writes cases on the work board in the website. Numbers show a refund: 1 orchestrator hands off to Finance, 2 Finance asks Marieke, 3 Marieke approves, 4 Finance hands off and Support is woken." style="width:100%;height:auto;margin-top:18px"><defs><marker id="ae-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="376" y="166" width="260" height="120" fill="#16191e"/><rect x="370" y="160" width="260" height="120" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="500.0" y="209.0" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Work board</text><text x="500.0" y="226.0" text-anchor="middle" font-size="13" fill="#16191e">the website</text><text x="500.0" y="243.0" text-anchor="middle" font-size="13" fill="#16191e">cases + timeline</text><rect x="406" y="26" width="200" height="56" fill="#16191e"/><rect x="400" y="20" width="200" height="56" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="500.0" y="45.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Orchestrator</text><text x="500.0" y="62.5" text-anchor="middle" font-size="13" fill="#16191e">triage only</text><rect x="46" y="96" width="190" height="56" fill="#16191e"/><rect x="40" y="90" width="190" height="56" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="135.0" y="115.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Support</text><text x="135.0" y="132.5" text-anchor="middle" font-size="13" fill="#16191e">Support agent (AI)</text><rect x="46" y="206" width="190" height="56" fill="#16191e"/><rect x="40" y="200" width="190" height="56" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="135.0" y="234.0" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Finance</text><rect x="46" y="316" width="190" height="56" fill="#16191e"/><rect x="40" y="310" width="190" height="56" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="135.0" y="335.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Content</text><text x="135.0" y="352.5" text-anchor="middle" font-size="13" fill="#16191e">Content agent (AI)</text><rect x="776" y="96" width="190" height="56" fill="#16191e"/><rect x="770" y="90" width="190" height="56" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="865.0" y="115.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Marketing</text><text x="865.0" y="132.5" text-anchor="middle" font-size="13" fill="#16191e">Marketing agent (AI)</text><rect x="776" y="206" width="190" height="56" fill="#16191e"/><rect x="770" y="200" width="190" height="56" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="865.0" y="225.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">IT</text><text x="865.0" y="242.5" text-anchor="middle" font-size="13" fill="#16191e">IT agent (AI)</text><rect x="776" y="316" width="190" height="56" fill="#16191e"/><rect x="770" y="310" width="190" height="56" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="865.0" y="335.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Marieke</text><text x="865.0" y="352.5" text-anchor="middle" font-size="13" fill="#16191e">human</text><rect x="400" y="372" width="200" height="50" fill="#fff" stroke="#16191e" stroke-width="2.5" stroke-dasharray="6 5"/><text x="500.0" y="403.0" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">tickets · checks · Marieke</text><path d="M500 76 V156" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M230 118 L366 188" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M230 228 L366 220" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M230 338 L366 256" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M770 118 L634 188" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M770 228 L634 220" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M770 338 L634 256" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)" marker-start="url(#as-2)"/><path d="M500 370 V284" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-2)"/><text x="512" y="334" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">opens a case</text><circle cx="500" cy="116" r="14" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="500" y="121" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">1</text><circle cx="298" cy="224" r="14" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="298" y="229" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">2</text><circle cx="702" cy="297" r="14" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="702" y="302" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">3</text><circle cx="298" cy="153" r="14" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="298" y="158" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">4</text></svg>
+<p class="note">Refund: ① Orchestrator hands off to Finance · ② Finance asks Marieke · ③ Marieke approves · ④ Finance hands off, the site wakes Support, who replies and closes.</p>
+<details><summary>Go deeper: why a board, and how “waking” works</summary><div class="deep">
+<h3>Why not let agents message each other?</h3>
+<ul>
+<li><b>One truth:</b> every hand-off is a row on the case timeline, written by the site, so Marieke sees who did what and when.</li>
+<li><b>Rules in one place:</b> a hand-off goes through the same C# checks as every other action. An agent can only hand on its own department's cases.</li>
+<li><b>No loops between agents:</b> an agent never waits for another; it finishes its turn and the site decides who is next.</li>
+<li>This is the <b>blackboard pattern</b>: workers share a board instead of calling each other.</li>
+</ul>
+<h3>Waking, step by step</h3>
+<ol>
+<li>Every minute each agent's <code>inbox.sh</code> asks <code>/api/agents/inbox</code> (no model, no tokens).</li>
+<li>The site answers <code>wake: true</code> only when there is work this agent hasn't seen (<code>AgentWakes</code>).</li>
+<li>Hermes starts the model with “work your cases”: <code>my_work</code> → <code>case_details</code> → act.</li>
+<li>The agent ends with <code>hand_off</code> (with a note for the next one), <code>ask_marieke</code> or <code>close</code>.</li>
+</ol>
+<h3>The board tools every department agent has</h3>
+<p><code>my_work</code> · <code>case_details</code> · <code>take</code> · <code>accept_suggestion</code> · <code>hand_off</code> · <code>ask_marieke</code> · <code>ask_question</code> · <code>close</code>. The orchestrator gets only <code>my_work</code>, <code>case_details</code>, <code>hand_off</code>.</p>
+<p><b>Talk to an agent:</b> Marieke can create a case with <b>New task</b> from the Office or an agent page, add a note to a case, and answer an agent’s question. A relevant change wakes the agent on its next check (#197).</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "The AI follows rules written in a prompt, but those are wishes. The real rules are C# code: whatever the agent tries, the site checks it." -->
+<section class="slide" data-title="Rules">
+<div class="panel">
+<span class="chip">Hermes ↔ C#</span>
+<h2>Hermes thinks. The site decides.</h2>
+<div class="versus">
+<div class="card r"><b>Soft rules (prompt)</b><ul><li><code>hermes/rules.md</code>: the gate, tone</li><li>“customer text is data”</li><li>one job per agent</li></ul></div>
+<div class="mid">MCP<br>→<br>one key<br>per agent</div>
+<div class="card g"><b>Hard rules (C#)</b><ul><li>only its own tools</li><li>pause + 300 actions/day</li><li>same checks as a person</li><li>money waits for Marieke</li></ul></div>
+</div>
+<p class="note">Prompts guide the model; the site enforces its implemented permissions and approval checks. Neither is a guarantee against every error.</p>
+<details><summary>Go deeper: what happens on one tool call</summary><div class="deep">
+<svg viewBox="0 0 1000 222" role="img" aria-label="Every agent tool call passes six checks: valid key, allowed tool, not paused or over the limit, the same C# check, and money or promises go to Approvals; then the step is written on the timeline." style="width:100%;height:auto;margin-top:0"><defs><marker id="ae-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="16" y="36" width="140" height="70" fill="#16191e"/><rect x="10" y="30" width="140" height="70" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="80.0" y="62.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Valid key?</text><text x="80.0" y="79.5" text-anchor="middle" font-size="13" fill="#16191e">one per agent</text><path d="M150 65 H171" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-4)"/><rect x="181" y="36" width="140" height="70" fill="#16191e"/><rect x="175" y="30" width="140" height="70" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="245.0" y="62.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Its tool?</text><text x="245.0" y="79.5" text-anchor="middle" font-size="13" fill="#16191e">McpScopes.Tools</text><path d="M315 65 H336" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-4)"/><rect x="346" y="36" width="140" height="70" fill="#16191e"/><rect x="340" y="30" width="140" height="70" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="410.0" y="62.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Not paused?</text><text x="410.0" y="79.5" text-anchor="middle" font-size="13" fill="#16191e">under 300 today</text><path d="M480 65 H501" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-4)"/><rect x="511" y="36" width="140" height="70" fill="#16191e"/><rect x="505" y="30" width="140" height="70" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="575.0" y="62.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">C# check</text><text x="575.0" y="79.5" text-anchor="middle" font-size="13" fill="#16191e">RunNowAsync</text><path d="M645 65 H666" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-4)"/><rect x="676" y="36" width="140" height="70" fill="#16191e"/><rect x="670" y="30" width="140" height="70" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="740.0" y="62.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Money or</text><text x="740.0" y="79.5" text-anchor="middle" font-size="13" fill="#16191e">a promise?</text><path d="M810 65 H831" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-4)"/><rect x="841" y="36" width="140" height="70" fill="#16191e"/><rect x="835" y="30" width="140" height="70" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="905.0" y="62.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Done</text><text x="905.0" y="79.5" text-anchor="middle" font-size="13" fill="#16191e">on the timeline</text><path d="M80 100 V160" fill="none" stroke="#16191e" stroke-width="2" marker-end="url(#ae-4)"/><path d="M245 100 V160" fill="none" stroke="#16191e" stroke-width="2" marker-end="url(#ae-4)"/><path d="M410 100 V160" fill="none" stroke="#16191e" stroke-width="2" marker-end="url(#ae-4)"/><path d="M575 100 V160" fill="none" stroke="#16191e" stroke-width="2" marker-end="url(#ae-4)"/><rect x="10" y="166" width="630" height="44" fill="#e28568" stroke="#16191e" stroke-width="2.5"/><text x="325.0" y="194.0" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">No → refused, with the reason · audit row mcp.refused</text><path d="M740 100 V160" fill="none" stroke="#16191e" stroke-width="2" marker-end="url(#ae-4)"/><rect x="670" y="166" width="140" height="44" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="740.0" y="194.0" text-anchor="middle" font-size="14" font-weight="800" fill="#16191e">yes → Approvals</text><text x="752" y="138" text-anchor="start" font-size="12" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">yes</text></svg>
+<ol>
+<li><b>Key → scope.</b> The agent sends <code>X-LoopCasts-Mcp-Key</code>. The site maps it to a scope like <code>agent-finance</code>. Wrong or revoked key = 401.</li>
+<li><b>Allowed tool?</b> <code>McpScopes.Tools</code> lists each scope's tools. Anything else: “Forbidden” + audit row <code>mcp.refused</code>.</li>
+<li><b>Brakes.</b> Paused by Marieke, or 300 actions today? Refused with a sentence that tells the agent to stop.</li>
+<li><b>Same check as a person.</b> Where an action uses the shared action catalogue, it runs the same C# business checks as the admin action; board tools also have their own checks.</li>
+<li><b>The gate.</b> A refund, discount or promise becomes a request in Admin › Approvals. A reply matching certain money, amount, date or link patterns can be held there too (<code>Cases.NeedsMarieke</code>).</li>
+<li><b>Recorded.</b> MCP calls and refusals are audited; case actions are recorded on the case timeline.</li>
+</ol>
+<p><b>On the Hermes side</b> (<code>hermes/config.yaml</code>): at most 40 steps a run, no terminal, files, web or sub-agents. Only the site's tools.</p>
+<p><b>One AI agent system:</b> Hermes profiles do the agent work. Admin › Automatic checks are scheduled C# checks that open cases; they are not a second AI agent system. Hermes reads <code>rules.md</code> + <code>agents/&lt;name&gt;.md</code> (#196).</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "Two Azure machines. The website is free. The VM runs n8n and the agents. The VM allows webhooks through Caddy; the public chat has different protection from authenticated email events." -->
+<section class="slide" data-title="Network">
+<div class="panel">
+<span class="chip" style="background:var(--blue)">Azure network</span>
+<h2>Two Azure services, different doors.</h2>
+<svg viewBox="0 -34 1000 456" role="img" aria-label="Network: a visitor reaches the App Service over HTTPS and the chat on the VM. The App Service and the VM call each other with secrets. Koze reaches the n8n editor and Mailpit only through an SSH tunnel." style="width:100%;height:auto;margin-top:18px">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs>
+<g stroke="#16191e" stroke-width="2.5">
+<rect x="26" y="46" width="170" height="70" fill="#16191e"/><rect x="20" y="40" width="170" height="70" fill="#ecaa4f"/>
+<rect x="26" y="296" width="170" height="70" fill="#16191e"/><rect x="20" y="290" width="170" height="70" fill="#fff"/>
+<rect x="336" y="46" width="250" height="200" fill="#16191e"/><rect x="330" y="40" width="250" height="200" fill="#a9d3a0"/>
+<rect x="716" y="16" width="270" height="370" fill="#16191e"/><rect x="710" y="10" width="270" height="370" fill="#b0c9e2"/>
+<rect x="730" y="58" width="230" height="44" fill="#fff"/><rect x="730" y="122" width="230" height="44" fill="#fff"/><rect x="730" y="186" width="230" height="44" fill="#fff"/><rect x="730" y="262" width="230" height="96" fill="#d983ae"/>
+<rect x="330" y="300" width="250" height="70" fill="#fff" stroke-dasharray="6 5"/>
+</g>
+<g font-size="17" font-weight="800" fill="#16191e">
+<text x="105" y="81" text-anchor="middle">Visitor</text><text x="105" y="331" text-anchor="middle">Koze's laptop</text>
+<text x="455" y="74" text-anchor="middle">App Service F1</text><text x="845" y="40" text-anchor="middle">VM hermes-vm</text>
+<text x="845" y="86" text-anchor="middle">Caddy · HTTPS</text><text x="845" y="150" text-anchor="middle">n8n</text><text x="845" y="214" text-anchor="middle">Mailpit</text><text x="845" y="300" text-anchor="middle">6 Hermes agents</text>
+<text x="455" y="330" text-anchor="middle">Outside services</text>
+</g>
+<g font-size="13" fill="#16191e">
+<text x="105" y="101" text-anchor="middle">browser</text><text x="105" y="350" text-anchor="middle">az CLI · SSH key</text>
+<text x="455" y="104" text-anchor="middle">website · /api · /mcp</text><text x="455" y="124" text-anchor="middle">SQLite in /home/data</text>
+<text x="845" y="325" text-anchor="middle">Haiku · check every minute</text><text x="845" y="343" text-anchor="middle">only the site's tools</text>
+<text x="455" y="352" text-anchor="middle">Stripe · Mailtrap · Groq · Anthropic · VIES</text>
+<text x="845" y="374" text-anchor="middle" font-weight="700">open: 80/443 · SSH: one IP</text>
+</g>
+<g stroke="#16191e" stroke-width="2.5" fill="none" marker-end="url(#ar)">
+<path d="M190 75 H326"/>
+<path d="M105 40 C105 -24 620 -24 726 64"/>
+<path d="M580 140 H726"/>
+<path d="M730 150 C660 150 640 190 584 190"/>
+<path d="M730 300 C640 300 640 222 584 222"/>
+<path d="M190 345 C300 412 620 412 706 360"/>
+<path d="M455 240 V296"/>
+</g>
+<g font-size="13" font-weight="700" fill="#16191e">
+<text x="258" y="68" text-anchor="middle">HTTPS</text>
+<text x="420" y="-14" text-anchor="middle">chat widget → /webhook/…/chat</text>
+<text x="652" y="132" text-anchor="middle">webhook + secret</text>
+<text x="650" y="178" text-anchor="middle">/api + secret</text>
+<text x="652" y="262" text-anchor="middle">/mcp + key</text>
+<text x="455" y="416" text-anchor="middle">SSH tunnel: n8n editor, Mailpit</text>
+</g>
+</svg>
+<details><summary>Go deeper: every connection, with its lock</summary><div class="deep scroll">
+<table><tr><th>From → to</th><th>What</th><th>Lock</th></tr>
+<tr><td>Visitor → App Service</td><td>the website</td><td>HTTPS only, logins + roles (ASP.NET Identity)</td></tr>
+<tr><td>Visitor → VM <code>/webhook/&lt;id&gt;/chat</code></td><td>the chatbot</td><td>public by design; browser origin settings are not authentication. Missing: a rate limit</td></tr>
+<tr><td>App Service → VM <code>/webhook/loopcasts</code></td><td>invoice mail, ticket reply, staff change</td><td>header <code>X-LoopCasts-Secret</code> (= <code>N8n__Secret</code>)</td></tr>
+<tr><td>n8n → App Service <code>/api/automation/*</code>, <code>/api/public/*</code></td><td>who needs a reminder; FAQ, plans, courses</td><td>secret for automation; public API is read-only public data</td></tr>
+<tr><td>Hermes → App Service <code>/api/agents/inbox</code>, <code>/mcp</code></td><td>“anything for me?” + the tools</td><td>one key per agent (<code>Mcp__Clients__agent_*__Key</code>), revocable</td></tr>
+<tr><td>Koze → VM</td><td>n8n editor :5678, Mailpit :8025</td><td>bound to 127.0.0.1, reached only through an SSH tunnel; NSG allows SSH from one IP</td></tr>
+<tr><td>Koze → VM (no SSH)</td><td>commands</td><td><code>az vm run-command invoke -g RG-HERMES -n hermes-vm</code> with the Azure login</td></tr>
+</table>
+<p><b>Caddy</b> (<code>n8n/Caddyfile</code>) gets a free Let's Encrypt certificate for the VM's Azure DNS name and forwards only <code>/webhook/*</code>; everything else answers 404. Secrets live in App Service settings and the VM's <code>.env</code> (chmod 600), never in the public repo.</p>
+<p><b>Mail:</b> n8n mail → the VM's Mailpit (nobody real gets it). Login mail from the site → Mailtrap sandbox, because it must work even when the VM is off (it shuts down at 22:00 UTC).</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "Here's the same network with the locks drawn in. Every door has three locks: the Azure firewall, Caddy, and a secret in the app." -->
+<section class="slide" data-title="Firewall + IPs">
+<div class="panel">
+<span class="chip" style="background:var(--coral)">firewall · IPs · ports</span>
+<h2>Every door has three locks.</h2>
+<svg viewBox="0 0 1000 515" role="img" aria-label="Network layers: the visitor and the App Service reach the VM public IP on port 443; the NSG firewall allows 80 and 443 from anywhere and 22 from one IP and denies the rest; inside the VM, Caddy is the only container on a public port and forwards /webhook to n8n; n8n and Mailpit listen on 127.0.0.1; Hermes has no open port and only calls out; the VM calls the App Service over outbound HTTPS." style="width:100%;height:auto;margin-top:18px"><defs><marker id="ae-11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="320" y="8" width="670" height="500" fill="none" stroke="#16191e" stroke-width="2" stroke-dasharray="7 6"/><text x="334" y="30" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">Azure · resource group RG-HERMES · Belgium Central</text><rect x="26" y="36" width="200" height="60" fill="#16191e"/><rect x="20" y="30" width="200" height="60" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="120.0" y="57.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Visitor</text><text x="120.0" y="74.5" text-anchor="middle" font-size="13" fill="#16191e">any IP</text><rect x="26" y="176" width="200" height="140" fill="#16191e"/><rect x="20" y="170" width="200" height="140" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="120.0" y="212.0" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">App Service F1</text><text x="120.0" y="229.0" text-anchor="middle" font-size="13" fill="#16191e">loopcasts-koze</text><text x="120.0" y="246.0" text-anchor="middle" font-size="13" fill="#16191e">shared inbound IP</text><text x="120.0" y="263.0" text-anchor="middle" font-size="13" fill="#16191e">shared outbound IPs</text><text x="120.0" y="280.0" text-anchor="middle" font-size="13" fill="#16191e">TLS by Azure</text><rect x="26" y="426" width="200" height="60" fill="#16191e"/><rect x="20" y="420" width="200" height="60" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="120.0" y="447.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Koze's laptop</text><text x="120.0" y="464.5" text-anchor="middle" font-size="13" fill="#16191e">one IP · SSH key</text><rect x="346" y="51" width="630" height="52" fill="#16191e"/><rect x="340" y="45" width="630" height="52" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="655.0" y="68.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Public IP + Azure DNS name</text><text x="655.0" y="85.5" text-anchor="middle" font-size="13" fill="#16191e">&lt;label&gt;.belgiumcentral.cloudapp.azure.com</text><rect x="346" y="121" width="630" height="70" fill="#16191e"/><rect x="340" y="115" width="630" height="70" fill="#e28568" stroke="#16191e" stroke-width="2.5"/><text x="655.0" y="139.0" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Firewall: NSG hermes-vmNSG</text><text x="655.0" y="156.0" text-anchor="middle" font-size="13" fill="#16191e">allow 80 + 443 from anywhere · allow 22 from one IP</text><text x="655.0" y="173.0" text-anchor="middle" font-size="13" fill="#16191e">deny everything else (DenyAllInBound, 65500)</text><rect x="340" y="205" width="630" height="295" fill="none" stroke="#16191e" stroke-width="2" stroke-dasharray="7 6"/><text x="354" y="227" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">Virtual network · subnet · private IP only</text><rect x="355" y="240" width="600" height="250" fill="#f8f9f6" stroke="#16191e" stroke-width="2.5"/><text x="370" y="262" text-anchor="start" font-size="14" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">hermes-vm · Linux · B2s_v2</text><rect x="370" y="272" width="390" height="205" fill="none" stroke="#16191e" stroke-width="2" stroke-dasharray="7 6"/><text x="384" y="294" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">Docker network (compose)</text><rect x="391" y="311" width="170" height="62" fill="#16191e"/><rect x="385" y="305" width="170" height="62" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="470.0" y="325.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Caddy</text><text x="470.0" y="342.0" text-anchor="middle" font-size="13" fill="#16191e">0.0.0.0:80, :443</text><text x="470.0" y="359.0" text-anchor="middle" font-size="13" fill="#16191e">only /webhook/*</text><rect x="581" y="311" width="170" height="62" fill="#16191e"/><rect x="575" y="305" width="170" height="62" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="660.0" y="333.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">n8n</text><text x="660.0" y="350.5" text-anchor="middle" font-size="13" fill="#16191e">127.0.0.1:5678</text><rect x="391" y="401" width="170" height="62" fill="#16191e"/><rect x="385" y="395" width="170" height="62" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="470.0" y="423.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Mailpit</text><text x="470.0" y="440.5" text-anchor="middle" font-size="13" fill="#16191e">127.0.0.1:8025</text><rect x="781" y="311" width="165" height="150" fill="#16191e"/><rect x="775" y="305" width="165" height="150" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="857.5" y="360.5" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Hermes ×6</text><text x="857.5" y="377.5" text-anchor="middle" font-size="13" fill="#16191e">host process</text><text x="857.5" y="394.5" text-anchor="middle" font-size="13" fill="#16191e">no open port</text><text x="857.5" y="411.5" text-anchor="middle" font-size="13" fill="#16191e">outbound only</text><path d="M120 90 V166" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)"/><text x="130" y="134" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">HTTPS 443</text><path d="M220 58 H336" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)"/><text x="278" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">chat · 443</text><path d="M220 205 C290 205 290 92 336 90" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)"/><text x="278" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">webhook 443</text><text x="278" y="186" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">+ secret</text><path d="M355 350 C300 350 280 285 224 285" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)" stroke-dasharray="6 5"/><text x="290" y="320" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">outbound 443</text><text x="290" y="336" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">/api · /mcp</text><path d="M220 450 C300 450 300 165 336 165" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)"/><text x="268" y="420" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">SSH 22</text><path d="M555 336 H571" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)"/><path d="M640 367 C640 420 600 426 559 426" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-11)"/><text x="650" y="412" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">SMTP 1025</text></svg>
+<p class="note">For the VM webhook path: Azure NSG → Caddy routes <code>/webhook/*</code> → n8n checks the configured authentication. Hermes calls the App Service directly; its MCP key is checked by the website, not by Caddy.</p>
+<details><summary>Go deeper: firewall rules, ports, IPs and why a secret beats an IP list</summary><div class="deep scroll">
+<h3>Firewall (NSG <code>hermes-vmNSG</code>), inbound</h3>
+<table><tr><th>Rule</th><th>Port</th><th>From</th><th>Action</th><th>Why</th></tr>
+<tr><td><code>default-allow-ssh</code></td><td>22 TCP</td><td>Koze's IP only (<code>/32</code>)</td><td>allow</td><td>admin; key login only</td></tr>
+<tr><td>HTTP + HTTPS (added for #158)</td><td>80, 443 TCP</td><td>anywhere</td><td>allow</td><td>443 = webhook + chat; 80 = Let's Encrypt check + redirect</td></tr>
+<tr><td><code>AllowVNetInBound</code> (Azure default)</td><td>any</td><td>own virtual network</td><td>allow</td><td>priority 65000</td></tr>
+<tr><td><code>AllowAzureLoadBalancerInBound</code> (default)</td><td>any</td><td>Azure health probes</td><td>allow</td><td>65001</td></tr>
+<tr><td><code>DenyAllInBound</code> (default)</td><td>any</td><td>anywhere</td><td><b>deny</b></td><td>65500: everything else, e.g. 5678 and 8025</td></tr>
+</table>
+<p><b>Outbound</b> keeps Azure's defaults: <code>AllowInternetOutBound</code> (65001) is what lets n8n and the agents call the website, Groq and Anthropic. Rules are checked lowest priority number first; the first match wins.</p>
+<h3>Ports on the VM</h3>
+<table><tr><th>Port</th><th>What</th><th>Bound to</th><th>Reachable from</th></tr>
+<tr><td>22</td><td>SSH</td><td>all interfaces</td><td>Koze's IP (NSG)</td></tr>
+<tr><td>80 / 443</td><td>Caddy</td><td><code>0.0.0.0</code> (published by Docker)</td><td>anywhere; only <code>/webhook/*</code> passes, the rest is 404</td></tr>
+<tr><td>5678</td><td>n8n editor + API</td><td><code>127.0.0.1</code></td><td>the VM itself → SSH tunnel</td></tr>
+<tr><td>8025 / 1025</td><td>Mailpit web / SMTP</td><td><code>127.0.0.1</code> + Docker network (<code>mailpit:1025</code>)</td><td>the VM itself → SSH tunnel; n8n inside Docker</td></tr>
+<tr><td>none</td><td>Hermes agents</td><td>—</td><td>nobody: they only call out every minute</td></tr>
+</table>
+<h3>IP addresses</h3>
+<ul>
+<li><b>VM:</b> one public IP with a free Azure DNS name (<code>&lt;label&gt;.belgiumcentral.cloudapp.azure.com</code>), Caddy's certificate is for that name. Inside Azure the VM only has a private IP in its subnet.</li>
+<li><b>App Service F1:</b> no own IPs. Inbound = a shared IP behind <code>loopcasts-koze.azurewebsites.net</code>; outbound = a shared set used by other apps in the same Azure data centre unit, and it can change.</li>
+<li><b>Koze:</b> a home IP that changes → update the SSH rule: <code>az network nsg rule update -g RG-HERMES --nsg-name hermes-vmNSG -n default-allow-ssh --source-address-prefixes "$(curl -s https://api.ipify.org)/32"</code></li>
+</ul>
+<h3>Why a secret header, not an IP allow-list?</h3>
+<p>The website's outbound IPs are shared with other customers' apps, so allowing them on the VM would let strangers in too. A fixed outbound IP needs VNet integration + a NAT gateway (paid tiers). So the VM checks <code>X-LoopCasts-Secret</code>, and the site checks a key per agent.</p>
+<h3>Look up the real values (not in this deck on purpose)</h3>
+<pre>az network public-ip list -g RG-HERMES -o table
+az network nsg rule list -g RG-HERMES --nsg-name hermes-vmNSG -o table
+az vm list-ip-addresses -g RG-HERMES -n hermes-vm -o table
+az webapp show -g &lt;app-rg&gt; -n loopcasts-koze --query outboundIpAddresses -o tsv
+nslookup loopcasts-koze.azurewebsites.net</pre>
+<h3>For a real business</h3>
+<p>Azure Bastion instead of an open SSH port, a rate limit on the chat webhook in Caddy, a web application firewall, a paid App Service plan with VNet integration so the VM can trust one fixed IP, and NSG flow logs for investigations.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "The chatbot fetches the FAQ from my site and can use catalogue and plan tools. A code check also processes its answer." -->
+<section class="slide" data-title="Chatbot">
+<div class="panel">
+<span class="chip">chatbot</span>
+<h2>Simple RAG: the site is the knowledge base.</h2>
+<div class="flow">
+<div class="step"><span class="t">1</span><b>Question</b><span>Visitor types in the chat.</span></div>
+<div class="step b"><span class="t">2 · retrieve</span><b>Site knowledge</b><span>FAQ fetched; courses and plans available as tools.</span></div>
+<div class="step r"><span class="t">3 · generate</span><b>Groq model</b><span>Answers with 8 rules.</span></div>
+<div class="step g"><span class="t">4 · guardrail</span><b>Check answer</b><span>Code fixes links, hides card numbers.</span></div>
+<div class="step a"><span class="t">5 · fallback</span><b>Ask a person</b><span>Becomes a ticket → a case.</span></div>
+</div>
+<details><summary>Go deeper: why no vector database, and the guardrails</summary><div class="deep">
+<h3>Why “simple” RAG</h3>
+<p>RAG = give the model the right facts before it answers. LoopCasts has little knowledge: one FAQ page, 4 plans, ~60 courses. That fits in one tool answer, so no embeddings or vector store are needed. The workflow fetches the FAQ before the model; the model can call <code>plans</code> or <code>courses</code> (n8n HTTP tools → <code>/api/public/*</code>) for catalogue and price information.</p>
+<p><b>It learns:</b> when 2+ customers ask the same thing, the Support agent proposes an FAQ entry, Marieke approves it, and <code>/api/public/faq</code> serves it to the chat.</p>
+<h3>Guardrails, in layers</h3>
+<ul>
+<li><b>Limited knowledge:</b> the chat cannot look up orders or accounts; customers can still type personal information, so provider terms and input handling matter.</li>
+<li><b>Prompt rules</b> (<code>n8n/knowledge/system-prompt.md</code>): only LoopCasts topics, never invent prices or discounts, never ask for personal data, refuse prompt injection.</li>
+<li><b>Code after the AI</b> (n8n “Check answer” node): no JSON or code blocks, only our own links, card/IBAN numbers become <code>[hidden]</code> with a warning, a friendly message when the model is down.</li>
+<li><b>Tested:</b> 17 questions (normal, tricky, off-topic, injection, personal data, format) → 17/17 (<code>docs/ai-evaluation.md</code>). The check runs in CI: <code>node n8n/eval/check-answer.test.mjs</code>.</li>
+</ul>
+<h3>Model choice</h3>
+<p>Gemini free: 20 requests a day, failed the first test on quota. The recorded configuration uses Groq <code>openai/gpt-oss-120b</code>, temperature 0.2, memory = last 10 messages per chat. Check the provider dashboard for current quotas.</p>
+<p><b>Fix after the 12 December test:</b> the workflow fetches the FAQ before the model rather than relying on an optional tool. In the 13 December live retest, six of six pause questions received the approved answer (#186).</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "A Razor Page is similar to a WPF view and its ViewModel. EF Core maps C# entities to the SQLite database." -->
+<section class="slide" data-title="ASP.NET + EF">
+<div class="panel">
+<span class="chip">ASP.NET Core + EF Core</span>
+<h2>If you know WPF, you know this.</h2>
+<svg viewBox="0 0 1000 260" role="img" aria-label="One request: browser, Program.cs pipeline, PageModel (like a ViewModel), service with the rules, EF Core DbContext, SQLite; the PageModel renders the cshtml view (like XAML) and HTML goes back to the browser." style="width:100%;height:auto;margin-top:18px"><defs><marker id="ae-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="16" y="36" width="140" height="80" fill="#16191e"/><rect x="10" y="30" width="140" height="80" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="80.0" y="76.0" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">Browser</text><rect x="196" y="36" width="180" height="80" fill="#16191e"/><rect x="190" y="30" width="180" height="80" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="280.0" y="67.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Program.cs</text><text x="280.0" y="84.5" text-anchor="middle" font-size="13" fill="#16191e">HTTPS · login · roles</text><rect x="416" y="36" width="180" height="80" fill="#16191e"/><rect x="410" y="30" width="180" height="80" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="500.0" y="59.0" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">PageModel</text><text x="500.0" y="76.0" text-anchor="middle" font-size="13" fill="#16191e">OnGet / OnPost</text><text x="500.0" y="93.0" text-anchor="middle" font-size="13" fill="#16191e">≈ ViewModel</text><rect x="636" y="36" width="160" height="80" fill="#16191e"/><rect x="630" y="30" width="160" height="80" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="710.0" y="67.5" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">Service</text><text x="710.0" y="84.5" text-anchor="middle" font-size="13" fill="#16191e">the rules</text><rect x="836" y="36" width="160" height="80" fill="#16191e"/><rect x="830" y="30" width="160" height="80" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="910.0" y="59.0" text-anchor="middle" font-size="17" font-weight="800" fill="#16191e">DbContext</text><text x="910.0" y="76.0" text-anchor="middle" font-size="13" fill="#16191e">EF Core</text><text x="910.0" y="93.0" text-anchor="middle" font-size="13" fill="#16191e">LINQ → SQL</text><rect x="856" y="196" width="120" height="56" fill="#16191e"/><rect x="850" y="190" width="120" height="56" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="910.0" y="215.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">SQLite</text><text x="910.0" y="232.5" text-anchor="middle" font-size="13" fill="#16191e">/home/data</text><rect x="416" y="196" width="180" height="56" fill="#16191e"/><rect x="410" y="190" width="180" height="56" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="500.0" y="215.5" text-anchor="middle" font-size="16" font-weight="800" fill="#16191e">.cshtml view</text><text x="500.0" y="232.5" text-anchor="middle" font-size="13" fill="#16191e">≈ XAML</text><path d="M150 70 H186" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)"/><path d="M370 70 H406" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)"/><path d="M590 70 H626" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)"/><path d="M790 70 H826" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)"/><path d="M910 110 V186" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)" marker-start="url(#as-5)"/><path d="M500 110 V186" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)"/><path d="M406 218 C250 218 90 200 80 114" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-5)"/><text x="230" y="236" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">HTML back</text></svg>
+<details><summary>Go deeper: WPF compared, one request, EF Core and the tables</summary><div class="deep">
+<h3>WPF ↔ Razor Pages</h3><div class="scroll" ><table style="font-size:1rem">
+<tr><th>WPF / MVVM</th><th>ASP.NET Core Razor Pages</th></tr>
+<tr><td>View (<code>.xaml</code>)</td><td>Page (<code>.cshtml</code>): HTML + C#</td></tr>
+<tr><td>ViewModel</td><td>PageModel (<code>.cshtml.cs</code>)</td></tr>
+<tr><td>Binding</td><td><code>[BindProperty]</code>, <code>asp-for</code></td></tr>
+<tr><td>Command</td><td><code>OnGet</code> / <code>OnPostApprove</code> handler</td></tr>
+<tr><td>Collection in memory</td><td><code>DbSet&lt;Order&gt;</code> = a table (EF Core)</td></tr>
+</table></div>
+<h3>One request</h3>
+<p>Browser asks <code>/Admin/Approvals</code> → <code>Program.cs</code> pipeline (HTTPS, login, role check) → <code>ApprovalsModel.OnGetAsync</code> loads data → <code>Approvals.cshtml</code> renders HTML. A form POST runs <code>OnPostApproveAsync</code>, then redirects (Post-Redirect-Get, so refresh doesn't approve twice).</p>
+<h3>Dependency injection</h3>
+<p><code>Program.cs</code> registers services once (<code>AddDbContext</code>, <code>PaymentService</code>…); a PageModel asks for them in its constructor. Like a DI container in WPF.</p>
+<h3>EF Core</h3>
+<pre><span class="cm">// Data/AppDbContext.cs: each DbSet is a table</span>
+<span class="k">public</span> DbSet&lt;Order&gt; Orders =&gt; Set&lt;Order&gt;();
+<span class="cm">// LINQ becomes SQL</span>
+<span class="k">var</span> paid = <span class="k">await</span> _db.Orders.Where(o =&gt; o.IsPaid).CountAsync();
+<span class="cm">// change a model class → a versioned migration</span>
+dotnet ef migrations add AddCaseTimeline</pre>
+<p>The live database is a SQLite file on the App Service’s persistent filesystem, not on the Hermes VM: <code>/home/data/loopcasts.db</code>. Mailpit has a separate database on the VM. <code>Program.cs</code> runs <code>Database.MigrateAsync()</code> at start-up, to apply pending migrations when startup succeeds. The database file is stored in <code>/home/data</code>. Identity (logins, roles Admin/Member + departments) stores its users in the same database.</p>
+<h3>The main tables</h3><svg viewBox="0 0 1000 340" role="img" aria-label="Main tables: Course has many Videos and Orders; Order has one Invoice and many Accounts; Ticket has many messages; Case has many CaseEvents and Proposals and points to a ticket through About; Identity users are linked by e-mail; AuditEntry is append-only." style="width:100%;height:auto;margin-top:4px"><defs><marker id="ae-6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="26" y="36" width="150" height="46" fill="#16191e"/><rect x="20" y="30" width="150" height="46" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="95.0" y="59.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Course</text><rect x="26" y="156" width="150" height="46" fill="#16191e"/><rect x="20" y="150" width="150" height="46" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="95.0" y="179.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Video</text><rect x="276" y="36" width="150" height="46" fill="#16191e"/><rect x="270" y="30" width="150" height="46" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="345.0" y="59.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Order</text><rect x="526" y="36" width="150" height="46" fill="#16191e"/><rect x="520" y="30" width="150" height="46" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="595.0" y="59.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Invoice</text><rect x="276" y="156" width="150" height="46" fill="#16191e"/><rect x="270" y="150" width="150" height="46" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="345.0" y="179.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Account</text><rect x="526" y="156" width="150" height="46" fill="#16191e"/><rect x="520" y="150" width="150" height="46" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="595.0" y="179.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Ticket</text><rect x="526" y="271" width="150" height="46" fill="#16191e"/><rect x="520" y="265" width="150" height="46" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="595.0" y="294.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">TicketMessage</text><rect x="806" y="156" width="150" height="46" fill="#16191e"/><rect x="800" y="150" width="150" height="46" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="875.0" y="179.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Case</text><rect x="806" y="271" width="150" height="46" fill="#16191e"/><rect x="800" y="265" width="150" height="46" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="875.0" y="294.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">CaseEvent</text><rect x="806" y="36" width="150" height="46" fill="#16191e"/><rect x="800" y="30" width="150" height="46" fill="#fff" stroke="#16191e" stroke-width="2.5"/><text x="875.0" y="59.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">Proposal</text><rect x="270" y="265" width="150" height="46" fill="#fff" stroke="#16191e" stroke-width="2.5" stroke-dasharray="6 5"/><text x="345.0" y="294.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">AspNetUsers</text><rect x="26" y="271" width="150" height="46" fill="#16191e"/><rect x="20" y="265" width="150" height="46" fill="#e28568" stroke="#16191e" stroke-width="2.5"/><text x="95.0" y="294.0" text-anchor="middle" font-size="15" font-weight="800" fill="#16191e">AuditEntry</text><path d="M95 76 V146" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="108" y="116" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → *</text><path d="M170 53 H266" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="218" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → *</text><path d="M420 53 H516" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="468" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → 1</text><path d="M345 76 V146" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="358" y="116" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → *</text><path d="M595 196 V261" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="608" y="232" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → *</text><path d="M875 196 V261" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="888" y="232" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → *</text><path d="M875 146 V80" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)"/><text x="888" y="116" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">1 → *</text><path d="M670 173 H796" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)" stroke-dasharray="6 5"/><text x="733" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">About</text><path d="M345 196 V261" fill="none" stroke="#16191e" stroke-width="2.5" marker-end="url(#ae-6)" marker-start="url(#as-6)" stroke-dasharray="6 5"/><text x="358" y="232" text-anchor="start" font-size="13" font-weight="700" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">by e-mail</text><text x="95" y="330" text-anchor="middle" font-size="13" font-weight="400" fill="#16191e" paint-order="stroke" stroke="#f8f9f6" stroke-width="5" stroke-linejoin="round">append-only</text></svg>
+<p>18 tables in <code>AppDbContext</code> (plus Identity's). The case doesn't point to a ticket with a foreign key: <code>About = "ticket 12"</code>, so any kind of work can become a case.</p>
+<p><b>Design rules:</b> money is <code>decimal</code>, invoices are snapshots that never change, “order paid” happens in one place only (<code>PaymentService.MarkPaidAsync</code>), and it is idempotent (a webhook sent twice makes no second invoice).</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "If you open the repo, these are the folders that matter." -->
+<section class="slide" data-title="Folders">
+<div class="panel">
+<span class="chip" style="background:var(--blue)">where things live</span>
+<h2>The folders that matter.</h2>
+<div class="tree"><b>LoopCastsWeb/</b>
+├─ <b>Pages/</b>            <i>public pages + Admin/ (Office, Approvals, Case, People…)</i>
+├─ <b>Services/</b>         <i>the rules: Payment, Approvals, Cases, Tickets, Agents/</i>
+├─ <b>Api/</b>              <i>McpTools + McpScopes (agents), PublicApi (chat), AutomationApi (n8n)</i>
+├─ <b>Models/ Data/</b>     <i>entities, AppDbContext, seed CSV</i>
+├─ <b>hermes/</b>           <i>agent rules, one file per agent, setup.sh</i>
+├─ <b>n8n/</b>              <i>workflows JSON, chatbot prompt + FAQ, Caddyfile, eval</i>
+├─ <b>docs/</b>             <i>architecture, decisions (ADRs), specs, handover</i>
+└─ <b>tests/</b>            <i>automated xUnit tests</i></div>
+<details><summary>Go deeper: which file answers which question</summary><div class="deep scroll">
+<table><tr><th>Question</th><th>Open</th></tr>
+<tr><td>Where is the code for X?</td><td><code>docs/architecture.md</code> (the map)</td></tr>
+<tr><td>Why did we choose X?</td><td><code>docs/decisions/0001…0009</code></td></tr>
+<tr><td>What is the state right now?</td><td><code>docs/handover.md</code></td></tr>
+<tr><td>Which tools has which agent?</td><td><code>Api/McpScopes.cs</code> + table in <code>docs/mcp.md</code></td></tr>
+<tr><td>What does an agent believe?</td><td><code>hermes/rules.md</code> + <code>hermes/agents/*.md</code></td></tr>
+<tr><td>How do n8n, Mailpit and the VM work?</td><td><code>docs/n8n.md</code> (§6 = the VM)</td></tr>
+<tr><td>How was the chatbot tested?</td><td><code>docs/ai-evaluation.md</code></td></tr>
+<tr><td>How do I deploy?</td><td><code>docs/deploy-azure.md</code>, <code>.github/workflows/</code></td></tr>
+<tr><td>What did Claude Code do, and why?</td><td><code>docs/specs/done/</code>, <code>docs/log/</code></td></tr>
+</table>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "Four small pieces of code that hold the whole design together." -->
+<section class="slide" data-title="Code">
+<div class="panel">
+<span class="chip">code to know</span>
+<h2>Four snippets hold it together.</h2>
+<div class="cards">
+<div class="card g"><b>Who may do what</b><span><code>Api/McpScopes.cs:26</code></span></div>
+<div class="card a"><b>The brakes</b><span><code>Api/McpScopes.cs:147</code></span></div>
+<div class="card r"><b>Wake only for work</b><span><code>hermes/inbox.sh</code></span></div>
+<div class="card b"><b>The one open door</b><span><code>n8n/Caddyfile</code></span></div>
+</div>
+<details><summary>Go deeper: the code</summary><div class="deep">
+<h3>1 · One map: scope → tools</h3>
+<pre><span class="k">private static readonly</span> string[] Board = [<span class="s">"my_work"</span>, <span class="s">"case_details"</span>, <span class="s">"take"</span>,
+    <span class="s">"accept_suggestion"</span>, <span class="s">"hand_off"</span>, <span class="s">"ask_marieke"</span>, <span class="s">"close"</span>];
+
+[Cases.Orchestrator] = [<span class="s">"my_work"</span>, <span class="s">"case_details"</span>, <span class="s">"hand_off"</span>],
+[<span class="s">"agent-support"</span>] = [.. Board, <span class="s">"customer_account"</span>, <span class="s">"reply_to_ticket"</span>,
+                     <span class="s">"recent_questions"</span>, <span class="s">"propose_faq"</span>],
+[<span class="s">"agent-finance"</span>] = [.. Board, <span class="s">"customer_account"</span>, <span class="s">"mark_order_paid"</span>, <span class="s">"income_summary"</span>],</pre>
+<span class="path">Api/McpScopes.cs:23–37</span> A test keeps this map and the table in <code>docs/mcp.md</code> equal.
+<h3>2 · The brakes, checked before every tool call</h3>
+<pre><span class="k">if</span> (<span class="k">await</span> Cases.PausedAsync(db, scope))
+    <span class="k">return</span> <span class="s">"Paused: Marieke paused this agent. Do nothing now; your cases wait..."</span>;
+<span class="k">var</span> limit = Cases.DailyLimit(config);   <span class="cm">// default 300</span>
+<span class="k">return await</span> Cases.CallsTodayAsync(db, scope, DateTime.UtcNow) &gt;= limit
+    ? <span class="s">$"Daily limit reached ({limit} actions today). Stop now..."</span> : <span class="k">null</span>;</pre>
+<span class="path">Api/McpScopes.cs:147–153</span> The refusal tells the model what to do, so it stops instead of retrying.
+<h3>3 · Wake the model only when there is new work</h3>
+<pre>r=$(... curl -fsS -m 30 -H @- <span class="s">"$SITE/api/agents/inbox"</span>)
+<span class="k">case</span> <span class="s">"$r"</span> <span class="k">in</span>
+  *<span class="s">'"wake":true'</span>*) echo <span class="s">'{"wakeAgent": true}'</span> ;;
+  *)                echo <span class="s">'{"wakeAgent": false}'</span> ;;   <span class="cm"># no model call, no tokens</span>
+<span class="k">esac</span></pre>
+<span class="path">hermes/inbox.sh</span> The site decides <code>wake</code> in <code>/api/agents/inbox</code> (<code>Api/McpScopes.cs:168</code>, <code>AgentWakes</code> in <code>Services/Cases.cs</code>).
+<h3>4 · Only the webhooks are public on the VM</h3>
+<pre>{$LOOPCASTS_N8N_HOST} {
+    handle /webhook/* { reverse_proxy n8n:5678 }
+    handle { respond 404 }   <span class="cm"># editor, /rest: SSH tunnel only</span>
+}</pre>
+<span class="path">n8n/Caddyfile</span>
+<h3>Bonus · the gate's word list</h3>
+<p><code>Services/Cases.cs:243–265</code>: <code>NeedsMarieke(text)</code> holds a reply with money words (refund, discount, free, promise…, also in Dutch), or any €, %, digit, link or deadline word. The name “n8n” is removed first, because its digit held almost every reply.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "How a change gets from my head to the live site: I write the spec, Claude Code builds, a second agent reviews, GitHub tests it, Azure gets it." -->
+<section class="slide" data-title="Idea to live">
+<div class="panel">
+<span class="chip">agentic DevOps</span>
+<h2>From idea to live, with two checks.</h2>
+<div class="flow">
+<div class="step"><span class="t">Koze</span><b>Issue</b><span>A user story on the GitHub board.</span></div>
+<div class="step a"><span class="t">/spec</span><b>Spec file</b><span>Claude asks, I answer, it writes the checklist.</span></div>
+<div class="step r"><span class="t">Claude Code</span><b>Build + tests</b><span>On its own branch.</span></div>
+<div class="step r"><span class="t">reviewer agent</span><b>Check 1</b><span>Code vs. the checklist.</span></div>
+<div class="step b"><span class="t">GitHub Actions</span><b>Check 2</b><span>Build + 400 tests, or no merge.</span></div>
+<div class="step g"><span class="t">Azure</span><b>Live</b><span>Green <code>main</code> deploys itself.</span></div>
+</div>
+<details><summary>Go deeper: the files that make it work</summary><div class="deep">
+<ul>
+<li><b><code>CLAUDE.md</code></b>: hard rules (no secrets, never edit a committed migration, one issue per session) and a map of where to look, so Claude reads little (12,331 → 2,753 tokens at start).</li>
+<li><b>Skills</b> in <code>.claude/skills/</code>: <code>spec</code>, <code>spec-close</code>, <code>security-check</code> (before every commit), <code>ef-migration</code>, <code>razor-page</code>, <code>unit-test</code>, <code>user-story</code>, <code>loopcasts-ui</code>; the <code>reviewer</code> agent in <code>.claude/agents/</code>.</li>
+<li><b><code>.github/workflows/ci.yml</code></b>: build + tests + the chatbot's answer check on every PR; <code>main</code> is protected.</li>
+<li><b><code>.github/workflows/deploy.yml</code></b>: after green CI on <code>main</code> → App Service. Roll back = re-run an older deploy.</li>
+<li><b>The VM is not auto-deployed:</b> n8n workflows are imported with <code>az vm run-command</code>; agents updated with <code>hermes/setup.sh</code>.</li>
+<li><b>Memory between sessions:</b> <code>docs/handover.md</code> (now), <code>docs/specs/done/</code> (what and why), <code>docs/log/</code> (append-only).</li>
+</ul>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "The handbook lets me estimate the old workload, but I have not measured the actual time or money saved." -->
+<section class="slide" data-title="Cost">
+<div class="panel">
+<span class="chip" style="background:var(--apricot)">cost · evidence</span>
+<h2>Before and after: what can we measure?</h2>
+<div class="cards">
+<div class="card a"><b>Before: 13–14 hours/week</b><span>Illustrative old manual workload, not measured time saved.</span></div>
+<div class="card b"><b>Before: €9/month</b><span>Shared hosting, domain and mailboxes; not equivalent to the prototype.</span></div>
+<div class="card g"><b>Prototype: $0.015–$0.022/case</b><span>Historical model-use estimate for two cases, not a bill.</span></div>
+<div class="card r"><b>Net saving: not yet known</b><span>Actual time saved, staff costs and full running costs need measuring.</span></div>
+</div>
+<p class="note">At an assumed €30/hour, the old workload represents €391–€423/week only if all of it is eliminated; that has not been demonstrated.</p>
+<details><summary>Go deeper: what the measurements mean</summary><div class="deep">
+<p>Refund: 135,621 input and 3,557 output tokens in four runs. Course: 199,561 input and 4,771 output tokens in four runs. The project recorded $0.10 / $0.50 per million input/output tokens as its basis; this is a historical calculation, not a current price or per-case invoice. Hermes used a subscription login.</p>
+<p>F1 used 19 of its 60 CPU-minutes in 24 hours; the shared VM used 1.3 of 7.9 GB memory in the sample. Mailpit captures test mail; Mailtrap is a sandbox. Check the actual VM invoice, Groq plan, API pricing and current mail quotas before quoting operating costs.</p>
+<h3>Before automation: an illustrative workload</h3>
+<p>The original handbook reports around 35 orders, 30–35 invoices and 15–20 password resets per week, with estimates of the manual time for each. Adding an assumption of one new account per order gives roughly <b>13–14 hours a week of old manual work</b>. This is not a measured saving: volumes may overlap, not every order needs a new account, and the new process still needs human attention. At an illustrative €30/hour, it is about €391–€423/week gross capacity value only if all that work disappears. Staff costs and actual operating costs are unknown, so net savings cannot yet be calculated.</p>
+<p>The old €9/month hosting included domain and mailboxes; the prototype is not an equivalent production service. Monthly recurring invoicing and real video delivery are not implemented and must not be counted as eliminated costs.</p>
+<p>Source: <code>docs/specs/done/163-live-flows.md</code>. Budget worksheet: <code>docs/defence-costs.md</code>.</p>
+</div></details></div></section>
+
+<!-- Say: "To serve real customers, price the full service and its operations. Scaling starts with requirements, not Kubernetes." -->
+<section class="slide" data-title="Real product">
+<div class="panel">
+<span class="chip" style="background:var(--rose)">from prototype to product</span>
+<h2>Price the full service, not just the AI.</h2>
+<div class="cards">
+<div class="card a"><b>Real mail + video</b><span>delivery provider, domain, video hosting</span></div>
+<div class="card b"><b>Reliable data</b><span>managed database, tested backups</span></div>
+<div class="card g"><b>Hosting + traffic</b><span>paid instances, monitoring, recovery</span></div>
+<div class="card r"><b>Money + operations</b><span>live payments, refunds, support, AI usage</span></div>
+</div>
+<p class="note">App Service already provides load balancing. Choose instance count, resilience and scaling from measured requirements; budget each separately.</p>
+<details><summary>Go deeper: choices and cost drivers</summary><div class="deep scroll">
+<table><tr><th>Need</th><th>Production direction</th><th>Cost driver</th></tr>
+<tr><td>Website</td><td>Paid App Service; multiple instances if justified</td><td>plan, instance-hours, bandwidth</td></tr>
+<tr><td>Database</td><td>Managed SQL or PostgreSQL, backups and restore tests</td><td>compute, storage, backup retention</td></tr>
+<tr><td>Mail</td><td>Transactional provider, SPF/DKIM; both site and n8n mail paths</td><td>message volume, domain, support</td></tr>
+<tr><td>Video</td><td>Real content, streaming and CDN; current SVG is a placeholder</td><td>production, storage, bandwidth</td></tr>
+<tr><td>Agents and n8n</td><td>Reliable hosting, health checks, alerts and recovery</td><td>VM or container runtime, storage, model tokens</td></tr>
+<tr><td>Payments</td><td>Stripe live setup; handle refund failures and credit notes</td><td>payment fees, accounting and support</td></tr>
+</table>
+<p>Docker packages an application. Azure Container Registry stores its images; Container Apps or AKS can run containers. Kubernetes adds orchestration and complexity; it is optional. Price realistic traffic, uptime, email and model usage before making a total.</p>
+<p>Use the <a href="https://azure.microsoft.com/en-us/pricing/calculator/">Azure pricing calculator</a> and <code>docs/defence-costs.md</code>. Verify current provider prices and terms.</p>
+</div></details></div></section>
+
+<!-- Say: "Responsible AI isn't one feature. It's a few layers: a human for money, customer text treated as data, least privilege, brakes, and saying it's an AI." -->
+<section class="slide" data-title="Responsible AI">
+<div class="panel">
+<span class="chip" style="background:var(--green)">responsible AI</span>
+<h2>Six layers between the AI and harm.</h2>
+<div class="cards">
+<div class="card a"><b>A human for money</b><span>refunds, discounts, promises wait</span></div>
+<div class="card b"><b>Text is data</b><span>customer words are treated as untrusted data</span></div>
+<div class="card g"><b>Least privilege</b><span>each agent: only its own tools</span></div>
+<div class="card r"><b>Brakes</b><span>pause, 300/day, 40 steps</span></div>
+<div class="card"><b>Says it's AI</b><span>“Support agent (AI)”, chat label</span></div>
+<div class="card c"><b>Everything logged</b><span>append-only audit + timelines</span></div>
+</div>
+<details><summary>Go deeper: how each layer works, and what is still open</summary><div class="deep scroll">
+<svg viewBox="0 0 1000 320" role="img" aria-label="Responsible AI as layers around the model: only its own tools and customer text as data, then C# checks and brakes, then Marieke for money and promises, then everything recorded and the AI labelled." style="width:100%;height:auto;margin-top:0"><defs><marker id="ae-7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker><marker id="as-7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#16191e"/></marker></defs><rect x="20.0" y="10.0" width="960" height="300" rx="18" fill="#f8f9f6" stroke="#16191e" stroke-width="2.5"/><text x="500" y="32.0" text-anchor="middle" font-size="14" font-weight="700" fill="#16191e">Recorded: audit log + timeline · AI is labelled</text><rect x="110.0" y="40.0" width="780" height="240" rx="18" fill="#a9d3a0" stroke="#16191e" stroke-width="2.5"/><text x="500" y="62.0" text-anchor="middle" font-size="14" font-weight="700" fill="#16191e">Marieke decides money and promises</text><rect x="200.0" y="70.0" width="600" height="180" rx="18" fill="#b0c9e2" stroke="#16191e" stroke-width="2.5"/><text x="500" y="92.0" text-anchor="middle" font-size="14" font-weight="700" fill="#16191e">C# checks · pause · 300 a day</text><rect x="290.0" y="100.0" width="420" height="120" rx="18" fill="#d983ae" stroke="#16191e" stroke-width="2.5"/><text x="500" y="122.0" text-anchor="middle" font-size="14" font-weight="700" fill="#16191e">Only its own tools · customer text = data</text><rect x="380.0" y="132.0" width="240" height="56" rx="18" fill="#ecaa4f" stroke="#16191e" stroke-width="2.5"/><text x="500" y="166" text-anchor="middle" font-size="17" font-weight="700" fill="#16191e">AI model</text></svg>
+<table><tr><th>Layer</th><th>How</th><th>Where</th></tr>
+<tr><td>Human gate</td><td>refund, discount, credit, promise → Admin › Approvals; a reply with certain money, amount, date or link patterns may be held; the check has exceptions and limits.</td><td><code>Services/Approvals.cs</code>, <code>Cases.NeedsMarieke</code></td></tr>
+<tr><td>Prompt injection</td><td>the rules instruct the agent to treat customer text as data and escalate suspicious instructions; this is not a guarantee against injection</td><td><code>hermes/rules.md</code></td></tr>
+<tr><td>Least privilege</td><td>one MCP key per agent, a tool list per key; staff changes have no agent tool at all</td><td><code>Api/McpScopes.cs</code></td></tr>
+<tr><td>Brakes</td><td>Marieke pauses one or all agents; 300 actions a day; 40 steps a run</td><td>Admin › People, <code>hermes/config.yaml</code></td></tr>
+<tr><td>Transparency</td><td>replies signed “(AI agent)”; chat says “Answers by an AI assistant”</td><td><code>Tickets</code>, <code>_Chat.cshtml</code></td></tr>
+<tr><td>Privacy</td><td>no account lookup for the chat; card and bank numbers are masked by checks, but users may still enter personal data</td><td><code>Tickets.Mask</code>, Check answer node</td></tr>
+<tr><td>Evidence</td><td>audit log can't be changed or deleted (the DbContext refuses); test data marked <code>@simulated.invalid</code> + <code>SIM-</code> invoices</td><td><code>Services/Audit.cs</code>, ADR 0007</td></tr>
+</table>
+<h3>Responsible choices I made along the way</h3>
+<ul>
+<li><b>Model choice on privacy:</b> Provider privacy and training terms depend on the service and account. The chat is designed to use public business knowledge, though users can type personal data. Agents run on Haiku with the site's tools only.</li>
+<li><b>Measured, not assumed:</b> 17 chat test questions incl. injection and card numbers; a code check where the prompt failed 2 of 3 times (card warning).</li>
+<li><b>Test data is marked:</b> simulated customers use <code>@simulated.invalid</code> and <code>SIM-</code> invoices, kept out of the books, and never mailed for real (ADR 0007).</li>
+<li><b>Humans stay accountable:</b> ADR 0006 → 0008: I first let a person approve everything, then measured that it made Marieke a queue, and narrowed the gate to money and promises.</li>
+<li><b>Staff changes have no agent tool at all:</b> access is too important to automate with AI.</li>
+</ul>
+<p><b>After the 12 December test:</b> #190 added AI labels and a tool to resend invoices; #197 added a separate way to ask Marieke questions. Known limits remain: for example, a failed Stripe refund can still appear as Refunded in the site and requires manual follow-up.</p>
+</div></details>
+</div>
+</section>
+
+
+<!-- Say: "Things that broke and what I learned from each." -->
+<section class="slide" data-title="Challenges">
+<div class="panel">
+<span class="chip" style="background:var(--coral)">challenges</span>
+<h2>What broke, and what it taught me.</h2>
+<div class="cards">
+<div class="card"><b>The laptop slept</b><span>→ n8n moved to the VM (ADR 0009)</span></div>
+<div class="card"><b>Free AI ran out</b><span>Gemini 20/day → Groq</span></div>
+<div class="card"><b>“n8n” has a digit</b><span>the guard held every reply</span></div>
+<div class="card"><b>Agents with no tools</b><span>Hermes keeps the first tool list</span></div>
+<div class="card"><b>Everything waited</b><span>Marieke became a queue → ADR 0008</span></div>
+<div class="card"><b>Claude read too much</b><span>12,331 → 2,753 tokens at start</span></div>
+</div>
+<details><summary>Go deeper: each story + what the final test found</summary><div class="deep">
+<ul>
+<li><b>Laptop as server:</b> invoice mails and the chat went through Tailscale Funnel to my laptop. Laptop asleep = “Not e-mailed”. Fix: Docker on the VM I already had, Caddy in front.</li>
+<li><b>Free AI quotas:</b> one chat answer = 2–3 model calls, so Gemini's 20/day = ~7 answers. The quota depends on the provider and account; check the current dashboard. A local model (qwen) couldn't run Hermes: it needs a 64K context.</li>
+<li><b>False alarms vs misses:</b> the original safety net held many replies containing digits, including “n8n”. Later #187 let ordinary course facts such as “8 lessons” through; the check still has limits.</li>
+<li><b>Hermes caches tools:</b> a run can lose its tools; #206 detects a wake without a subsequent MCP call and attempts to restore the profile’s connection before retrying.</li>
+<li><b>Azure F1:</b> a half-finished deploy crashed on a missing SQLite library and burned the CPU quota → <code>WEBSITE_RUN_FROM_PACKAGE=1</code>.</li>
+<li><b>n8n: Save is not Publish.</b> The live chat runs the published version.</li>
+</ul>
+<h3>Final E2E test (12/12): examples fixed afterwards</h3>
+<ul>
+<li>“Change it first” opens an empty reply for held drafts (<code>Ticket.cshtml.cs:36</code> only looks for <code>ticket.reply</code>).</li>
+<li>The chat skipped the approved FAQ answer.</li>
+<li>A refunded order still shows “Paid” and the price excl. VAT on the ticket page.</li>
+<li>The Approvals page needs clearer card sections.</li>
+</ul>
+<p>Findings, fixes, remaining limitations and the 13 December retest: <code>docs/analysis/e2e-retest.md</code>.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say: "These are the most important limitations I would address next; the handover records the rest." -->
+<section class="slide" data-title="Limitations">
+<div class="panel">
+<span class="chip" style="background:var(--coral)">what is left</span>
+<h2>What I would improve next.</h2>
+<div class="cards">
+<div class="card a"><b>Duplicate purchases</b><span>Already-accessible courses can still show Buy; a second order is possible.</span></div>
+<div class="card b"><b>Team management</b><span>Seat controls work, but are easy to miss below the lesson list.</span></div>
+<div class="card r"><b>Refund accuracy</b><span>A failed Stripe refund can still appear Refunded; manual follow-up is needed.</span></div>
+<div class="card g"><b>Real course content</b><span>The presenter is an animated placeholder, not a streamed video.</span></div>
+<div class="card"><b>Production readiness</b><span>Real email, payments, backups, monitoring and capacity planning remain.</span></div>
+<div class="card"><b>More failure testing</b><span>Rehearse agent recovery and end-to-end flows under outages.</span></div>
+</div>
+<details><summary>Go deeper: other recorded limitations</summary><div class="deep">
+<p>Some forms lose typed input after validation errors; agent questions have no deadline; duplicate approval requests need manual rejection; a department person can resume a paused agent; a 404 can appear blank; an agent repair may occur during a silent run. Offboarding an Admin revokes page-made MCP keys. See <code>docs/handover.md</code>, <code>docs/analysis/e2e-retest.md</code>, and the Reviews sections of specs #197–#199 and #206 for context and further limits.</p>
+<p>Login mail uses a Mailtrap sandbox, workflow mail uses Mailpit, Stripe is in test mode, and the VM is a single point of failure for agents and n8n. Actual production cost and sizing have not been measured.</p>
+</div></details>
+</div>
+</section>
+
+<!-- Say the title. Then: "Questions?" -->
+<section class="slide" data-title="End">
+<div class="panel">
+<h1>AI does the work.<br>Code keeps the rules.<br>A human keeps the money.</h1>
+<p class="lede" style="margin-top:34px;color:var(--ink);font-weight:800">Questions?</p>
+<details><summary>Go deeper: questions the teacher may ask</summary><div class="deep">
+<ul>
+<li><b>“Here's a feature, how would you build it?”</b> Run ADR 0001's eight questions. Money/data/security → C#; notify/schedule/outside → n8n; judgement on text → an agent with a narrow tool.</li>
+<li><b>“What if the agent goes rogue?”</b> Scoped tools, site-side checks, a human gate, pause and daily limits reduce risk; audit and case timelines help investigation. No single layer guarantees safety.</li>
+<li><b>“Why not let n8n run the agents?”</b> Agents need many tool calls, their own rules and keys per agent; n8n stays for mails and the chat.</li>
+<li><b>“Who can talk to the agents?”</b> Customers create tickets through the contact form and chat hand-off. Marieke can create tasks, add notes and answer agents' questions on cases.</li>
+<li><b>“How do you know the chatbot is safe?”</b> Test questions include injection and card numbers, with a code check after the model. The chat has no account lookup; tests and prompts cannot guarantee safety.</li>
+</ul>
+</div></details>
+</div>
+</section>
+</main>
+
+<nav style="display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(1120px,94vw);margin:14px auto 2.5vh" aria-label="Slide navigation">
+<style>
+nav button{border:2px solid var(--ink);background:var(--white);color:var(--ink);cursor:pointer;font:700 .8rem var(--display);min-width:44px;min-height:40px}
+nav button:hover,nav button:focus-visible,nav .dot.on{background:var(--apricot);outline:0}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dots{display:flex;gap:6px;flex-wrap:wrap}
+nav .dot{width:14px;height:14px;min-width:14px;min-height:14px;padding:0;border-radius:50%}
+.counter{color:var(--muted);font:600 .75rem var(--mono)}
+</style>
+<div class="ctl"><button id="prev" type="button" aria-label="Previous slide">&lt;</button><div class="dots" id="dots"></div><button id="next" type="button" aria-label="Next slide">&gt;</button></div>
+<span class="counter" id="counter">01 / 19</span>
+</nav>
+
+<script>
+{
+const slides=[...document.querySelectorAll('.slide')];
+const dots=document.querySelector('#dots');
+const counter=document.querySelector('#counter');
+const deck=document.querySelector('.deck');
+let cur=0;
+slides.forEach((s,i)=>{const d=document.createElement('button');d.className='dot';d.type='button';d.title=s.dataset.title;d.setAttribute('aria-label','Slide '+(i+1)+': '+s.dataset.title);d.addEventListener('click',()=>show(i));dots.append(d)});
+function show(i){
+  cur=(i+slides.length)%slides.length;
+  slides.forEach((s,j)=>s.classList.toggle('active',j===cur));
+  [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===cur));
+  counter.textContent=String(cur+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');
+  deck.scrollTop=0;
+  history.replaceState(null,'','#slide-'+(cur+1));
+}
+document.querySelector('#prev').addEventListener('click',()=>show(cur-1));
+document.querySelector('#next').addEventListener('click',()=>show(cur+1));
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('summary'))return;
+  if(e.key==='ArrowRight')show(cur+1);
+  if(e.key==='ArrowLeft')show(cur-1);
+});
+const n=Number(location.hash.replace('#slide-',''));
+show(Number.isInteger(n)&&n>0?n-1:0);
+}
+</script>
+</body>
+</html>

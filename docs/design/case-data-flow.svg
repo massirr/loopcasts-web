@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 930" role="img" aria-labelledby="title desc">
+  <title id="title">Level 1 data flow diagram: LoopCasts case workflow</title>
+  <desc id="desc">Customer, Hermes agents and Marieke exchange labelled data with four processes. A case store holds case details, requests, decisions and replies.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#16191e"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#16191e}.title{font-size:38px;font-weight:700}.subtitle{font-size:20px;fill:#59616b}.label{font-size:20px;font-weight:700}.small{font-size:17px}.flow{font-size:18px;font-weight:700;paint-order:stroke;stroke:#f8f9f6;stroke-width:7;stroke-linejoin:round}.line{fill:none;stroke:#16191e;stroke-width:3;marker-end:url(#arrow)}.entity{fill:#b0c9e2;stroke:#16191e;stroke-width:3}.process{fill:#a9d3a0;stroke:#16191e;stroke-width:3}.store{fill:#fff;stroke:#16191e;stroke-width:3}.shadow{fill:#16191e}
+    </style>
+  </defs>
+  <rect width="1600" height="930" fill="#f8f9f6"/>
+  <text x="60" y="67" class="title">How a case moves: Level 1 data flow</text>
+  <text x="60" y="102" class="subtitle">Scope: the website’s case workflow · arrows carry data, not timing or infrastructure</text>
+  <!-- external entities -->
+  <rect class="shadow" x="66" y="192" width="205" height="82"/><rect class="entity" x="60" y="186" width="205" height="82"/><text class="label" x="162" y="233" text-anchor="middle">Customer</text>
+  <rect class="shadow" x="689" y="161" width="230" height="82"/><rect class="entity" x="683" y="155" width="230" height="82"/><text class="label" x="798" y="191" text-anchor="middle">Hermes agents</text><text class="small" x="798" y="216" text-anchor="middle">external to the website</text>
+  <rect class="shadow" x="1329" y="192" width="205" height="82"/><rect class="entity" x="1323" y="186" width="205" height="82"/><text class="label" x="1425" y="233" text-anchor="middle">Marieke</text>
+  <!-- processes -->
+  <rect class="shadow" x="176" y="383" width="255" height="108" rx="25"/><rect class="process" x="170" y="377" width="255" height="108" rx="25"/><text class="label" x="297" y="419" text-anchor="middle">1.0 Record</text><text class="label" x="297" y="446" text-anchor="middle">customer request</text>
+  <rect class="shadow" x="512" y="383" width="255" height="108" rx="25"/><rect class="process" x="506" y="377" width="255" height="108" rx="25"/><text class="label" x="633" y="419" text-anchor="middle">2.0 Route and</text><text class="label" x="633" y="446" text-anchor="middle">work a case</text>
+  <rect class="shadow" x="849" y="383" width="255" height="108" rx="25"/><rect class="process" x="843" y="377" width="255" height="108" rx="25"/><text class="label" x="970" y="419" text-anchor="middle">3.0 Review</text><text class="label" x="970" y="446" text-anchor="middle">decision request</text>
+  <rect class="shadow" x="1186" y="383" width="255" height="108" rx="25"/><rect class="process" x="1180" y="377" width="255" height="108" rx="25"/><text class="label" x="1307" y="419" text-anchor="middle">4.0 Record and</text><text class="label" x="1307" y="446" text-anchor="middle">send reply</text>
+  <!-- case store (open-ended data-store symbol) -->
+  <rect x="445" y="727" width="710" height="84" fill="#fff"/><path class="store" d="M445 727 H1155 M445 811 H1155" fill="none"/><text class="label" x="800" y="763" text-anchor="middle">D1 · Case records</text><text class="small" x="800" y="790" text-anchor="middle">Cases, timeline, requests and replies · stored in the website database</text>
+  <!-- arrows: all paths touch a process, with individually labelled data -->
+  <path class="line" d="M162 268 V322 H250 V373"/><text class="flow" x="98" y="306">ticket</text>
+  <path class="line" d="M425 421 H502"/><text class="flow" x="464" y="402" text-anchor="middle">case</text>
+  <path class="line" d="M761 421 H839"/><text class="flow" x="800" y="402" text-anchor="middle">request</text>
+  <path class="line" d="M1098 421 H1176"/><text class="flow" x="1139" y="402" text-anchor="middle">decision</text>
+  <path class="line" d="M730 237 V300 H575 V373"/><text class="flow" x="600" y="285">case update</text>
+  <path class="line" d="M691 377 V328 H824 V241"/><text class="flow" x="724" y="319">case details</text>
+  <path class="line" d="M874 241 V303 H1233 V373"/><text class="flow" x="1015" y="293">reply details</text>
+  <path class="line" d="M1027 377 V345 H1375 V272"/><text class="flow" x="1117" y="335">approval request</text>
+  <path class="line" d="M1478 268 V320 H1057 V373"/><text class="flow" x="1298" y="310">decision</text>
+  <path class="line" d="M1307 485 V610 H95 V272"/><text class="flow" x="130" y="591">reply</text>
+  <path class="line" d="M297 485 V674 H535 V723"/><text class="flow" x="310" y="660">new case</text>
+  <path class="line" d="M633 485 V723"/><text class="flow" x="645" y="570">case updates</text>
+  <path class="line" d="M712 723 V496"/><text class="flow" x="724" y="650">case details</text>
+  <path class="line" d="M970 485 V723"/><text class="flow" x="982" y="620">decision record</text>
+  <path class="line" d="M1245 485 V694 H1084 V723"/><text class="flow" x="1108" y="684">reply record</text>
+  <!-- legend -->
+  <rect x="60" y="859" width="34" height="26" class="entity"/><text x="104" y="879" class="small">External entity</text>
+  <rect x="280" y="859" width="48" height="26" rx="8" class="process"/><text x="340" y="879" class="small">Process</text>
+  <path d="M500 859 H553 M500 885 H553" stroke="#16191e" stroke-width="3"/><text x="564" y="879" class="small">Data store</text>
+  <path d="M720 872 H775" class="line"/><text x="787" y="879" class="small">Labelled data flow</text>
+</svg>
