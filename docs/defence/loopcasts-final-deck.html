@@ -523,18 +523,18 @@ dotnet ef migrations add AddCaseTimeline</pre>
 </div>
 </section>
 
-<!-- Say: "Building cost time, not money. Running it costs almost nothing, except the VM, which I already had." -->
+<!-- Say: "The handbook lets me estimate the old workload, but I have not measured the actual time or money saved." -->
 <section class="slide" data-title="Cost">
 <div class="panel">
 <span class="chip" style="background:var(--apricot)">cost · evidence</span>
-<h2>Prototype measurements, not a production quote.</h2>
+<h2>Before and after: what can we measure?</h2>
 <div class="cards">
-<div class="card g"><b>Website</b><span>F1: 19 CPU-min in one measured day</span></div>
-<div class="card a"><b>Refund case</b><span>$0.015 estimated from recorded token usage</span></div>
-<div class="card b"><b>Course case</b><span>$0.022 estimated from recorded token usage</span></div>
-<div class="card r"><b>Shared VM</b><span>Actual cost: Azure Cost Management</span></div>
+<div class="card a"><b>Before: 13–14 hours/week</b><span>Illustrative old manual workload, not measured time saved.</span></div>
+<div class="card b"><b>Before: €9/month</b><span>Shared hosting, domain and mailboxes; not equivalent to the prototype.</span></div>
+<div class="card g"><b>Prototype: $0.015–$0.022/case</b><span>Historical model-use estimate for two cases, not a bill.</span></div>
+<div class="card r"><b>Net saving: not yet known</b><span>Actual time saved, staff costs and full running costs need measuring.</span></div>
 </div>
-<p class="note">10 December test · model estimates use recorded rates; subscription cost is separate. Empty inbox checks do not call the model.</p>
+<p class="note">At an assumed €30/hour, the old workload represents €391–€423/week only if all of it is eliminated; that has not been demonstrated.</p>
 <details><summary>Go deeper: what the measurements mean</summary><div class="deep">
 <p>Refund: 135,621 input and 3,557 output tokens in four runs. Course: 199,561 input and 4,771 output tokens in four runs. The project recorded $0.10 / $0.50 per million input/output tokens as its basis; this is a historical calculation, not a current price or per-case invoice. Hermes used a subscription login.</p>
 <p>F1 used 19 of its 60 CPU-minutes in 24 hours; the shared VM used 1.3 of 7.9 GB memory in the sample. Mailpit captures test mail; Mailtrap is a sandbox. Check the actual VM invoice, Groq plan, API pricing and current mail quotas before quoting operating costs.</p>
