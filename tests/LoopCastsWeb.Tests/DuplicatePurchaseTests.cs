@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LoopCastsWeb.Tests;
 
-/// Duplicate purchases (spec docs/specs/0-duplicate-purchases.md): a course you can already watch shows "Watch lessons"
+/// #210 duplicate purchases (spec docs/specs/done/210-duplicate-purchases.md): a course you can already watch shows "Watch lessons"
 /// instead of Buy, and the server refuses a second single-course order for it, with a text that names no owner.
 public class DuplicatePurchaseTests
 {

@@ -1,4 +1,4 @@
-# Customer can't buy a course they can already watch  (#? — issue not created yet)
+# Customer can't buy a course they can already watch  (#210)
 Status: done · Area: orders · Tests: full suite
 
 ## Goal
@@ -38,7 +38,7 @@ As a customer, I want "Watch lessons" instead of "Buy" for a course I can alread
 
 ## Notes
 - Decisions by Koze (16/12): Watch link (not a label); guests refused with neutral text; single courses only;
-  create a user-story issue (GitHub refused it from the cloud session → Koze creates it, spec gets the number).
+  created as a user-story issue (#210).
 - Owned course without lessons yet: "In your courses. Lessons coming soon." instead of a Watch link (would 404).
 - Source: defence deck, "Limitations" slide.
 - Tests: `DuplicatePurchaseTests` (12 tests, 2 on the real app via `AppHost`); `UiPassTests`, `AdminCoursesTests`

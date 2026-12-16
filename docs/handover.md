@@ -28,7 +28,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   = `docs/analysis/e2e-retest.md`, with the live retest of 13/12 (timings). ADR 0010: one agent system (#196: the C#
   checks only open cases), talking to agents through cases (#197), department people (#199, `Cases.MaySpeak`), a
   department = a PR (hermes/README.md). ADR 0011: MCP keys on Admin › Connections (#198). Next: **#166**.
-- **Duplicate purchases** (16/12, `docs/specs/done/0-duplicate-purchases.md`): a course the login can watch shows
+- **Duplicate purchases** (16/12, `docs/specs/done/210-duplicate-purchases.md`): a course the login can watch shows
   "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it (`CustomerData.OpenCoursesAsync`).
 
 ## Roadmap now: #168: all done up to **#166** (docs/orchestration.md, demo script, cost table, automating-a-company.md;
@@ -36,7 +36,7 @@ demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + tes
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Create the issue "Customer can't buy a course they can already watch", rename the spec to its number, open the PR.
+- Review and merge the PR for #210 (branch `koze/clever-keller-h7m6le`).
 - Next deck limitations: blank 404 (no `UseStatusCodePages`), team section below the lessons on /My, a failed Stripe
   refund shown Refunded (#188). Optional: rate-limit POST /Order. Defence prep steps: git history of this file.
 
