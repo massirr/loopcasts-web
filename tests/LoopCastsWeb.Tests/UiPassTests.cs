@@ -27,7 +27,7 @@ public class UiPassTests
 
         async Task<(List<string> Titles, int Live)> Load(string? q, string? level)
         {
-            var page = new LoopCastsWeb.Pages.CoursesModel(Db) { Q = q, Level = level,
+            var page = new LoopCastsWeb.Pages.CoursesModel(Db, _sp.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>()) { Q = q, Level = level,
                 PageContext = new PageContext { ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) } };
             await page.OnGetAsync();
             return (page.Courses.Select(c => c.Title).ToList(), page.Live);
@@ -50,10 +50,10 @@ public class UiPassTests
             new Video { CourseId = live.Id, Title = "Still being made", Position = 3, Status = VideoStatus.BeingGenerated });
         await Db.SaveChangesAsync();
 
-        var page = new LoopCastsWeb.Pages.CourseModel(Db);
+        var page = new LoopCastsWeb.Pages.CourseModel(Db, _sp.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>());
         Assert.IsType<PageResult>(await page.OnGetAsync(live.Id));
         Assert.Equal(["Welcome", "Your first workflow"], page.Lessons.Select(v => v.Title));
-        Assert.IsType<NotFoundResult>(await new LoopCastsWeb.Pages.CourseModel(Db).OnGetAsync(draft.Id));
+        Assert.IsType<NotFoundResult>(await new LoopCastsWeb.Pages.CourseModel(Db, _sp.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>()).OnGetAsync(draft.Id));
     }
 
     [Fact]   // criterion 3: Invoices & accounts shows the first 50 of each list and says how many there are

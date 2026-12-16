@@ -1,5 +1,7 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace LoopCastsWeb.Services;
@@ -102,6 +104,24 @@ public static class CustomerData
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return (await SubscriptionsAsync(db, email)).Any(s => s.Opens(courseId, today));
     }
+
+    /// Duplicate purchases: of these courses, the ones this e-mail may watch today (the same Opens rule as /Lesson and
+    /// CanWatchAsync), each with whether it has lessons yet (a Watch link would end on 404 without one). Read by
+    /// _CourseCard: an open course shows "Watch lessons" instead of Buy. No e-mail → empty.
+    public static async Task<Dictionary<int, bool>> OpenCoursesAsync(AppDbContext db, string? email, IEnumerable<int> courseIds)
+    {
+        if (string.IsNullOrEmpty(email)) return [];
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var subscriptions = await SubscriptionsAsync(db, email);
+        var open = courseIds.Distinct().Where(id => subscriptions.Any(s => s.Opens(id, today))).ToList();
+        if (open.Count == 0) return [];
+        var withLessons = await db.Videos.Where(v => open.Contains(v.CourseId)).Select(v => v.CourseId).Distinct().ToListAsync();
+        return open.ToDictionary(id => id, withLessons.Contains);
+    }
+
+    /// The e-mail of the logged-in user, or null for a visitor.
+    public static async Task<string?> LoginEmailAsync(ClaimsPrincipal? user, UserManager<IdentityUser> users) =>
+        user?.Identity?.IsAuthenticated == true ? (await users.GetUserAsync(user))?.Email : null;
 
     /// Invoices by the e-mail of the order that was paid (the buyer).
     public static Task<List<Invoice>> InvoicesAsync(AppDbContext db, string email)

@@ -1,6 +1,7 @@
 using LoopCastsWeb.Data;
 using LoopCastsWeb.Models;
 using LoopCastsWeb.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,15 @@ namespace LoopCastsWeb.Pages;
 public class CoursesModel : PageModel
 {
     private readonly AppDbContext _db;
+    private readonly UserManager<IdentityUser> _users;
 
-    // Dependency injection: ASP.NET sees that this page needs an AppDbContext
-    // and passes the one we registered in Program.cs.
-    public CoursesModel(AppDbContext db) => _db = db;
+    // Dependency injection: ASP.NET sees that this page needs an AppDbContext (and the logins)
+    // and passes the ones we registered in Program.cs.
+    public CoursesModel(AppDbContext db, UserManager<IdentityUser> users)
+    {
+        _db = db;
+        _users = users;
+    }
 
     public List<Course> Courses { get; set; } = [];
     public int Live { get; set; }
@@ -44,5 +50,7 @@ public class CoursesModel : PageModel
             .ToList();
         // "Recorded by …" only when there is more than one instructor (loopcasts-ui §6); read by _CourseCard
         ViewData["ManyInstructors"] = live.Select(c => c.Instructor).Distinct().Count() > 1;
+        // Duplicate purchases: courses this login can already watch show "Watch lessons" instead of Buy (_CourseCard)
+        ViewData["OpenCourses"] = await CustomerData.OpenCoursesAsync(_db, await CustomerData.LoginEmailAsync(User, _users), Courses.Select(c => c.Id));
     }
 }

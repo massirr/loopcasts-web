@@ -33,6 +33,9 @@ public class OrderModel : PageModel
     // #72: course id → price, computed here (server) so the summary script only displays it
     public Dictionary<string, CoursePrice> CoursePrices { get; set; } = [];
     public record CoursePrice(decimal Excl, decimal Incl);
+    // Duplicate purchases: a guest gets a text that names no owner; a logged-in customer only learns about their own access
+    public const string DuplicateMessage = "We can't take an order for this course with this e-mail. Log in to see your courses.";
+    public const string AlreadyYoursMessage = "You can already watch this course. Find it under My courses.";
     public string? AccountEmail { get; set; }    // logged in: the order goes to this login, no e-mail field (#56)
 
     // Dropdown items for the country field (a fixed list instead of free text)
@@ -99,6 +102,12 @@ public class OrderModel : PageModel
         Order.Email = Order.Email?.Trim() ?? "";
         if (ModelState.GetFieldValidationState("Order.Email") == ModelValidationState.Valid && !Input.IsEmail(Order.Email))
             ModelState.AddModelError("Order.Email", "Enter an e-mail address like name@company.com.");
+
+        // Duplicate purchases: never a second order for a course this e-mail can already watch (also a guest or a
+        // hand-made POST). Neutral text: it must not tell a stranger which e-mail owns which course.
+        if (course is not null && ModelState.GetFieldValidationState("Order.Email") != ModelValidationState.Invalid
+            && await CustomerData.CanWatchAsync(_db, Order.Email, course.Id))
+            ModelState.AddModelError("Order.CourseId", AccountEmail is null ? DuplicateMessage : AlreadyYoursMessage);
 
         if (SelectedPlan.CompanyOnly)
             Order.IsCompany = true;                      // team licence is always a company, whatever the browser sent

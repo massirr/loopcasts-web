@@ -18,11 +18,26 @@
                 @if (c.DurationText is string duration) { <span>@duration</span> }
             </p>
             <div class="row">
-                @if (single is not null)
+                @if (Model.Open is bool hasLessons)
+                {
+                    @* Duplicate purchases: you can already watch it, so no Buy *@
+                    if (hasLessons)
+                    {
+                        <a class="btn-sign" asp-page="/Lesson" asp-route-courseId="@c.Id">Watch lessons</a>
+                    }
+                    else
+                    {
+                        <p class="muted">In your courses. Lessons coming soon.</p>
+                    }
+                }
+                else if (single is not null)
                 {
                     <a class="btn-sign" asp-page="/Order" asp-route-plan="single" asp-route-course="@c.Id">Buy for @($"€{VatCalculator.ConsumerPrice(Plans.SingleCoursePrice(c.Level)):0.00}") incl. VAT</a>
                 }
-                <a asp-page="/Pricing">Or every course with a plan</a>
+                @if (Model.Open is null)
+                {
+                    <a asp-page="/Pricing">Or every course with a plan</a>
+                }
             </div>
         </div>
     </div>
@@ -31,7 +46,7 @@
         <h2 id="inside-title">What's inside</h2>
         @if (Model.Lessons.Count == 0)
         {
-            <p>We're recording the lessons of this course now. Buy it today and you can watch each one as soon as it's ready.</p>
+            <p>We're recording the lessons of this course now. @(Model.Open is null ? "Buy it today and you" : "You") can watch each one as soon as it's ready.</p>
         }
         else
         {
