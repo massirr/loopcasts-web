@@ -481,8 +481,13 @@ public class Approvals
         var ok = false;
         try { ok = await services.GetRequiredService<StripeService>().RefundAsync(order); }
         catch (Exception ex) { services.GetRequiredService<ILogger<Approvals>>().LogError(ex, "Proposal {Id}: the Stripe refund failed", p.Id); }
+        // #214: the order itself says so (State "Refund failed"), not only this audit line; Admin › Orders retries it
+        // (tracked, not ExecuteUpdate: an order this context already tracks must not keep a stale value)
+        var tracked = (await db.Orders.FindAsync(order.Id))!;
+        tracked.RefundFailedAt = ok ? null : DateTime.UtcNow;
+        await db.SaveChangesAsync();
         await Audit.WriteAsync(db, "system", ok ? "stripe.refund" : "proposal.failed", ok ? $"order {order.Id}" : Ref(p),
-            ok ? "Refunded at Stripe." : "Approved and marked refunded, but Stripe didn't refund it: refund it in the Stripe dashboard.");
+            ok ? "Refunded at Stripe." : "Approved, but Stripe didn't refund it: Admin › Orders › Refund failed (try again, or refund it in the Stripe dashboard).");
     }
 
     // ---- case.promise (#159, the gate): target = the case id, payload = what the agent may tell the customer ----

@@ -30,15 +30,15 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   department = a PR (hermes/README.md). ADR 0011: MCP keys on Admin › Connections (#198). Next: **#166**.
 - **Duplicate purchases** (16/12, `docs/specs/done/210-duplicate-purchases.md`): a course the login can watch shows
   "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it. #212: friendly 404. #213: team under plans.
+  #214: a refund Stripe refused = "Refund failed" + retry on Admin › Orders (`Order.RefundFailedAt`).
 
 ## Roadmap now: #168: all done up to **#166** (docs/orchestration.md, demo script, cost table, automating-a-company.md;
 demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + test; admin page = PageDepartments +
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Review and merge the PR for #210 (branch `koze/clever-keller-h7m6le`).
-- Next deck limitations: a failed Stripe
-  refund shown Refunded (#188). Optional: rate-limit POST /Order. Defence prep steps: git history of this file.
+- Review and merge PR #211 (#210, #212, #213, #214; branch `koze/clever-keller-h7m6le`).
+- Deck limitations left: real course video, production readiness, failure testing. Optional: rate-limit POST /Order.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - Koze: Hermes uses the Claude Code login (OAuth, no per-key cap): a hard cap = an Anthropic API key with a monthly

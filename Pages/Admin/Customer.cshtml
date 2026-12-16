@@ -20,7 +20,7 @@
     <dl class="facts">
         <dt>Status</dt>
         <dd>@if (c.Disabled) { <span class="status status-off">Disabled</span> } else { <span class="status status-ok">Active</span> }</dd>
-        <dt>Orders</dt><dd>@c.Orders.Count, @c.Orders.Count(o => o.State == LoopCastsWeb.Models.Order.Paid) paid@(c.Orders.Count(o => o.RefundedAt is not null) is > 0 and var r ? $", {r} refunded" : "")</dd>
+        <dt>Orders</dt><dd>@c.Orders.Count, @c.Orders.Count(o => o.State == LoopCastsWeb.Models.Order.Paid) paid@(c.Orders.Count(o => o.State == LoopCastsWeb.Models.Order.Refunded) is > 0 and var r ? $", {r} refunded" : "")@(c.Orders.Count(o => o.State == LoopCastsWeb.Models.Order.RefundFailed) is > 0 and var f ? $", {f} refund failed" : "")</dd>
         <dt>Accounts</dt><dd>@c.Accounts.Count(a => a.IsActive) active of @c.Accounts.Count</dd>
     </dl>
 

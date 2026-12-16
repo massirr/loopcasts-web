@@ -19,11 +19,12 @@ public static class CustomerData
     public const int EndingDays = 30;
 
     /// #188: when the order behind each of these invoices was refunded (orderId → refund time, UTC). The invoice stays
-    /// (an invoice number is never deleted); every list shows it as Refunded.
+    /// (an invoice number is never deleted); every list shows it as Refunded. #214: not while Stripe refused the refund
+    /// (RefundFailedAt): the money hasn't gone back, so no invoice says "Refunded" yet.
     public static async Task<Dictionary<int, DateTime>> RefundsAsync(AppDbContext db, IEnumerable<Invoice> invoices)
     {
         var ids = invoices.Select(i => i.OrderId).Distinct().ToList();
-        return await db.Orders.AsNoTracking().Where(o => ids.Contains(o.Id) && o.RefundedAt != null)
+        return await db.Orders.AsNoTracking().Where(o => ids.Contains(o.Id) && o.RefundedAt != null && o.RefundFailedAt == null)
             .ToDictionaryAsync(o => o.Id, o => o.RefundedAt!.Value);
     }
 

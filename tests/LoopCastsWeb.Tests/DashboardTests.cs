@@ -163,7 +163,7 @@ public class DashboardTests
 
         async Task<List<string>> Names(string? q, string? status)
         {
-            var page = new OrdersModel(Db, _sp.GetRequiredService<PaymentService>()) { Q = q, Status = status };
+            var page = new OrdersModel(Db, _sp.GetRequiredService<PaymentService>(), _sp.GetRequiredService<StripeService>()) { Q = q, Status = status };
             await page.OnGetAsync();
             return page.Orders.Select(o => o.Name).Order().ToList();
         }

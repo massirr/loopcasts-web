@@ -297,7 +297,8 @@ public static class McpTools
         var email = orders[0].Email;
         var today = Dashboard.Today(DateTime.UtcNow);
         var lines = orders.Select(o => $"Order {o.Id}: {o.ProductName}, {Finance.Money(StripeService.Total(o))} incl. VAT, "
-            + (o.RefundedAt is { } r ? $"refunded {r:dd/MM/yyyy}" : o.IsPaid ? $"paid {o.PaidAt:dd/MM/yyyy}" : "not paid")
+            + (o.RefundedAt is { } r ? (o.RefundFailedAt is null ? $"refunded {r:dd/MM/yyyy}"   // #214: never "refunded" while Stripe refused it
+                : $"refund approved {r:dd/MM/yyyy} but Stripe didn't send the money back yet (Finance follows up)") : o.IsPaid ? $"paid {o.PaidAt:dd/MM/yyyy}" : "not paid")
             + (o.PaymentId is null ? "" : ", paid with Stripe")).ToList();
         lines.AddRange((await CustomerData.InvoicesAsync(db, email)).Take(10).Select(i => $"Invoice {i.Number} of {i.IssuedOn:dd/MM/yyyy}: {Finance.Money(i.Total)}"));
         lines.AddRange((await CustomerData.SubscriptionsAsync(db, email)).Select(s => $"Plan {s.PlanName}: "
