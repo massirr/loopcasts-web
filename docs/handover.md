@@ -28,26 +28,17 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   = `docs/analysis/e2e-retest.md`, with the live retest of 13/12 (timings). ADR 0010: one agent system (#196: the C#
   checks only open cases), talking to agents through cases (#197), department people (#199, `Cases.MaySpeak`), a
   department = a PR (hermes/README.md). ADR 0011: MCP keys on Admin › Connections (#198). Next: **#166**.
-- **Duplicate purchases** (16/12, spec `docs/specs/done/0-duplicate-purchases.md`, issue not created yet): a course
-  the login can watch shows "Watch lessons" / "In your courses. Lessons coming soon." instead of Buy (/, /Courses,
-  /Courses/{id}); POST /Order refuses it (`CustomerData.OpenCoursesAsync` + `CanWatchAsync`). 771 tests green.
-  **Not pushed:** the cloud session had no GitHub write access; commits sit on `koze/clever-keller-h7m6le`.
+- **Duplicate purchases** (16/12, `docs/specs/done/0-duplicate-purchases.md`): a course the login can watch shows
+  "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it (`CustomerData.OpenCoursesAsync`).
 
 ## Roadmap now: #168: all done up to **#166** (docs/orchestration.md, demo script, cost table, automating-a-company.md;
 demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + test; admin page = PageDepartments +
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Create the issue "Customer can't buy a course they can already watch" (label user-story), rename
-  `docs/specs/done/0-duplicate-purchases.md` to its number, push `koze/clever-keller-h7m6le`, open the PR (`Closes #n`).
-- Next limitations from the deck: a blank 404 (no `UseStatusCodePages`), the team section below the lessons on /My,
-  a failed Stripe refund still shown Refunded (#188 Left). Optional: rate-limit POST /Order (duplicate-purchase oracle).
-
-## Koze's steps before the defence (16/12)
-- Start the VM (`az vm start -g RG-HERMES -n hermes-vm`): agents and n8n run only while it is on (off 22:00 UTC).
-- People › Lotte › New setup link → set her password → log in as Lotte → open `/Admin/Case/71` (Finance) → 404.
-- Claude Desktop: Admin › Connections → a `content` key → Add custom connector, Request headers
-  `authorization: Bearer <key>` (beta; else `mcp-remote`, docs/mcp.md). The old Azure `content` key is revoked.
+- Create the issue "Customer can't buy a course they can already watch", rename the spec to its number, open the PR.
+- Next deck limitations: blank 404 (no `UseStatusCodePages`), team section below the lessons on /My, a failed Stripe
+  refund shown Refunded (#188). Optional: rate-limit POST /Order. Defence prep steps: git history of this file.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - Koze: Hermes uses the Claude Code login (OAuth, no per-key cap): a hard cap = an Anthropic API key with a monthly
