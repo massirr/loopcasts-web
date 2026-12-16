@@ -29,7 +29,7 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   checks only open cases), talking to agents through cases (#197), department people (#199, `Cases.MaySpeak`), a
   department = a PR (hermes/README.md). ADR 0011: MCP keys on Admin › Connections (#198). Next: **#166**.
 - **Duplicate purchases** (16/12, `docs/specs/done/210-duplicate-purchases.md`): a course the login can watch shows
-  "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it. #212: friendly 404 (`Pages/Status`).
+  "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it. #212: friendly 404. #213: team under plans.
 
 ## Roadmap now: #168: all done up to **#166** (docs/orchestration.md, demo script, cost table, automating-a-company.md;
 demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + test; admin page = PageDepartments +
@@ -37,7 +37,7 @@ Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `s
 
 ## Koze's next steps
 - Review and merge the PR for #210 (branch `koze/clever-keller-h7m6le`).
-- Next deck limitations: team section below the lessons on /My, a failed Stripe
+- Next deck limitations: a failed Stripe
   refund shown Refunded (#188). Optional: rate-limit POST /Order. Defence prep steps: git history of this file.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
