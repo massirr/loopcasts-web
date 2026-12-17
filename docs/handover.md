@@ -1,6 +1,6 @@
 # Handover: current state
 
-Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **16/12/2026**.
+Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/architecture.md`. Updated **17/12/2026**.
 
 ## Current state
 - Repository: `massirr/loopcasts-web`, default branch `main`, public. `main` protected (PR + green `build-test`).
@@ -30,14 +30,15 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
   department = a PR (hermes/README.md). ADR 0011: MCP keys on Admin › Connections (#198). Next: **#166**.
 - **Duplicate purchases** (16/12, `docs/specs/done/210-duplicate-purchases.md`): a course the login can watch shows
   "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it. #212: friendly 404. #213: team under plans.
-  #214: a refund Stripe refused = "Refund failed" + retry on Admin › Orders (`Order.RefundFailedAt`).
+  #214: a refund Stripe refused = "Refund failed" + retry on Admin › Orders (`Order.RefundFailedAt`). #215: step
+  texts as structured blocks (`Services/StepText.cs` + `_StepText`), Copy buttons with room. #217: richer footer.
 
 ## Roadmap now: #168: all done up to **#166** (docs/orchestration.md, demo script, cost table, automating-a-company.md;
 demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + test; admin page = PageDepartments +
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Review and merge PR #211 (#210, #212, #213, #214; branch `koze/clever-keller-h7m6le`).
+- Review and merge PR #216 (#215 + #217, branch `koze/clever-keller-h7m6le`); PR #211 is merged.
 - Deck limitations left: real course video, production readiness, failure testing. Optional: rate-limit POST /Order.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
@@ -52,8 +53,8 @@ Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `s
 - `Course.Price` unused: Koze confirms #68, #62. #163 Left: a finding that stays true = a new IT case each day;
   simulated subscribers count until Simulation › Remove. #162/#165/#197-#199/#206 Left: their specs (Reviews).
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
-  note; check-ins in memory. #187 Left: spelled-out numbers without a currency word pass the safety net. #188: a
-  failed Stripe refund leaves the order Refunded + an audit line (refund it in the Stripe dashboard); no credit note.
+  note; check-ins in memory. #187 Left: spelled-out numbers without a currency word pass the safety net. #188/#214: a
+  failed Stripe refund = "Refund failed" (retry or mark done on Admin › Orders); no credit note.
 - #164 Left: `recent_questions` cut at ~20; FAQ newest 30 (#186). #196: old overrides unread.
 
 **Team (handbook):** Marieke De Smet (Admin), Lotte (Support), Pieter (Content), Yasmine (Marketing), Tom (IT).

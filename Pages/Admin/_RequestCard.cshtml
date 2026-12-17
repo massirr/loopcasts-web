@@ -23,7 +23,7 @@
         <dt>From</dt><dd>@p.ProposedBy</dd>
         <dt>Proposed</dt><dd>@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc), Dashboard.Brussels).ToString("dd/MM/yyyy HH:mm")</dd>
     </dl>
-    <p>@p.Reason</p>
+    <partial name="_StepText" model="p.Reason" />
     @if (action?.Preview?.Invoke(p) is { } preview)
     {
         <blockquote class="preview wrap-any">@preview</blockquote>

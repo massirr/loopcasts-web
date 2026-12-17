@@ -35,7 +35,7 @@
                 {
                     <article class="card stack" id="question" aria-labelledby="question-title">
                         <h3 id="question-title">Question from @Cases.ActorName(q.Actor)</h3>
-                        <p class="wrap-any">@q.Text</p>
+                        <partial name="_StepText" model="q.Text" />
                         <p class="small muted">Asked @Cases.Time(q.At). The first answer counts: it goes back to the agent on this case.</p>
                         <form method="post" asp-page-handler="Answer" asp-route-id="@c.Id" asp-route-question="@q.Id" class="card-foot stack">
                             <div class="field">
@@ -66,7 +66,7 @@
         <ol class="timeline">
             @foreach (var e in c.Events)
             {
-                <li>
+                <li class="@(Cases.Agent(e.Actor) is null && e.Actor != Cases.Site ? "timeline-person" : null)">
                     <p class="timeline-head"><span class="num">@Cases.Time(e.At)</span>
                         @if (Cases.Agent(e.Actor) is { } agent && Cases.MaySpeak(User, agent.Department))   @* #199: a link only to an agent page you may open *@
                         {
@@ -74,10 +74,10 @@
                         }
                         else
                         {
-                            <span>@Cases.ActorName(e.Actor)</span>
+                            <span class="timeline-actor">@Cases.ActorName(e.Actor)</span>
                         }
-                        <strong>@e.Kind</strong></p>
-                    <p class="wrap-any">@e.Text</p>
+                        <span class="timeline-kind">@e.Kind</span></p>
+                    <partial name="_StepText" model="e.Text" />
                 </li>
             }
         </ol>
