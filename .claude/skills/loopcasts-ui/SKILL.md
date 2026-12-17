@@ -65,6 +65,13 @@ Light theme only for now. Never put a level colour on a button or nav.
   → meta line (level word in its level colour, darkened for contrast) → "Recorded by {Instructor}" with initials avatar. Same order on every card.
 - **Workflow thumbnail** (the signature, see §5).
 - **Person chip:** 20–28px circle, `--enamel` fill, white initials. Used for instructors and support.
+- **Footer (#217, #218):** at the bottom of the window on short pages (body flex column, `100dvh`), never sticky
+  over content. **Full** on pages where a visitor browses (home, courses, course, pricing, contact, privacy, 404,
+  order thanks, My): 2px workflow edge on top (outline node → filled end node), brand + slogan + one line, "Courses"
+  (all + levels in level colour) and "Help" link groups, newsletter, then the bar. About 280px tall on desktop; on a
+  phone one column, links two side by side, 32px tap rows. **Compact** (only the bar) on pages with one job:
+  Order, Pay, Lesson, Invoice, login/account pages, admin (`Pages/Shared/Footer.cs`, a new page = decide there).
+  The bar always: © year + company, address and VAT number when `Seller:*` is set, Privacy (compact), support line.
 - **Support line** (footer): "Questions? Mail support@…" with the address as plain, selectable text.
 - **Level:** the word (Beginner / Intermediate / Advanced) in bold, coloured with a darkened level tone (`#2e7a5e`, `#8a5d0c`, `#b23e2b`) for 4.5:1 contrast.
 - **Forms:** labels above inputs, 1px `--line` border, 6px radius, focus = 2px `--enamel` outline with 2px offset.

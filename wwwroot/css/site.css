@@ -23,7 +23,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }   /* #213: an anchor jump lands below the sticky nav */
 body {
-  margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+  margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;   /* short page: footer at the bottom */
   background: var(--canvas); color: var(--ink); font: 16px/1.55 var(--font-body);
 }
 /* dot grid fixed to the window, fading out from 30% to 75% of its height: forms and tables sit on plain canvas (§1) */
@@ -448,8 +448,8 @@ input[readonly] { background: var(--thumb); }
 .footer-slogan { font: 800 1.25rem/1.25 var(--font-display); color: var(--ink); text-wrap: balance; }
 .footer-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-width: 0; }
 .footer-links > div { display: grid; gap: 12px; align-content: start; }
-.footer-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.footer-links a { text-decoration: none; }
+.footer-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.footer-links a { text-decoration: none; display: inline-block; padding-block: 4px; }   /* a 32px row: easy to tap */
 .footer-links a:not(.lvl) { color: var(--ink); }
 .footer-links a:hover { text-decoration: underline; }
 .footer-links a:not(.lvl):hover { color: var(--enamel); }
@@ -462,7 +462,9 @@ input[readonly] { background: var(--thumb); }
 .footer > .footer-bar:first-child { border-top: 0; }   /* admin: the bar alone */
 body:has(#n8n-chat) .footer-bar { padding-right: calc(var(--gutter) + 80px); }   /* room for the round chat button */
 @media (max-width: 960px) { .footer-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .footer-brand { grid-column: 1 / -1; } }
-@media (max-width: 720px) { .footer-main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 32px 24px; } }
+@media (max-width: 720px) { .footer-main { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 32px 24px; } }
+/* a phone: the nav already shows the logo, so the slogan carries the brand; the footer stays under one screen */
+@media (max-width: 480px) { .footer-brand .logo { display: none; } .footer-brand { gap: 8px; } }
 
 /* running text in a card (privacy) */
 .prose { max-width: 65ch; }

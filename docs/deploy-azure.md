@@ -26,6 +26,11 @@ az webapp config appsettings set -g $RG -n $APP --settings \
   "Smtp__Host=sandbox.smtp.mailtrap.io" "Smtp__Port=2525" "Smtp__From=LoopCasts <support@loopcasts.example>" \
   "Smtp__User=<from Mailtrap>" "Smtp__Password=<from Mailtrap>"
 
+# Company details (#218): shown in the footer bar and on invoices. Public data, not secrets. LoopCasts is fictional:
+# keep these clearly made up (BE0000000000 fails the VAT check digits, so it can never be a real company's number).
+az webapp config appsettings set -g $RG -n $APP --settings \
+  "Seller__Address=Voorbeeldstraat 1, 9000 Gent, Belgium" "Seller__VatNumber=BE0000000000"
+
 # GitHub Actions deploy (publish profile needs basic-auth publishing enabled)
 az resource update -g $RG --namespace Microsoft.Web --resource-type basicPublishingCredentialsPolicies \
   --parent sites/$APP -n scm --set properties.allow=true
