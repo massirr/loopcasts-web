@@ -36,4 +36,37 @@ public class FooterTests : IDisposable
         Assert.Contains("href=\"/Privacy\"", footer);
         Assert.Contains("Questions?", footer);
     }
+
+    [Fact]   // the bar carries the company details once they are configured (EU e-commerce rules)
+    public async Task Bar_ShowsAddressAndVat_WhenConfigured()
+    {
+        _app.Settings["Seller:Address"] = "Veldstraat 1, 9000 Gent";
+        _app.Settings["Seller:VatNumber"] = "BE0123456789";
+        var html = await _app.Browser().GetStringAsync("/Identity/Account/Login");
+        var footer = html[html.IndexOf("<footer class=\"footer\"", StringComparison.Ordinal)..];
+
+        Assert.Contains("Veldstraat 1, 9000 Gent", footer);
+        Assert.Contains("VAT BE0123456789", footer);
+        Assert.DoesNotContain("footer-main", footer);   // login: only the bar
+    }
+}
+
+/// #218: which pages get the full footer and which only the bar.
+public class FooterKindTests
+{
+    [Theory]
+    [InlineData("/Index", null, false)]
+    [InlineData("/Courses", null, false)]
+    [InlineData("/Course", null, false)]
+    [InlineData("/Pricing", null, false)]
+    [InlineData("/Status", null, false)]     // a 404 helps onward
+    [InlineData("/OrderThanks", null, false)]
+    [InlineData("/Order", null, true)]       // checkout: no exits
+    [InlineData("/Pay", null, true)]
+    [InlineData("/Lesson", null, true)]      // watching: no noise
+    [InlineData("/Invoice", null, true)]
+    [InlineData("/Admin/Office", null, true)]
+    [InlineData("/Account/Login", "Identity", true)]
+    [InlineData("/Account/Manage/Index", "Identity", true)]
+    public void IsCompact(string page, string? area, bool compact) => Assert.Equal(compact, LoopCastsWeb.Pages.Footer.IsCompact(page, area));
 }

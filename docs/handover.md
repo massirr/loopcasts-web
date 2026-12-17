@@ -31,14 +31,14 @@ Replaced each session (max ~60 lines). History: `docs/log/`. Plans: `docs/archit
 - **Duplicate purchases** (16/12, `docs/specs/done/210-duplicate-purchases.md`): a course the login can watch shows
   "Watch lessons" (or "coming soon") instead of Buy; POST /Order refuses it. #212: friendly 404. #213: team under plans.
   #214: a refund Stripe refused = "Refund failed" + retry on Admin › Orders (`Order.RefundFailedAt`). #215: step
-  texts as structured blocks (`Services/StepText.cs` + `_StepText`), Copy buttons with room. #217: richer footer.
+  texts as blocks (`Services/StepText.cs`), Copy buttons with room. #217/#218: footer full or bar (`Footer.cs`).
 
 ## Roadmap now: #168: all done up to **#166** (docs/orchestration.md, demo script, cost table, automating-a-company.md;
 demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + test; admin page = PageDepartments +
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Review and merge PR #216 (#215 + #217, branch `koze/clever-keller-h7m6le`); PR #211 is merged.
+- Merge PR #216 (#215, #217, #218). Set Azure `Seller__Address` + `Seller__VatNumber` (footer bar, invoices).
 - Deck limitations left: real course video, production readiness, failure testing. Optional: rate-limit POST /Order.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)

@@ -1,3 +1,4 @@
+@inject IConfiguration Config
 <!DOCTYPE html>
 <html lang="en" class="no-js">
 <head>
@@ -29,10 +30,11 @@
         @RenderBody()
     </main>
 
-    @* #217: the footer helps the customer onward (courses by level, help, newsletter); admin pages keep only the bar *@
-    @{ var adminPage = ViewContext.RouteData.Values["page"] is string footerPage && footerPage.StartsWith("/Admin/"); }
+    @* #217/#218: the full footer helps a browsing visitor onward; a page with one job (checkout, lesson, invoice, login,
+       admin) gets only the bar (Footer.IsCompact). The bar always carries the company details the law asks for. *@
+    @{ var compactFooter = LoopCastsWeb.Pages.Footer.IsCompact(ViewContext.RouteData.Values["page"] as string, ViewContext.RouteData.Values["area"] as string); }
     <footer class="footer">
-        @if (!adminPage)
+        @if (!compactFooter)
         {
             <div class="footer-edge" aria-hidden="true"></div>
             <div class="container footer-main">
@@ -76,7 +78,13 @@
             </div>
         }
         <div class="container footer-bar">
-            <span class="row"><span>&copy; @DateTime.UtcNow.Year LoopCasts BV, Ghent</span>@if (adminPage) { <a asp-area="" asp-page="/Privacy">Privacy</a> }</span>
+            <span class="row">
+                <span>&copy; @DateTime.UtcNow.Year @(Config["Seller:Name"] ?? "LoopCasts BV")@(string.IsNullOrWhiteSpace(Config["Seller:Address"]) ? ", Ghent" : "")</span>
+                @* EU e-commerce rules: address and VAT number on the site, shown once they are configured (Seller:*) *@
+                @if (!string.IsNullOrWhiteSpace(Config["Seller:Address"])) { <span>@Config["Seller:Address"]</span> }
+                @if (!string.IsNullOrWhiteSpace(Config["Seller:VatNumber"])) { <span class="num">VAT @Config["Seller:VatNumber"]</span> }
+                @if (compactFooter) { <a asp-area="" asp-page="/Privacy">Privacy</a> }
+            </span>
             <partial name="_SupportLine" />
         </div>
     </footer>
