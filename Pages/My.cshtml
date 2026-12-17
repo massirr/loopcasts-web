@@ -52,6 +52,10 @@
                             <dt>Since</dt><dd>@a.StartsOn.ToString("dd/MM/yyyy")</dd>
                             <dt>Access until</dt><dd>@(a.EndsOn?.ToString("dd/MM/yyyy") ?? "lifetime")</dd>
                         </dl>
+                        @if (Model.Licences.FirstOrDefault(l => l.Order.Id == a.OrderId) is { } team)
+                        {
+                            <p><a href="#team-@team.Order.Id">Manage your team</a> <span class="muted num">@team.Used of @team.Seats seats used</span></p>
+                        }
                         @switch (s.LessonsOn(Model.Watchable, today))
                         {
                             case CustomerData.LessonLink.OneCourse:
@@ -70,19 +74,7 @@
         }
     </section>
 
-    @if (Model.Watchable.Count > 0)
-    {
-        <section class="section" aria-labelledby="lessons-title">
-            <h2 id="lessons-title">Lessons</h2>
-            <ul class="lesson-links">
-                @foreach (var c in Model.Watchable)
-                {
-                    <li><a asp-page="/Lesson" asp-route-courseId="@c.Id" class="wrap-any">@c.Title</a></li>
-                }
-            </ul>
-        </section>
-    }
-
+    @* #213: the team comes right after the plans, not below every lesson: the buyer manages seats here *@
     @foreach (var l in Model.Licences)
     {
         <section class="card" aria-labelledby="team-@l.Order.Id">
@@ -120,6 +112,19 @@
                 </li>
             </ul>
             <p class="muted small">Team licence, order @l.Order.Id</p>
+        </section>
+    }
+
+    @if (Model.Watchable.Count > 0)
+    {
+        <section class="section" aria-labelledby="lessons-title">
+            <h2 id="lessons-title">Lessons</h2>
+            <ul class="lesson-links">
+                @foreach (var c in Model.Watchable)
+                {
+                    <li><a asp-page="/Lesson" asp-route-courseId="@c.Id" class="wrap-any">@c.Title</a></li>
+                }
+            </ul>
         </section>
     }
 

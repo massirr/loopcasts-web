@@ -16,7 +16,19 @@
             <span>Recorded by @Model.Instructor.Split(' ')[0]</span>
         </p>
     }
-    @if (single is not null)
+    @if (ViewData["OpenCourses"] is Dictionary<int, bool> open && open.TryGetValue(Model.Id, out var hasLessons))
+    {
+        @* Duplicate purchases: you can already watch it (own order, plan or seat), so no Buy *@
+        if (hasLessons)
+        {
+            <a class="btn-outline btn-small course-buy" asp-page="/Lesson" asp-route-courseId="@Model.Id">Watch lessons<span class="visually-hidden">, @Model.Title</span></a>
+        }
+        else
+        {
+            <p class="muted small">In your courses. Lessons coming soon.</p>
+        }
+    }
+    else if (single is not null)
     {
         @* Outline, not yellow: many cards per screen, and the yellow button is the one main action (loopcasts-ui §1) *@
         <a class="btn-outline btn-small course-buy" asp-page="/Order" asp-route-plan="single" asp-route-course="@Model.Id">

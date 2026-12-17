@@ -134,6 +134,13 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// #212: an empty error status on a page (a wrong link, a course that is gone) shows a LoopCasts page instead of a
+// blank one; the status code stays (404 stays 404). JSON clients (/api, /mcp, /webhooks) and files keep their own answers.
+app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api") && !context.Request.Path.StartsWithSegments("/mcp")
+        && !context.Request.Path.StartsWithSegments("/webhooks")
+        && !Path.HasExtension(context.Request.Path.Value),   // a missing file (/css/x.css, /wp-login.php) stays a bare 404
+    pages => pages.UseStatusCodePagesWithReExecute("/Status/{0}"));
+
 app.UseRouting();
 app.UseRateLimiter();      // after routing: the policy sits on the Contact page (#96)
 

@@ -194,7 +194,7 @@ public class AdminCoursesTests
         var result = await Page(new()).OnPostDetailsAsync(course.Id, CourseLevel.Advanced, status);
 
         Assert.IsType<RedirectToPageResult>(result);
-        var courses = new LoopCastsWeb.Pages.CoursesModel(Db)
+        var courses = new LoopCastsWeb.Pages.CoursesModel(Db, _sp.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>())
         {
             PageContext = new PageContext { ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) },
         };

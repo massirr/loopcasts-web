@@ -49,8 +49,8 @@ public class RefundedEverywhereTests
         Assert.Equal(Order.Refunded, db.Orders.AsNoTracking().Single().State);
     }
 
-    [Fact]   // criterion 1: Stripe refuses → the order stays Refunded (the decision is saved first: one approver, no double
-             // refund) and the audit log says Stripe didn't send the money back and what to do
+    [Fact]   // criterion 1: Stripe refuses → the refund decision stays (saved first: one approver, no double refund), the
+             // audit log says Stripe didn't send the money back and what to do; #214: the order says "Refund failed"
     public async Task ApproveRefund_StripeRefuses_AuditSaysRefundAtStripe()
     {
         var stripe = new FakeApi(HttpStatusCode.BadRequest, """{"error":{"message":"No such payment"}}""");
@@ -61,7 +61,7 @@ public class RefundedEverywhereTests
         var audit = db.AuditEntries.AsNoTracking().ToList();
         Assert.DoesNotContain(audit, a => a.Action == "stripe.refund");
         Assert.Contains(audit, a => a.Action == "proposal.failed" && a.Result.Contains("refund it in the Stripe dashboard"));
-        Assert.Equal(Order.Refunded, db.Orders.AsNoTracking().Single().State);
+        Assert.Equal(Order.RefundFailed, db.Orders.AsNoTracking().Single().State);
     }
 
     [Fact]   // criterion 1: a test-payment or hand-paid order (no Stripe payment): marked refunded and audited, Stripe untouched

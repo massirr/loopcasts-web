@@ -45,9 +45,13 @@ public class Order
     [BindNever] public DateTime? PaidAt { get; set; }
     // #159: set when Marieke approved a refund (the gate, ADR 0008); the order's accounts are switched off then
     [BindNever] public DateTime? RefundedAt { get; set; }
+    // #214: set when Stripe refused (or never got) the approved refund; cleared when a retry works or Finance confirms
+    // it was refunded in the Stripe dashboard. The refund decision itself (RefundedAt, access off) stands.
+    [BindNever] public DateTime? RefundFailedAt { get; set; }
     /// #188: the one status every page shows for an order (a refund wins over paid). Get-only: not a column.
-    public string State => RefundedAt is not null ? Refunded : IsPaid ? Paid : Waiting;
-    public const string Refunded = "Refunded", Paid = "Paid", Waiting = "Waiting";
+    /// #214: a refund Stripe refused is not "Refunded" yet.
+    public string State => RefundedAt is not null ? (RefundFailedAt is not null ? RefundFailed : Refunded) : IsPaid ? Paid : Waiting;
+    public const string Refunded = "Refunded", RefundFailed = "Refund failed", Paid = "Paid", Waiting = "Waiting";
 
     // Secret part of the /Pay and /OrderThanks URLs: ids are 1, 2, 3..., so without it anyone could open other orders
     [BindNever] public string AccessKey { get; set; } = "";

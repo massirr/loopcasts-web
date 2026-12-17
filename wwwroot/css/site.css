@@ -21,7 +21,7 @@
 
 /* ---------- 2. Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }   /* #213: an anchor jump lands below the sticky nav */
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column;
   background: var(--canvas); color: var(--ink); font: 16px/1.55 var(--font-body);

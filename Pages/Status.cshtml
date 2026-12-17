@@ -1,0 +1,31 @@
+@page "/Status/{code:int}"
+@model StatusModel
+@{
+    ViewData["Title"] = Model.NotFound ? "Page not found" : "Something went wrong";
+}
+@section Head { <meta name="robots" content="noindex" /> }
+
+<div class="narrow">
+    <section class="card stack">
+        @if (Model.NotFound)
+        {
+            <h1>We can't find that page</h1>
+            <p>The link may be old, or the course is no longer online. Look around from here:</p>
+        }
+        else if (Model.Code == StatusCodes.Status429TooManyRequests)
+        {
+            <h1>That was a lot at once</h1>
+            <p>Wait a minute, then try again. Meanwhile you can look around from here:</p>
+        }
+        else
+        {
+            <h1>That didn't work</h1>
+            <p>Something went wrong between your browser and our site. Go back and try again, or start from here:</p>
+        }
+        <div class="row">
+            <a class="btn-sign" asp-page="/Courses">Browse courses</a>
+            <a asp-page="/Index">Back to the home page</a>
+        </div>
+        <p class="muted small">Error <span class="num">@Model.Code</span></p>
+    </section>
+</div>

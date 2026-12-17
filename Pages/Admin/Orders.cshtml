@@ -11,9 +11,17 @@
         <p class="num">@Model.Total orders, @Model.Waiting waiting for payment.@(filtered ? $" Showing {Model.Orders.Count}." : "")</p>
     </header>
 
+    @if (Model.Message is not null) { <p class="flash flash-ok" role="status"><span>@Model.Message</span></p> }
+    @if (Model.Error is not null) { <p class="flash flash-error" role="alert"><span>@Model.Error</span></p> }
+    @if (Model.RefundsFailed > 0 && Model.Status != "refund-failed")
+    {
+        @* #214: a refund Stripe refused waits for Finance: say so at the top, not only in the audit log *@
+        <p class="flash flash-error" role="status"><span>@(Model.RefundsFailed == 1 ? "1 refund" : $"{Model.RefundsFailed} refunds") failed at Stripe. <a asp-page="/Admin/Orders" asp-route-status="refund-failed">Show them</a></span></p>
+    }
+
     <div class="filters">
         <partial name="_ListSearch" model='("Search orders", "Name, e-mail, company or order number")' />
-        <partial name="_FilterLinks" model='new FilterLinks("Show orders", "status", (null, "All"), ("waiting", "Waiting for payment"), ("paid", "Paid"), ("refunded", "Refunded"))' />
+        <partial name="_FilterLinks" model='new FilterLinks("Show orders", "status", (null, "All"), ("waiting", "Waiting for payment"), ("paid", "Paid"), ("refunded", "Refunded"), ("refund-failed", "Refund failed"))' />
     </div>
 
     @if (Model.Orders.Count == 0)
@@ -63,6 +71,22 @@
                                 }
                             </td>
                             <td class="end">
+                                @if (o.State == Order.RefundFailed && Model.MayRefund)
+                                {
+                                    @* #214: retry at Stripe (same idempotency key: never twice) or close it after a dashboard refund *@
+                                    <div class="row">
+                                        <form method="post" asp-page-handler="RetryRefund" asp-route-id="@o.Id">
+                                            <button type="submit" class="btn-outline btn-small" data-busy-text="Trying…" aria-label="Try the refund of order @o.Id again at Stripe">Try again at Stripe</button>
+                                        </form>
+                                        <form method="post" asp-page-handler="RefundDone" asp-route-id="@o.Id">
+                                            <button type="submit" class="btn-quiet btn-small" aria-label="Order @o.Id was refunded in the Stripe dashboard">Refunded in Stripe dashboard</button>
+                                        </form>
+                                    </div>
+                                }
+                                else if (o.State == Order.RefundFailed)
+                                {
+                                    <span class="muted small">Finance retries it</span>
+                                }
                                 @if (!o.IsPaid)
                                 {
                                     @* Fallback for bank transfers: asp-page-handler="MarkPaid" → OnPostMarkPaidAsync *@

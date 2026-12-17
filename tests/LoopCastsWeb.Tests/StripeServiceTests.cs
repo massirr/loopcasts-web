@@ -12,13 +12,15 @@ public class FakeApi(HttpStatusCode status, string json) : HttpMessageHandler
 {
     public List<(HttpMethod Method, string Path, string? Body)> Requests { get; } = [];
     public List<string> Headers { get; } = [];   // X-LoopCasts-Secret values
+    public HttpStatusCode Status { get; set; } = status;   // #214: settable, so a test can make the next call succeed
+    public string Json { get; set; } = json;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
         Requests.Add((request.Method, request.RequestUri!.AbsolutePath, body));
         if (request.Headers.TryGetValues("X-LoopCasts-Secret", out var secret)) Headers.AddRange(secret);
-        return new HttpResponseMessage(status) { Content = new StringContent(json) };
+        return new HttpResponseMessage(Status) { Content = new StringContent(Json) };
     }
 }
 
