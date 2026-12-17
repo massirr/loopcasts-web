@@ -97,6 +97,22 @@ input[readonly] { background: var(--thumb); }
 .small { font-size: .875rem; }
 .num { font-variant-numeric: tabular-nums; }
 .wrap-any { overflow-wrap: anywhere; }
+/* #215: a step text (_StepText): the hand-off as a small line, points as an indented list, the reference quiet */
+.step-text { display: grid; gap: 4px; min-width: 0; max-width: 72ch; }
+.step-text > p, .step-text > ol, .step-text > ul { margin: 0; }
+.step-text > ol, .step-text > ul { padding-left: 24px; display: grid; gap: 4px; }
+.step-move { font-size: .8125rem; font-weight: 600; color: var(--ink-2); letter-spacing: .02em; }
+.step-ref { font-size: .8125rem; color: var(--ink-2); }
+.table td.step-cell { min-width: 320px; }
+/* a step list on a phone: each row becomes a block (when, case, step on one line, the words under it), no sideways scroll */
+@media (max-width: 720px) {
+  .table-steps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table-steps, .table-steps tbody { display: block; }
+  .table.table-steps tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .table.table-steps tr:last-child { border-bottom: 0; }
+  .table.table-steps td { border: 0; padding: 0; }
+  .table.table-steps td.step-cell { flex-basis: 100%; min-width: 0; padding-top: 4px; }
+}
 .plain-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }   /* #87: a newsletter as it was mailed */
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -179,6 +195,8 @@ input[readonly] { background: var(--thumb); }
 .form-wide { max-width: none; }   /* a form that fills its column (the #96 reply beside the conversation) */
 .field { display: grid; gap: 4px; min-width: 0; }
 .field-hint { color: var(--ink-2); font-size: .875rem; font-weight: 400; }
+.field-action { padding-top: 8px; }   /* #215: a button under its input (Connections: Copy key) gets air: 12px in all */
+.key-once { gap: 24px; }   /* #215: each value and its Copy button read as one group */
 .check { display: flex; gap: 10px; align-items: center; font-weight: 600; }
 /* #198: a radio with a second line (Connections: the scope and its tools) */
 .check-list { display: grid; gap: 8px; }

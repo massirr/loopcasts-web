@@ -23,22 +23,22 @@
             <div class="field">
                 <label for="new-key">Key (scope @Model.NewKeyScope)</label>
                 <input id="new-key" readonly value="@key" autofocus onfocus="this.select()" />
-                <div><button type="button" class="btn-ink btn-small" data-copy="new-key" data-copy-show aria-live="polite" hidden>Copy key</button></div>
+                <div class="field-action"><button type="button" class="btn-ink btn-small" data-copy="new-key" data-copy-show aria-live="polite" hidden>Copy key</button></div>
             </div>
             <div class="field">
                 <label for="paste-url">Address <span class="field-hint">Claude Desktop: Settings, Connectors, Add custom connector. n8n: the MCP Client Tool's endpoint.</span></label>
                 <input id="paste-url" readonly value="@url" onfocus="this.select()" />
-                <div><button type="button" class="btn-ink btn-small" data-copy="paste-url" data-copy-show aria-live="polite" hidden>Copy address</button></div>
+                <div class="field-action"><button type="button" class="btn-ink btn-small" data-copy="paste-url" data-copy-show aria-live="polite" hidden>Copy address</button></div>
             </div>
             <div class="field">
                 <label for="paste-header">Authorization header <span class="field-hint">Claude Desktop: under Request headers pick authorization and paste this. n8n: Header Auth, name Authorization, this value. No Request headers in your Claude Desktop? See docs/mcp.md (mcp-remote).</span></label>
                 <input id="paste-header" readonly value="Bearer @key" onfocus="this.select()" />
-                <div><button type="button" class="btn-ink btn-small" data-copy="paste-header" data-copy-show aria-live="polite" hidden>Copy value</button></div>
+                <div class="field-action"><button type="button" class="btn-ink btn-small" data-copy="paste-header" data-copy-show aria-live="polite" hidden>Copy value</button></div>
             </div>
             <div class="field">
                 <label for="paste-code">Claude Code <span class="field-hint">run in a terminal</span></label>
                 <textarea id="paste-code" readonly rows="2" onfocus="this.select()">claude mcp add --transport http loopcasts-@Model.NewKeyScope @url --header "Authorization: Bearer @key"</textarea>
-                <div><button type="button" class="btn-ink btn-small" data-copy="paste-code" data-copy-show aria-live="polite" hidden>Copy command</button></div>
+                <div class="field-action"><button type="button" class="btn-ink btn-small" data-copy="paste-code" data-copy-show aria-live="polite" hidden>Copy command</button></div>
             </div>
         </section>
     }

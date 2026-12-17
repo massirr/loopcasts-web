@@ -1,0 +1,25 @@
+@* #215: a step text made readable (StepText.Parse): the hand-off on its own line, inline points "(1) … (2) …" as a
+   list, long runs of sentences as short paragraphs, the ticket reference as a quiet last line. Every piece is text
+   from the site, an agent or a customer: Razor encodes it, nothing here is raw HTML. *@
+@model string?
+@{ var t = LoopCastsWeb.Services.StepText.Parse(Model); }
+@if (t.Move is null && t.Blocks.Count == 0 && t.Reference is null) { return; }   @* no empty box for an empty text *@
+<div class="step-text wrap-any">
+    @if (t.Move is { } move) { <p class="step-move">@move</p> }
+    @foreach (var block in t.Blocks)
+    {
+        switch (block)
+        {
+            case LoopCastsWeb.Services.StepText.Paragraph para:
+                <p>@para.Text</p>
+                break;
+            case LoopCastsWeb.Services.StepText.List { Numbered: true } list:
+                <ol>@foreach (var item in list.Items) { <li>@item</li> }</ol>
+                break;
+            case LoopCastsWeb.Services.StepText.List list:
+                <ul>@foreach (var item in list.Items) { <li>@item</li> }</ul>
+                break;
+        }
+    }
+    @if (t.Reference is { } reference) { <p class="step-ref">@reference</p> }
+</div>

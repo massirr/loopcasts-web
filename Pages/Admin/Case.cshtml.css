@@ -5,4 +5,10 @@
     background: var(--surface); border: 2px solid var(--ink); }
 .timeline > li:last-child::before { background: var(--ink); }   /* the latest step = the filled end node */
 .timeline p { margin: 0; }
-.timeline-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.timeline-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: .875rem; color: var(--ink-2); }
+.timeline-head a, .timeline-actor { font-weight: 600; color: var(--ink); }
+/* #215: the step kind as a small tag, the text under it in a quiet box so each step reads as one block */
+.timeline-kind { padding: 0 8px; border-radius: var(--r-tag); background: var(--thumb); font-weight: 600; font-size: .8125rem; }
+.timeline > li ::deep .step-text { padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+/* a person's step (Marieke, a department) stands out from the agents' and the site's */
+.timeline > li.timeline-person ::deep .step-text { border-color: var(--enamel); box-shadow: inset 4px 0 0 var(--enamel); }
