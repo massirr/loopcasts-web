@@ -434,14 +434,35 @@ input[readonly] { background: var(--thumb); }
   .sheet .menu-item { min-height: 48px; font-size: 1rem; }
 }
 
-.footer { border-top: 1px solid var(--line); background: var(--surface); }
-.footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding: 20px var(--gutter); font-size: .9rem; color: var(--ink-2); }
-body:has(#n8n-chat) .footer-inner { padding-right: calc(var(--gutter) + 80px); }   /* room for the round chat button */
-.footer-inner .row { gap: 4px 16px; }
-/* #87: the newsletter form in the footer; wraps under its label on a phone */
-.footer-news { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.footer-news label { font-weight: 600; color: var(--ink); }
-#footer-news-email { width: 240px; max-width: 100%; min-height: 34px; }   /* the id beats the global input width */
+/* #217: the footer: a workflow edge on top (outline node → filled end node, like the logo), then brand, links and
+   the newsletter, then a quiet bar. Admin pages show only the bar. */
+.footer { border-top: 1px solid var(--line); background: var(--surface); font-size: .9375rem; }
+.footer:has(> .footer-edge) { border-top: 2px solid var(--edge); }   /* the edge between the two nodes */
+.footer-edge { position: relative; height: 0; }
+.footer-edge::before, .footer-edge::after { content: ""; position: absolute; top: -7px; width: 12px; height: 12px; border-radius: 3px; }
+.footer-edge::before { left: max(var(--gutter), calc(50% - var(--container) / 2 + var(--gutter))); background: var(--surface); border: 2px solid var(--ink); }
+.footer-edge::after { right: max(var(--gutter), calc(50% - var(--container) / 2 + var(--gutter))); background: var(--ink); }
+.footer-main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 32px 48px; padding-block: 48px 32px; }
+.footer-brand, .footer-news { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.footer-brand p, .footer-news p { margin: 0; max-width: 40ch; }
+.footer-slogan { font: 800 1.25rem/1.25 var(--font-display); color: var(--ink); text-wrap: balance; }
+.footer-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-width: 0; }
+.footer-links > div { display: grid; gap: 12px; align-content: start; }
+.footer-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.footer-links a { text-decoration: none; }
+.footer-links a:not(.lvl) { color: var(--ink); }
+.footer-links a:hover { text-decoration: underline; }
+.footer-links a:not(.lvl):hover { color: var(--enamel); }
+.footer-title { margin: 0; font: 800 1rem var(--font-display); color: var(--ink); }
+.footer-news-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+#footer-news-email { flex: 1 1 200px; width: auto; min-width: 0; min-height: 40px; }   /* the id beats the global input width */
+.footer-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 24px;
+  padding-block: 16px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: .875rem; }
+.footer-bar .row { gap: 4px 16px; }
+.footer > .footer-bar:first-child { border-top: 0; }   /* admin: the bar alone */
+body:has(#n8n-chat) .footer-bar { padding-right: calc(var(--gutter) + 80px); }   /* room for the round chat button */
+@media (max-width: 960px) { .footer-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .footer-brand { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .footer-main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 32px 24px; } }
 
 /* running text in a card (privacy) */
 .prose { max-width: 65ch; }

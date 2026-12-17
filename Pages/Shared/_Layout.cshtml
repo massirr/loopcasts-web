@@ -29,15 +29,54 @@
         @RenderBody()
     </main>
 
+    @* #217: the footer helps the customer onward (courses by level, help, newsletter); admin pages keep only the bar *@
+    @{ var adminPage = ViewContext.RouteData.Values["page"] is string footerPage && footerPage.StartsWith("/Admin/"); }
     <footer class="footer">
-        <div class="footer-inner">
-            <span class="row"><span>&copy; LoopCasts BV, Ghent</span><a asp-area="" asp-page="/Privacy">Privacy</a></span>
-            @* #87: double opt-in; the answer and the confirm/unsubscribe links live on /Newsletter *@
-            <form method="post" asp-area="" asp-page="/Newsletter" class="footer-news">
-                <label for="footer-news-email">Newsletter</label>
-                <input id="footer-news-email" name="Email" type="email" autocomplete="email" maxlength="254" required placeholder="you@company.com" />
-                <button type="submit" class="btn-outline btn-small" data-busy-text="Subscribing…">Subscribe</button>
-            </form>
+        @if (!adminPage)
+        {
+            <div class="footer-edge" aria-hidden="true"></div>
+            <div class="container footer-main">
+                <div class="footer-brand">
+                    <a class="logo" asp-area="" asp-page="/Index" aria-label="LoopCasts home">
+                        <partial name="_Logo" />
+                        <span>LoopCasts</span>
+                    </a>
+                    <p class="footer-slogan">Learn automation. Stop doing boring work.</p>
+                    <p class="muted">Video courses from your first workflow to AI agents. Made in Ghent since 2019.</p>
+                </div>
+                <nav class="footer-links" aria-label="Footer">
+                    <div>
+                        <h2 class="footer-title">Courses</h2>
+                        <ul>
+                            <li><a asp-area="" asp-page="/Courses">All courses</a></li>
+                            <li><a class="lvl lvl-beginner" asp-area="" asp-page="/Courses" asp-route-level="Beginner">Beginner</a></li>
+                            <li><a class="lvl lvl-intermediate" asp-area="" asp-page="/Courses" asp-route-level="Intermediate">Intermediate</a></li>
+                            <li><a class="lvl lvl-advanced" asp-area="" asp-page="/Courses" asp-route-level="Advanced">Advanced</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h2 class="footer-title">Help</h2>
+                        <ul>
+                            <li><a asp-area="" asp-page="/Pricing">Pricing</a></li>
+                            <li><a asp-area="" asp-page="/Contact">Ask us</a></li>
+                            <li><a asp-area="" asp-page="/My">My courses</a></li>
+                            <li><a asp-area="" asp-page="/Privacy">Privacy</a></li>
+                        </ul>
+                    </div>
+                </nav>
+                @* #87: double opt-in; the answer and the confirm/unsubscribe links live on /Newsletter *@
+                <form method="post" asp-area="" asp-page="/Newsletter" class="footer-news">
+                    <label for="footer-news-email" class="footer-title">Newsletter</label>
+                    <p class="muted" id="footer-news-hint">New courses in your inbox. Unsubscribe with one click.</p>
+                    <div class="footer-news-row">
+                        <input id="footer-news-email" name="Email" type="email" autocomplete="email" maxlength="254" required placeholder="you@company.com" aria-describedby="footer-news-hint" />
+                        <button type="submit" class="btn-ink btn-small" data-busy-text="Subscribing…">Subscribe</button>
+                    </div>
+                </form>
+            </div>
+        }
+        <div class="container footer-bar">
+            <span class="row"><span>&copy; @DateTime.UtcNow.Year LoopCasts BV, Ghent</span>@if (adminPage) { <a asp-area="" asp-page="/Privacy">Privacy</a> }</span>
             <partial name="_SupportLine" />
         </div>
     </footer>
