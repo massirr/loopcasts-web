@@ -38,7 +38,7 @@ demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + tes
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Merge PR #216 (#215, #217, #218). Set Azure `Seller__Address` + `Seller__VatNumber` (footer bar, invoices).
+- Merge PR #219 (#218). Set `Seller__Address` + `Seller__VatNumber` (docs/deploy-azure.md: footer, invoices).
 - Deck limitations left: real course video, production readiness, failure testing. Optional: rate-limit POST /Order.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
