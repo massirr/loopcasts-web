@@ -85,13 +85,15 @@ Then captions and music in CapCut, iMovie or Clipchamp, following Astra's plan. 
   said once.
 - Nothing from Connections, the Audit log, Stripe or Mailpit.
 
-## 7. The finished LinkedIn edit (56 s), made in code
-`edit/edit.html` draws the whole edit from time t (like the diagrams): sharp 2x stills from `edit/shots.js`, slow
-pushes, captions, a cursor and the diagram scenes themselves. Cuts on 0 2 6 10 14 24 34 37 40 44 50 56 (a 120 BPM track).
+## 7. The finished LinkedIn video (about 1:43), made in code
+Everything in one file: the live site → the four diagram animations → the admin demo (the arm carries the refund from
+Triage to Done) → the live-test card → the end line. Sharp: Chrome's own screen capture at 2x, cropped to fill the frame.
 ```bash
 cd edit
-BASE_URL=http://localhost:5180 ADMIN_EMAIL=… ADMIN_PASSWORD=… APPROVE=1 node shots.js   # needs a waiting "Refund an order" request
-MUSIC=~/Downloads/track.m4a node render-edit.js   # → out/loopcasts-linkedin.mp4 (leave MUSIC out for a silent one)
+node record-site.js                                   # live site, public pages, the order is never sent
+# a local copy, started with throwaway agent keys (Mcp__Clients__agent_*__Key) so agents.js can call the real MCP tools
+ADMIN_EMAIL=… ADMIN_PASSWORD=… node record-admin.js   # Simulation → board (triage, Finance asks) → Approve → board (Support closes)
+MUSIC=~/Downloads/track.m4a node compose.js           # → out/loopcasts-linkedin.mp4 (leave MUSIC out for a silent one)
 ```
-The Office and Approvals stills come from a local copy with simulated customers ("demo data" on screen); only the
-"Live test, 12 December" card states the live result.
+The admin part is a local copy with a made-up customer; a badge says so on screen. Only the "Live test, 12 December"
+card states the live result.
