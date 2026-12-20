@@ -24,13 +24,18 @@ facts below. If something is missing, ask me instead of guessing.
 - Closing line: "AI does the work. Code keeps the rules. A human keeps the money."
 
 ## My clips (1080 x 1080, 30 fps, no sound)
-1. `intro-1-site` (~25 s): home page, scroll, Courses, Beginner filter, a course, Pricing, the order form being
-   filled in with a demo customer, the pointer on "Continue to payment".
-2. `office-8x` (~60 s): the admin Office sped up 8x: "Waiting for you", the latest agent steps, the board where
-   case cards move between columns (New, With a department, Working, Waiting for Marieke, Done today).
-3. `intro-3-approve` (~8 s): Approvals, a request card from an agent, Marieke clicks Approve.
-4. Animated diagrams in the same style: (a) four parts, one job each (13 s), (b) from "Order" to watching (12 s),
-   (c) agents share a board (16 s), (d) the closing line (7 s).
+1. `intro-1-site.mp4` (28 s): home page, scroll, Courses, Beginner filter, a course and its lessons, Pricing, the
+   order form filled in with a demo customer ("Alex Demo"), the pointer on "Continue to payment" (not sent).
+   The chat bubble (n8n) is visible bottom right.
+2. `intro-2-admin.mp4` (37 s, already sped up): the admin Dashboard, the Simulation page starting fictional
+   customers, the Office board 8x faster (columns New, With a department, Working, Waiting for Marieke, Done today),
+   Approvals with a refund request from the finance agent, Marieke clicks Approve, then back to the board: case C-5
+   leaves "Waiting for Marieke" and goes back to Finance ("With a department").
+   Note: this clip was made on a local copy of the site, without the AI agents running, so do not caption it as
+   "agents working live". "The board after Marieke's yes" is true.
+3. `loopcasts-diagrams.mp4` (43 s), or the scenes one by one: `scene-1.mp4` four parts, one job each (12.4 s),
+   `scene-2.mp4` from "Order" to watching (10.6 s), `scene-3.mp4` agents share a board (13.8 s),
+   `scene-4.mp4` the closing line (5.8 s).
 
 ## Style
 Neo-brutalist like my diagrams: thick black borders, hard shadows, pastel blocks (green #a9d3a0, apricot #ecaa4f,
