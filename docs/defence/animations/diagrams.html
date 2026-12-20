@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoopCasts: animated diagrams</title>
+<!-- Animated versions of the defence deck's diagrams (loopcasts-final-deck.html), same colours and fonts.
+     Open in a browser: plays all scenes in a loop. Keys: 1-5 jump to a scene, space pauses.
+     render.js turns every scene into an MP4 (1080 x 1080, LinkedIn-friendly) by drawing it frame by frame. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16191e;--muted:#59616b;--paper:#f4f4f2;--surface:#f8f9f6;--blue:#b0c9e2;--apricot:#ecaa4f;--coral:#e28568;--rose:#d983ae;--green:#a9d3a0}
+html,body{margin:0;height:100%;background:#2a2d33;display:grid;place-items:center}
+#stage{width:min(100vw,100vh);aspect-ratio:1;background:var(--paper)}
+body.frame #stage{width:1080px;height:1080px}
+body.frame{background:var(--paper);display:block}
+svg{display:block;width:100%;height:100%;font-family:Manrope,"Avenir Next",sans-serif;color:var(--ink)}
+.scene{display:none}.scene.on{display:inline}
+.pop{transform-box:fill-box;transform-origin:center}
+.t-title{font-weight:800;font-size:28px}.t-sub{font-size:19px;fill:var(--muted)}.t-mono{font-family:"JetBrains Mono",monospace;font-size:17px;font-weight:600}
+.head{font-weight:800;font-size:60px;letter-spacing:-2.6px}
+.chip text{font-weight:800;font-size:17px;letter-spacing:1px}
+.edge{fill:none;stroke:var(--ink);stroke-width:3}
+.lbl{font-weight:700;font-size:19px}
+.cap{font-size:27px;fill:var(--muted)}
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg" viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="rgba(22,25,30,.14)"/></pattern>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#16191e"/></marker>
+</defs>
+<rect width="1080" height="1080" fill="url(#dots)"/>
+<g id="scenes"></g>
+</svg></div>
+<script>
+// ---------- tiny engine: every scene draws itself from a time t (seconds), so frames are exact and repeatable ----------
+const NS='http://www.w3.org/2000/svg';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c1=1.7,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const prog=(t,t0,d)=>clamp((t-t0)/d);
+function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function text(parent,x,y,str,cls,anchor='middle',extra={}){const t=el('text',{x,y,'text-anchor':anchor,class:cls,...extra},parent);t.textContent=str;return t}
+// a neo-brutalist box: offset shadow, thick border, pastel fill, a title and sub lines
+function box(parent,{x,y,w,h,fill='#fff',title,subs=[],dashed=false,align='middle',titleSize}){
+  const g=el('g',{class:'pop'},parent);
+  if(!dashed) el('rect',{x:x+7,y:y+7,width:w,height:h,fill:'#16191e'},g);
+  const r=el('rect',{x,y,width:w,height:h,fill,stroke:'#16191e','stroke-width':3,...(dashed?{'stroke-dasharray':'9 7'}:{})},g);
+  const lines=1+subs.length, lh=26, top=y+h/2-((lines-1)*lh)/2+8;
+  const tx=align==='middle'?x+w/2:x+22;
+  const tt=text(g,tx,top,title,'t-title',align); if(titleSize)tt.style.fontSize=titleSize+'px';
+  subs.forEach((s,i)=>text(g,tx,top+lh*(i+1),s,'t-sub',align));
+  g.rect=r; return g;
+}
+function chip(parent,x,y,label,fill){const g=el('g',{class:'chip'},parent);const w=label.length*13.2+30;
+  el('rect',{x,y,width:w,height:40,fill,stroke:'#16191e','stroke-width':3},g);text(g,x+15,y+27,label,'','start');return g}
+function heading(parent,lines,y=165){const g=el('g',{},parent);lines.forEach((l,i)=>text(g,60,y+i*68,l,'head','start'));return g}
+function caption(parent,y=990){const g=el('g',{},parent);el('rect',{x:60,y:y-30,width:6,height:42,fill:'#e28568'},g);const t=text(g,84,y,'','cap','start');g.t=t;return g}
+function edge(parent,d,{arrowEnd=true,arrowStart=false}={}){const p=el('path',{d,class:'edge'},parent);p.len=p.getTotalLength();p.ae=arrowEnd;p.as=arrowStart;return p}
+// show / animate helpers
+function fade(e,t,t0,d=.4){const p=ease(prog(t,t0,d));e.style.opacity=p;return p}
+function pop(e,t,t0,d=.5){const p=prog(t,t0,d);e.style.opacity=clamp(p*2.5);e.style.transform=`scale(${p<=0?.6:.6+.4*back(p)})`;return p}
+function bump(e,t,t0,d=.5){const p=prog(t,t0,d);if(p>0&&p<1){e.style.transform=`scale(${1+.07*Math.sin(Math.PI*p)})`}}
+function draw(path,t,t0,d=.7){const p=ease(prog(t,t0,d));path.style.strokeDasharray=path.len;path.style.strokeDashoffset=path.len*(1-p);path.style.opacity=p>0?1:0;
+  path.setAttribute('marker-end',p>.97&&path.ae?'url(#arrow)':'');path.setAttribute('marker-start',p>.97&&path.as?'url(#arrow)':'');return p}
+function hot(path,on){path.style.stroke=on?'#e28568':'#16191e';path.style.strokeWidth=on?5:3}
+// a dot travelling along a path (reverse = from its end to its start)
+function packet(dot,path,t,t0,d=.9,reverse=false){const p=prog(t,t0,d);const on=p>0&&p<1;dot.style.opacity=on?1:0;hot(path,on);
+  if(on){const q=ease(p);const pt=path.getPointAtLength(path.len*(reverse?1-q:q));dot.setAttribute('transform',`translate(${pt.x},${pt.y})`)}return p}
+function dot(parent,fill='#e28568'){const g=el('g',{},parent);el('circle',{r:13,fill,stroke:'#16191e','stroke-width':3},g);g.style.opacity=0;return g}
+function say(cap,t,items){let cur='',t0=0;for(const [at,s] of items)if(t>=at){cur=s;t0=at}cap.t.textContent=cur;cap.style.opacity=cur?ease(prog(t,t0,.35)):0}
+
+const root=document.getElementById('scenes');
+const scenes=[];
+function scene(dur,build){const g=el('g',{class:'scene'},root);const render=build(g);scenes.push({g,dur,render})}
+
+// ---------- 1. Big picture: four parts, one job each ----------
+scene(13,g=>{
+  const c=chip(g,60,56,'BIG PICTURE','#b0c9e2'), h=heading(g,['Four parts, one job each.']);
+  const E={
+    order:edge(g,'M300 375 C 360 375, 330 525, 368 525'),
+    mail:edge(g,'M780 350 C 640 245, 440 245, 302 350'),
+    event:edge(g,'M712 525 C 750 525, 740 375, 778 375'),
+    yes:edge(g,'M368 605 C 330 605, 340 805, 302 805',{arrowStart:true}),
+    mcp:edge(g,'M712 605 C 750 605, 740 805, 778 805',{arrowStart:true}),
+    stripe:edge(g,'M540 652 L 540 768',{arrowStart:true}),
+  };
+  const L=[text(g,300,462,'order, pay, ask','lbl'),text(g,540,262,'invoice mail, chat','lbl'),text(g,790,462,'event + secret','lbl'),
+           text(g,288,712,'yes / no','lbl'),text(g,800,712,'MCP tools','lbl')];
+  const B={
+    web:box(g,{x:370,y:470,w:340,h:180,fill:'#a9d3a0',title:'Website (C#)',subs:['the rule book','orders, invoices, logins','cases, the gate'],titleSize:32}),
+    cust:box(g,{x:60,y:330,w:240,h:90,title:'Customer',subs:['browser']}),
+    n8n:box(g,{x:780,y:330,w:240,h:90,fill:'#ecaa4f',title:'n8n',subs:['mails, chat, reminders']}),
+    stripe:box(g,{x:425,y:770,w:230,h:70,title:'Stripe + VIES',dashed:true}),
+    mar:box(g,{x:60,y:760,w:240,h:90,fill:'#a9d3a0',title:'Marieke',subs:['the only human']}),
+    ag:box(g,{x:780,y:760,w:240,h:90,fill:'#d983ae',title:'6 AI agents',subs:['Hermes on a VM']}),
+  };
+  const d=dot(g), cap=caption(g);
+  return t=>{
+    fade(c,t,0); fade(h,t,.15);
+    pop(B.web,t,.6);pop(B.cust,t,1.0);pop(B.n8n,t,1.15);pop(B.stripe,t,1.3);pop(B.mar,t,1.45);pop(B.ag,t,1.6);
+    Object.values(E).forEach((p,i)=>draw(p,t,2.1+i*.12));L.forEach(l=>fade(l,t,2.9));
+    let k=packet(d,E.order,t,3.3);bump(B.web,t,4.2);
+    packet(d,E.stripe,t,4.5,.5); if(t>=5.0&&t<5.6)packet(d,E.stripe,t,5.0,.5,true); bump(B.stripe,t,4.9);
+    if(t>=5.8&&t<6.7)packet(d,E.event,t,5.8,.8); bump(B.n8n,t,6.6);
+    if(t>=6.8&&t<7.9)packet(d,E.mail,t,6.8,1); bump(B.cust,t,7.8);
+    if(t>=8.0&&t<8.9)packet(d,E.mcp,t,8.0,.8,true); bump(B.web,t,8.8);
+    if(t>=9.0&&t<9.7)packet(d,E.yes,t,9.0,.6); bump(B.mar,t,9.55);
+    if(t>=9.8&&t<10.5)packet(d,E.yes,t,9.8,.6,true); bump(B.web,t,10.4);
+    if(t>=10.5){d.style.opacity=0;Object.values(E).forEach(p=>hot(p,false))}
+    say(cap,t,[[3.3,'A customer orders and pays: the website does it all.'],[5.8,'The site tells n8n; n8n sends the invoice mail.'],
+      [8.0,'AI agents work only through the site\u2019s tools.'],[9.0,'Money waits for Marieke\u2019s yes.'],[10.6,'n8n or agents down? Customers still order and pay.']]);
+  };
+});
+
+// ---------- 2. Customer journey: from "Order" to watching, no person needed ----------
+scene(12,g=>{
+  const c=chip(g,60,56,'THE CORE AUTOMATION','#a9d3a0'), h=heading(g,['From \u201cOrder\u201d to watching:','no person needed.']);
+  const steps=[['code','1  Choose a plan',['Prices from the','server, never the browser.'],'#a9d3a0'],
+    ['code + VIES','2  Order form',['VAT worked out,','EU VAT number checked.'],'#a9d3a0'],
+    ['Stripe','3  Pay',['Stripe Checkout.'],'#b0c9e2'],
+    ['code, one save','4  Mark paid',['Invoice + access + login','in one step.'],'#a9d3a0'],
+    ['n8n','5  Invoice mail',['With a \u201cchoose your','password\u201d link.'],'#ecaa4f'],
+    ['code','6  My courses',['Lessons, invoices,','team seats.'],'#a9d3a0']];
+  const pos=[[60,330],[390,330],[720,330],[720,620],[390,620],[60,620]], W=300,H=230;
+  const centers=pos.map(([x,y])=>[x+W/2,y+H/2]);
+  const line=edge(g,'M'+centers.map(p=>p.join(' ')).join(' L '),{arrowEnd:false});
+  const tok=el('rect',{x:-12,y:-12,width:24,height:24,fill:'#16191e'},g);
+  const cards=steps.map(([tag,title,desc,fill],i)=>{const [x,y]=pos[i];const gg=el('g',{class:'pop'},g);
+    el('rect',{x:x+7,y:y+7,width:W,height:H,fill:'#16191e'},gg);const r=el('rect',{x,y,width:W,height:H,fill:'#fff',stroke:'#16191e','stroke-width':3},gg);
+    text(gg,x+22,y+42,tag,'t-mono','start');text(gg,x+22,y+90,title,'t-title','start');desc.forEach((d,j)=>text(gg,x+22,y+130+j*28,d,'t-sub','start'));
+    const ok=el('g',{},gg);el('circle',{cx:x+W-34,cy:y+34,r:17,fill:'#16191e'},ok);el('path',{d:`M${x+W-43} ${y+34} l6 7 l12 -14`,stroke:'#fff','stroke-width':4,fill:'none'},ok);
+    gg.r=r;gg.fill=fill;gg.ok=ok;return gg});
+  const legend=el('g',{},g);[['#a9d3a0','C# code'],['#ecaa4f','n8n'],['#b0c9e2','outside service']].forEach(([f,s],i)=>{
+    el('rect',{x:60+i*230,y:890,width:26,height:26,fill:f,stroke:'#16191e','stroke-width':3},legend);text(legend,98+i*230,911,s,'lbl','start')});
+  const cap=caption(g);
+  const T0=2.0,STEP=1.25;
+  return t=>{
+    fade(c,t,0);fade(h,t,.15);
+    cards.forEach((cd,i)=>pop(cd,t,.7+i*.1));draw(line,t,1.4,.5);fade(legend,t,1.6);
+    // the token walks the line; each card fills with its colour when it is reached
+    const total=line.len, seg=total/5, p=clamp((t-T0)/(STEP*5));const reached=Math.floor(p*5+1e-6);
+    const pt=line.getPointAtLength(total*ease(clamp(p*5-Math.floor(p*5)))/5+seg*Math.min(4,Math.floor(p*5)));
+    tok.setAttribute('transform',`translate(${p>=1?centers[5][0]:pt.x},${p>=1?centers[5][1]:pt.y})`);tok.style.opacity=t>=T0-.3?1:0;
+    cards.forEach((cd,i)=>{const at=T0+i*STEP;const on=t>=at;cd.r.setAttribute('fill',on?cd.fill:'#fff');cd.ok.style.opacity=on?1:0;bump(cd,t,at,.45)});
+    say(cap,t,[[T0,'Every step runs on its own, in under a minute.'],[T0+STEP*5+.4,'Before: an e-mail, a row in Excel, an invoice by hand.']]);
+  };
+});
+
+// ---------- 3. Agents never talk to each other: they share a board ----------
+scene(16,g=>{
+  const c=chip(g,60,56,'MULTI-AGENT','#d983ae'), h=heading(g,['Agents never talk to each other.','They share a board.']);
+  const board={x:390,y:545,w:300,h:150};   // drawn 30px taller upward: title on top, the case card below it
+  const nodes={orch:[425,330,'Orchestrator','triage only','#b0c9e2'],sup:[50,420,'Support','agent (AI)','#d983ae'],fin:[50,555,'Finance','agent (AI)','#d983ae'],
+    con:[50,690,'Content','agent (AI)','#d983ae'],mkt:[800,420,'Marketing','agent (AI)','#d983ae'],it:[800,555,'IT','agent (AI)','#d983ae'],mar:[800,690,'Marieke','human','#a9d3a0']};
+  const W=230,H=84,bc=[board.x+board.w/2,board.y+board.h/2];
+  const lines={};for(const k in nodes){const [x,y]=nodes[k];let a,b;
+    if(k==='orch'){a=[540,y+H];b=[540,board.y-30]}else if(x<400){a=[x+W,y+H/2];b=[board.x,clamp(y+H/2,board.y+20,board.y+board.h-20)]}else{a=[x,y+H/2];b=[board.x+board.w,clamp(y+H/2,board.y+20,board.y+board.h-20)]}
+    lines[k]=edge(g,`M${b[0]} ${b[1]} L ${a[0]} ${a[1]}`,{arrowStart:true})}
+  const src=edge(g,'M540 800 L 540 697');
+  const B={};for(const k in nodes){const [x,y,t1,t2,f]=nodes[k];B[k]=box(g,{x,y,w:W,h:H,fill:f,title:t1,subs:[t2]})}
+  const bd=box(g,{x:board.x,y:board.y-30,w:board.w,h:board.h+30,fill:'#a9d3a0',title:'Work board',subs:['cases + timeline'],titleSize:32});
+  const sb=box(g,{x:405,y:800,w:270,h:64,title:'a refund request',dashed:true,titleSize:22});
+  // the case card that moves into the board, and its stage label
+  const cs=el('g',{},g);el('rect',{x:-70,y:-20,width:140,height:40,fill:'#ecaa4f',stroke:'#16191e','stroke-width':3},cs);const csT=text(cs,0,7,'C-12  New','t-mono');
+  const badges=['orch','fin','mar','sup'].map((k,i)=>{const [x,y]=nodes[k];const gg=el('g',{class:'pop'},g);const bx=k==='orch'?x+W+28:(x<400?x+W+26:x-26),by=k==='orch'?y+H/2:y+H/2-34;
+    el('circle',{cx:bx,cy:by,r:19,fill:'#ecaa4f',stroke:'#16191e','stroke-width':3},gg);text(gg,bx,by+7,String(i+1),'lbl');return gg});
+  const d=dot(g),cap=caption(g,1010);
+  const S=[['orch',4.2,'Triage'],['fin',6.0,'Finance'],['mar',7.8,'Marieke'],['sup',9.6,'Support']];
+  return t=>{
+    fade(c,t,0);fade(h,t,.15);pop(bd,t,.7);Object.keys(B).forEach((k,i)=>pop(B[k],t,1.0+i*.12));pop(sb,t,1.9);
+    Object.values(lines).forEach((p,i)=>draw(p,t,2.2+i*.08,.5));draw(src,t,2.2,.4);
+    // the case arrives
+    const a=prog(t,3.0,.9);cs.style.opacity=t>=3.0?1:0;const y=820-(820-660)*ease(a);cs.setAttribute('transform',`translate(540,${t<3?820:y})`);if(t>=3&&t<3.9)hot(src,true);else hot(src,false);
+    let stage='C-12  New';
+    S.forEach(([k,at,name],i)=>{if(t>=at&&t<at+1.4){if(t<at+.7)packet(d,lines[k],t,at,.7,false);else packet(d,lines[k],t,at+.7,.7,true)}bump(B[k],t,at+.6);pop(badges[i],t,at+.5,.4);if(t>=at+.7)stage=`C-12  ${name}`});
+    if(t>=11.2)stage='C-12  Done';csT.textContent=stage;bump(bd,t,11.2);
+    if(t>=11.0){d.style.opacity=0;Object.values(lines).forEach(p=>hot(p,false))}
+    say(cap,t,[[3.0,'A customer asks for a refund: the site opens a case.'],[4.2,'1  The orchestrator reads it: \u201cmoney\u201d, so Finance.'],
+      [6.0,'2  The finance agent checks the order, asks Marieke.'],[7.8,'3  Marieke approves. The site makes the refund.'],
+      [9.6,'4  The support agent replies and closes the case.'],[11.4,'No agent spoke to another. Every step is on the case.']]);
+  };
+});
+
+// ---------- 4. One refund: 10 minutes in the 12 December test ----------
+scene(14,g=>{
+  const c=chip(g,60,56,'ORCHESTRATION','#d983ae'), h=heading(g,['One refund:','10 minutes.']);
+  const sub=text(g,60,326,'Live test, 12 December 2026.','cap','start');
+  const clock=el('g',{},g);el('rect',{x:707,y:117,width:320,height:150,fill:'#16191e'},clock);el('rect',{x:700,y:110,width:320,height:150,fill:'#fff',stroke:'#16191e','stroke-width':3},clock);
+  const clockT=text(clock,860,215,'15:06','',"middle",{style:'font:600 76px "JetBrains Mono",monospace'});
+  const rows=[[6,'the site','New case','Customer paid, then asked her money back.','#ffffff'],[6,'orchestrator','Triage','\u201cThis is money\u201d, so Finance.','#b0c9e2'],
+    [8,'finance agent','Checks + asks','Finds the order, asks Marieke.','#ffffff'],[13,'Marieke','Approves','The site refunds and ends access.','#ecaa4f'],
+    [16,'support agent','Replies, closes','Mail sent, case Done.','#a9d3a0']];
+  const R=rows.map(([m,who,title,desc,fill],i)=>{const y=370+i*118;const gg=el('g',{},g);
+    el('rect',{x:67,y:y+7,width:946,height:100,fill:'#16191e'},gg);el('rect',{x:60,y,width:946,height:100,fill,stroke:'#16191e','stroke-width':3},gg);
+    text(gg,84,y+42,`15:${String(m).padStart(2,'0')}`,'t-mono','start');text(gg,84,y+76,who,'t-sub','start');
+    text(gg,290,y+44,title,'t-title','start');text(gg,290,y+78,desc,'t-sub','start');gg.m=m;return gg});
+  const cap=caption(g,1030);
+  const t0=1.6,t1=10.6, minuteAt=m=>t0+(m-6)*(t1-t0)/10;
+  return t=>{
+    fade(c,t,0);fade(h,t,.15);fade(sub,t,.4);fade(clock,t,.6);
+    const m=6+10*clamp((t-t0)/(t1-t0));clockT.textContent=`15:${String(Math.floor(m)).padStart(2,'0')}`;
+    R.forEach((r,i)=>{const at=minuteAt(r.m)+(i===1?.6:0);const p=ease(prog(t,at,.5));r.style.opacity=p;r.setAttribute('transform',`translate(${(1-p)*60},0)`)});
+    say(cap,t,[[t1+.6,'One click by a human. The rest: three AI agents and the site\u2019s rules.']]);
+    cap.t.style.fontSize='25px';
+  };
+});
+
+// ---------- 5. The end line ----------
+scene(7,g=>{
+  const lines=[['AI does the work.','#d983ae'],['Code keeps the rules.','#a9d3a0'],['A human keeps the money.','#ecaa4f']];
+  const G=lines.map(([s,f],i)=>{const y=330+i*150;const gg=el('g',{},g);const w=s.length*36+60;
+    el('rect',{x:67,y:y+7,width:w,height:110,fill:'#16191e'},gg);el('rect',{x:60,y,width:w,height:110,fill:f,stroke:'#16191e','stroke-width':3},gg);
+    text(gg,90,y+75,s,'head','start');return gg});
+  const foot=el('g',{},g);text(foot,60,880,'LoopCasts','head','start').style.fontSize='44px';
+  text(foot,60,930,'A school prototype: ASP.NET Core, n8n and six AI agents.','cap','start');
+  return t=>{G.forEach((gg,i)=>{const p=ease(prog(t,.3+i*.9,.5));gg.style.opacity=p;gg.setAttribute('transform',`translate(${(1-p)*-80},0)`)});fade(foot,t,3.4,.6)};
+});
+
+// ---------- player ----------
+function renderAt(i,t){scenes.forEach((s,j)=>s.g.classList.toggle('on',j===i));scenes[i].render(t)}
+window.renderAt=renderAt;window.sceneDurations=scenes.map(s=>s.dur);
+const params=new URLSearchParams(location.search);
+if(params.has('frame')){document.body.classList.add('frame');renderAt(0,0)}
+else{let i=0,start=performance.now(),paused=false,pausedAt=0;
+  addEventListener('keydown',e=>{if(e.key>='1'&&e.key<=String(scenes.length)){i=+e.key-1;start=performance.now()}if(e.key===' '){paused=!paused;if(paused)pausedAt=performance.now();else start+=performance.now()-pausedAt}});
+  (function loop(now){if(!paused){let t=(now-start)/1000;if(t>scenes[i].dur){i=(i+1)%scenes.length;start=now;t=0}renderAt(i,t)}requestAnimationFrame(loop)})(performance.now());}
+</script>
+</body>
+</html>
