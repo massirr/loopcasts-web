@@ -3,7 +3,8 @@
 //
 //   ADMIN_EMAIL=… ADMIN_PASSWORD=… node record-tour.js            → out/intro-1-site.webm, -2-office.webm, -3-approve.webm
 //   BASE_URL=http://localhost:5180 … node record-tour.js           → try it on your own machine first
-//   PARTS=4,2,3 OFFICE_SECONDS=120 REFUND=1 APPROVE=1 …          → the admin video: dashboard + simulation start, board, approval
+//   PARTS=4,2,3 OFFICE_SECONDS=120 REFUND=1 APPROVE=1 …          → the admin video: dashboard + simulation start, board, approval, board again
+//   AFTER_SECONDS=60 …                                              → stay longer on the board after Approve (default 20)
 //   OFFICE_SECONDS=480 APPROVE=1 SIZE=1920x1080 PARTS=2,3 …        → longer board shot, really click Approve, 16:9, some parts
 //
 // Privacy: every page gets a mask before it draws (addInitScript): e-mail addresses become "customer@example.com",
@@ -139,7 +140,14 @@ async function part(browser, name, storageState, steps) {
     if (await card.count()) {
       await card.scrollIntoViewIfNeeded(); await pause(2500);
       const approve = card.locator('button:has-text("Approve")');
-      if (APPROVE && await approve.count()) { await clickLike(page, 'article.card >> nth=0 >> button:has-text("Approve")'); await page.waitForLoadState(); await pause(3000); }
+      if (APPROVE && await approve.count()) {
+        await clickLike(page, 'article.card >> nth=0 >> button:has-text("Approve")'); await page.waitForLoadState(); await pause(2500);
+        // then back to the board: the case leaves "Waiting for Marieke" and the agents carry on (AFTER_SECONDS, default 20)
+        await page.goto(BASE + '/Admin/Office'); await pause(1500);
+        await page.locator('h2:has-text("The board")').first().evaluate(h => h.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        const end = Date.now() + Number(process.env.AFTER_SECONDS || 20) * 1000;
+        while (Date.now() < end) { await page.mouse.move(200 + Math.random() * (W - 400), 300 + Math.random() * (H - 500), { steps: 40 }); await pause(3000); }
+      }
       else { const b = await approve.boundingBox(); if (b) await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 25 }); await pause(2500); }
     } else { console.log('Nothing waits on Approvals: start the refund flow first (see intro-guide.md).'); await pause(2000); }
   });

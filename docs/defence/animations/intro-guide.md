@@ -61,16 +61,17 @@ ffmpeg -i intro-1-site.webm -i office-8x.mp4 -i intro-3-approve.webm -i loopcast
 [2:v]scale=1080:1080,fps=30,setsar=1[c];[3:v]scale=1080:1080,fps=30,setsar=1[d];[a][b][c][d]concat=n=4:v=1[v]" \
   -map "[v]" -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart loopcasts-intro.mp4
 ```
-### A short, separate admin video (about 30 s)
-Dashboard → Simulation started (Busy, 5 min) → the Office board, 8× faster → Marieke approves.
+### A short, separate admin video (about 35 s)
+Dashboard → Simulation started (Busy, 5 min) → the Office board, 8× faster → Marieke approves → back to the board: the
+case leaves "Waiting for Marieke" (`AFTER_SECONDS`, default 20; on live the agents then carry on to Done).
 `out/intro-2-admin.mp4` is a version made on a local copy (no agents there, so the board moves less). For the live
 version, with the agents working:
 ```bash
-PARTS=4,2,3 OFFICE_SECONDS=120 REFUND=1 APPROVE=1 node record-tour.js
+PARTS=4,2,3 OFFICE_SECONDS=120 AFTER_SECONDS=40 REFUND=1 APPROVE=1 node record-tour.js
 cd out && mv intro-2-office-*.webm intro-2-office.webm
 ffmpeg -i intro-4-admin-start.webm -i intro-2-office.webm -i intro-3-approve.webm -filter_complex \
   "[0:v]setpts=PTS/1.25,fps=30,scale=1080:1080[a];[1:v]trim=start=1,setpts=(PTS-STARTPTS)/8,fps=30,scale=1080:1080[b];\
-[2:v]setpts=PTS-STARTPTS,fps=30,scale=1080:1080[c];[a][b][c]concat=n=3:v=1:a=0[v]" \
+[2:v]setpts=(PTS-STARTPTS)/1.5,fps=30,scale=1080:1080[c];[a][b][c]concat=n=3:v=1:a=0[v]" \
   -map "[v]" -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart intro-2-admin.mp4
 ```
 Is Approvals still empty after 2 minutes? The finance agent hasn't asked yet: run `PARTS=3 APPROVE=1` a bit later.
