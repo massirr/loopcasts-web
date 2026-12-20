@@ -3,6 +3,7 @@
 //
 //   ADMIN_EMAIL=… ADMIN_PASSWORD=… node record-tour.js            → out/intro-1-site.webm, -2-office.webm, -3-approve.webm
 //   BASE_URL=http://localhost:5180 … node record-tour.js           → try it on your own machine first
+//   PARTS=4,2,3 OFFICE_SECONDS=120 REFUND=1 APPROVE=1 …          → the admin video: dashboard + simulation start, board, approval
 //   OFFICE_SECONDS=480 APPROVE=1 SIZE=1920x1080 PARTS=2,3 …        → longer board shot, really click Approve, 16:9, some parts
 //
 // Privacy: every page gets a mask before it draws (addInitScript): e-mail addresses become "customer@example.com",
@@ -105,6 +106,20 @@ async function part(browser, name, storageState, steps) {
   await lp.click('form button[type=submit]'); await lp.waitForLoadState();
   if (lp.url().includes('/Login')) { console.error('Login failed: check ADMIN_EMAIL / ADMIN_PASSWORD.'); process.exit(1); }
   const signedIn = await login.storageState(); await login.close();
+
+  // 4. (record it before 2) The admin side: the dashboard, then the Simulation page starts fictional customers (Busy, 5 min)
+  //    so the Office board moves; with REFUND=1 it also adds "A customer wants a refund" for the Approvals shot.
+  if (PARTS.includes(4)) await part(browser, '4-admin-start', signedIn, async page => {
+    await page.goto(BASE + '/Admin'); await pause(2500);
+    await scrollSlow(page, 600); await pause(1200);
+    await page.goto(BASE + '/Admin/Simulation'); await pause(1500);
+    if (await page.locator('button:has-text("Start simulation")').count()) {
+      await clickLike(page, 'input[name=pace][value=Busy]'); await pause(300);
+      await page.selectOption('#minutes', '5'); await pause(400);
+      await clickLike(page, 'button:has-text("Start simulation")'); await page.waitForLoadState(); await pause(2000);
+    }
+    if (process.env.REFUND === '1') { await clickLike(page, 'button:has-text("A customer wants a refund")'); await page.waitForLoadState(); await pause(1500); }
+  });
 
   if (PARTS.includes(2)) await part(browser, `2-office${PARTS.includes(1) ? '' : '-' + Date.now()}`, signedIn, async page => {
     await page.goto(BASE + '/Admin/Office'); await pause(6000);   // "Waiting for you" and "Latest steps" first
