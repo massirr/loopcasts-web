@@ -73,7 +73,8 @@ async function part(browser, name, storageState, steps) {
 }
 
 (async () => {
-  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) { console.error('Set ADMIN_EMAIL and ADMIN_PASSWORD (Marieke\'s demo admin).'); process.exit(1); }
+  const needsLogin = PARTS.includes(2) || PARTS.includes(3);   // part 1 is public: PARTS=1 runs without a login
+  if (needsLogin && (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD)) { console.error('Set ADMIN_EMAIL and ADMIN_PASSWORD (Marieke\'s demo admin).'); process.exit(1); }
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
 
@@ -95,6 +96,7 @@ async function part(browser, name, storageState, steps) {
     await pause(1500);   // hover only: cut to the board here
   });
 
+  if (!needsLogin) { await browser.close(); return; }
   // 2. Log in as Marieke (off camera), then the Office: the board refreshes itself while the agents work
   const login = await browser.newContext();
   const lp = await login.newPage();
