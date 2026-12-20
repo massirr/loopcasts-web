@@ -85,7 +85,7 @@ const scenes=[];
 function scene(dur,build){const g=el('g',{class:'scene'},root);const render=build(g);scenes.push({g,dur,render})}
 
 // ---------- 1. Big picture: four parts, one job each ----------
-scene(13,g=>{
+scene(12.4,g=>{
   const c=chip(g,60,56,'BIG PICTURE','#b0c9e2'), h=heading(g,['Four parts, one job each.']);
   const E={   // straight lines: an arrowhead always points along its line (curves bent the heads sideways)
     order:edge(g,'M300 400 L 368 518'),
@@ -122,7 +122,7 @@ scene(13,g=>{
 });
 
 // ---------- 2. Customer journey: from "Order" to watching, no person needed ----------
-scene(12,g=>{
+scene(10.6,g=>{
   const c=chip(g,60,56,'THE CORE AUTOMATION','#a9d3a0'), h=heading(g,['From \u201cOrder\u201d to watching:','no person needed.']);
   const steps=[['code','1  Choose a plan',['Prices from the','server, never the browser.'],'#a9d3a0'],
     ['code + VIES','2  Order form',['VAT worked out,','EU VAT number checked.'],'#a9d3a0'],
@@ -158,7 +158,7 @@ scene(12,g=>{
 });
 
 // ---------- 3. Agents never talk to each other: they share a board ----------
-scene(16,g=>{
+scene(13.8,g=>{
   const c=chip(g,60,56,'MULTI-AGENT','#d983ae'), h=heading(g,['Agents never talk to each other.','They share a board.']);
   const board={x:390,y:545,w:300,h:150};   // drawn 30px taller upward: title on top, the case card below it
   const nodes={orch:[425,330,'Orchestrator','triage only','#b0c9e2'],sup:[50,420,'Support','agent (AI)','#d983ae'],fin:[50,555,'Finance','agent (AI)','#d983ae'],
@@ -193,7 +193,7 @@ scene(16,g=>{
 });
 
 // ---------- 4. The end line ----------
-scene(7,g=>{
+scene(5.8,g=>{
   const lines=[['AI does the work.','#d983ae'],['Code keeps the rules.','#a9d3a0'],['A human keeps the money.','#ecaa4f']];
   const G=lines.map(([s,f],i)=>{const y=330+i*150;const gg=el('g',{},g);const w=s.length*36+60;
     el('rect',{x:67,y:y+7,width:w,height:110,fill:'#16191e'},gg);el('rect',{x:60,y,width:w,height:110,fill:f,stroke:'#16191e','stroke-width':3},gg);
