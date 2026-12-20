@@ -84,3 +84,14 @@ Then captions and music in CapCut, iMovie or Clipchamp, following Astra's plan. 
 - Every caption is true (compare with the facts in `astra-prompt.md`), and "fictional company, school project" is
   said once.
 - Nothing from Connections, the Audit log, Stripe or Mailpit.
+
+## 7. The finished LinkedIn edit (56 s), made in code
+`edit/edit.html` draws the whole edit from time t (like the diagrams): sharp 2x stills from `edit/shots.js`, slow
+pushes, captions, a cursor and the diagram scenes themselves. Cuts on 0 2 6 10 14 24 34 37 40 44 50 56 (a 120 BPM track).
+```bash
+cd edit
+BASE_URL=http://localhost:5180 ADMIN_EMAIL=… ADMIN_PASSWORD=… APPROVE=1 node shots.js   # needs a waiting "Refund an order" request
+MUSIC=~/Downloads/track.m4a node render-edit.js   # → out/loopcasts-linkedin.mp4 (leave MUSIC out for a silent one)
+```
+The Office and Approvals stills come from a local copy with simulated customers ("demo data" on screen); only the
+"Live test, 12 December" card states the live result.
