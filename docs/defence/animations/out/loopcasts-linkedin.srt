@@ -1,43 +1,51 @@
 1
-00:00:00,000 --> 00:00:06,000
+00:00:00,000 --> 00:00:03,200
 LoopCasts: a fictional company, a school project.
 
 2
-00:00:06,000 --> 00:00:26,800
-A customer picks a course and fills in the order form.
+00:00:03,250 --> 00:00:11,852
+The AI assistant answers questions about courses, plans and prices.
 
 3
-00:00:26,900 --> 00:00:37,000
-After payment: invoice, access and login in one step.
+00:00:11,902 --> 00:00:26,496
+A customer browses the courses.
 
 4
-00:00:37,000 --> 00:00:48,900
-Four parts: the website, n8n, Stripe and six AI agents. Marieke is the only human.
+00:00:26,546 --> 00:00:35,674
+Picks a plan and fills in the order form.
 
 5
-00:00:48,950 --> 00:01:02,300
-The agents never talk to each other. They share one board.
+00:00:35,724 --> 00:00:45,824
+After payment: invoice, access and login in one step.
 
 6
-00:01:02,300 --> 00:01:04,100
-Demo: a made-up customer asks for a refund.
+00:00:45,874 --> 00:00:57,774
+Four parts: the website, n8n, Stripe and six AI agents. Marieke is the only human.
 
 7
-00:01:04,150 --> 00:01:18,900
-The orchestrator triages it. Finance checks the order and asks Marieke.
+00:00:57,824 --> 00:01:11,124
+The agents never talk to each other. They share one board.
 
 8
-00:01:18,900 --> 00:01:21,700
-Marieke approves the refund.
+00:01:11,174 --> 00:01:16,974
+Demo: a made-up customer asks for a refund.
 
 9
-00:01:21,750 --> 00:01:32,800
-Finance hands it to Support. Support replies and closes the case.
+00:01:17,024 --> 00:01:31,624
+The orchestrator triages it. Finance checks the order and asks Marieke.
 
 10
-00:01:32,800 --> 00:01:36,800
-In the live test: from request to closed case in about 10 minutes, with one human click.
+00:01:31,674 --> 00:01:39,694
+Marieke approves the refund.
 
 11
-00:01:36,850 --> 00:01:42,600
+00:01:39,744 --> 00:01:53,674
+Finance hands it to Support. Support replies and closes the case.
+
+12
+00:01:53,724 --> 00:01:57,724
+In the live test: from request to closed case in about 10 minutes, with one human click.
+
+13
+00:01:57,774 --> 00:02:03,524
 AI does the work. Code keeps the rules. A human keeps the money.

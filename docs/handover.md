@@ -38,8 +38,8 @@ demo clicks + timings = e2e-retest.md). New action = `Approvals.Catalogue` + tes
 Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `setup.sh` on the VM).
 
 ## Koze's next steps
-- Merge PR #219 (#218). Set `Seller__Address` + `Seller__VatNumber` (docs/deploy-azure.md: footer, invoices).
-- Deck limitations left: real course video, production readiness, failure testing. Optional: rate-limit POST /Order.
+- Live + hermes-vm **stopped 21/12** (post = repo only): `az webapp start -g loopcasts-rg -n loopcasts-koze` before a
+  demo/exam. Set `Seller__Address` + `Seller__VatNumber` (deploy-azure.md). Deck limits left: course video, readiness, failures.
 
 ## Secrets Koze still sets (features work without them: template text / feature off)
 - Koze: Hermes uses the Claude Code login (OAuth, no per-key cap): a hard cap = an Anthropic API key with a monthly
@@ -55,6 +55,6 @@ Navigation; MCP tool = `McpTools.cs` + `McpScopes.Tools` + docs/mcp.md row (+ `s
 - #94/#95 Left: a disabled buyer's seats stay on; a disabled customer who pays again stays locked. #159: no credit
   note; check-ins in memory. #187 Left: spelled-out numbers without a currency word pass the safety net. #188/#214: a
   failed Stripe refund = "Refund failed" (retry or mark done on Admin › Orders); no credit note.
-- #164 Left: `recent_questions` cut at ~20; FAQ newest 30 (#186). #196: old overrides unread.
+- #164 Left: `recent_questions` cut at ~20; FAQ newest 30 (#186). #196: old overrides unread. Optional: rate-limit POST /Order.
 
 **Team (handbook):** Marieke De Smet (Admin), Lotte (Support), Pieter (Content), Yasmine (Marketing), Tom (IT).

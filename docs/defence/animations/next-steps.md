@@ -1,23 +1,21 @@
 # LinkedIn video: where it stands, limits, next steps (handover for a local session)
 
-For a Claude session on Koze's laptop, with access to the agents' VM (Azure CLI). Read this, then `intro-guide.md` §7.
+For a Claude session on Koze's laptop, with access to the agents' VM (Azure CLI). Read this, then `intro-guide.md` §2.
 Everything is on branch `koze/clever-keller-h7m6le` (pushed, no PR: Koze asked for no more PRs).
 
 ## What exists now
 
 | File | What |
 |---|---|
-| `out/loopcasts-linkedin.mp4` | **The video, v3** (1:43, 1080 x 1080, 30 fps), silent copy. The version with music was sent to Koze, not committed (music licence unknown). |
-| `out/loopcasts-linkedin-cover.png` | Cover / thumbnail for LinkedIn |
-| `out/loopcasts-linkedin.srt` | Captions file for LinkedIn (English, timed to v3) |
+| `out/loopcasts-linkedin.mp4` | **The video, v4** (2:04, 1080 x 1080, 30 fps), silent copy. With music: `edit/clips/loopcasts-linkedin-music.mp4` (ignored, sent to Koze), the lengthened track `edit/clips/music-bed.wav`. |
+| `out/loopcasts-linkedin-cover.png` | Cover / thumbnail for LinkedIn (v4: `edit/cover.js`, title above the board, nothing on it) |
+| `out/loopcasts-linkedin.srt` | Captions file for LinkedIn (English, timed to v4, with a line for the chat) |
 | `out/scene-1..4.mp4`, `out/loopcasts-diagrams.mp4` | The four diagram animations (from `diagrams.html`, `render.js`) |
-| `out/intro-1-site.mp4`, `out/intro-2-admin.mp4` | Older, softer clips (Playwright video, `record-tour.js`): superseded by v3 |
-| `edit/record-site.js` | Records the live site (public pages, order never sent) → `edit/clips/s1-site.mp4` |
-| `edit/record-admin.js` | Records the admin demo on a **local** copy → `edit/clips/a1..a4-*.mp4` |
+| `edit/record-site.js` | Records the live site (public pages, order never sent) and a real question to the chat assistant (needs hermes-vm on) → `edit/clips/s1-site.mp4` |
+| `edit/record-admin.js` | Records the admin part as **one continuous take** in one frame → `edit/clips/a-admin.mp4`: local (scripted agents) or `LIVE=1` (the real Hermes agents). `recut` cuts the last take again (`ARM`, `WAIT` at the top) |
 | `edit/agents.js` | Scripted agents: call the site's real MCP tools with local throwaway keys |
 | `edit/capture.js` | Sharp capture (Chrome screencast at 2x, `--force-device-scale-factor=2`), smooth pointer, eased scroll |
-| `edit/compose.js` | Joins everything with crossfades, badge on the demo part, optional `MUSIC=` → `out/loopcasts-linkedin.mp4` |
-| `astra-prompt.md` | The prompt given to ChatGPT (GPT-6 Astra) for the edit plan; its 56 s plan was used for v2 |
+| `edit/compose.js` | Joins everything with crossfades, badge on the admin part (`LIVE=1`: "Live site · the real AI agents · sped up"), optional `MUSIC=` and `OUT=` → `out/loopcasts-linkedin.mp4` |
 
 v3, in order: live site 27 s → scene 2 "From Order to watching" → scene 1 "Four parts" → scene 3 "Agents share a board"
 → admin demo 32 s (Simulation click → board: triage, Finance asks Marieke → Approve → board: Finance → Support → Done,
@@ -27,9 +25,9 @@ the robot arm carries every move) → "Live test · 12 December: about 10 minute
 1. Animated the deck's diagrams (`diagrams.html`): fixed arrow directions, removed the refund-timeline scene, fixed the
    missing orange dot on the first trip, shorter pauses between scenes. Koze did not want cards to shake: the live
    page vibrates the phone instead (Android only; never in an MP4).
-2. Recorder for the intro (`record-tour.js`) with a privacy mask (e-mails → customer@example.com, account chip
+2. Recorder for the intro (`record-tour.js`, removed 21/12: superseded by `edit/`) with a privacy mask (e-mails → customer@example.com, account chip
    blurred, never Connections, Customers or Audit log).
-3. GPT-6 Astra plans, it does not render: `astra-prompt.md`. ChatGPT made a 56 s plan and an edit; problems: blurry
+3. GPT-6 Astra plans, it does not render (its prompt `astra-prompt.md` was removed 21/12). ChatGPT made a 56 s plan and an edit; problems: blurry
    (it had 512 px copies) and the approval card said "Allow a promise", not "Refund".
 4. v2: rebuilt in code from sharp stills. Koze's verdict: wanted LoopCasts first (no refund hook), all videos joined,
    the original diagram animations, full-screen shots, smoother motion, a better click pointer, the arm visibly working.
@@ -43,26 +41,37 @@ the robot arm carries every move) → "Live test · 12 December: about 10 minute
   gate behave identically), but the decisions are scripted. A badge says "Demo data: a local copy, a made-up customer".
 - The only live claim is the card "Live test · 12 December: about 10 minutes, one human click" (from the deck,
   `loopcasts-final-deck.html`, slide "One refund: 10 minutes").
-- Square 1080 x 1080: black bars on a phone. 1:43 is long for LinkedIn.
-- Music: the track from ChatGPT's version, licence unknown; check before posting, or pick a licensed one.
+- Square 1080 x 1080: black bars on a phone. 2:04 is long for LinkedIn.
+- Music: the track from ChatGPT's version. Its spectrum shows pure synthetic tones, clicks and digital silence: made in
+  code (most likely ChatGPT's sandbox), not a library recording, so kept (21/12).
 - Board crop: a strip of "Latest steps" text shows above the board; the badge covers part of it.
 - Agent lights ("checking in") are kept in memory: after a site restart (F1 unloads when idle) every row says
   "not since the site started" until each agent calls again (about a minute).
 - Live costs: F1 has 60 CPU-minutes a day; a Simulation runs 30 minutes at most.
 
-## Next: the same video with the real agents (recommended: record on live)
-The agents on the VM only work against the live site, so record there; no tunnel needed.
-1. Check the agents: start the VM if needed (`az vm start -g <group> -n <vm>`), check Hermes runs (`az vm run-command
-   invoke …` or SSH), then Admin › Office on live: every row shows a recent check-in.
-2. Add a **live mode** to `record-admin.js` (`LIVE=1`): no `agents.js` calls and no check-ins. After "A customer
-   wants a refund", stay on the Office and let a second, uncaptured page poll Admin › Approvals every 10 s until a
-   "Refund an order" card appears (time-out about 12 min); approve it on camera; then stay on the board until the
-   case shows in "Done today" (poll its case page; time-out about 10 min). Keep `crops` as now.
-3. In `compose.js`, live waits are long: speed the board clips 8–10x, or cut idle stretches (no arm movement).
+## Next: the same video with the real agents (record on live)
+v4 (21/12, Koze: ready to post): the site walk on live with a **real** chat answer on the home page ("We're a team of 5.
+Which plan fits us?"), the admin part as one continuous local take with the arm at 60 fps (GPU flags in `capture.js`;
+before: 2–11 fps), the v3 music lengthened by one loop (56 s), the order form filled with "John Doe / john.doe@example.com" (Koze),
+the `.srt` retimed, a new cover. Done; the live site and hermes-vm are stopped (`docs/handover.md`).
+
+**Chat bug on live (21/12, not fixed):** a course question ("Which course should I start with?") gets "the assistant
+isn't available": the `courses` tool returns all 57 courses (11 KB), so one answer needs ~2 300 + ~5 800 tokens, over
+Groq's free 8 000 tokens/minute (n8n execution log: 429 `rate_limit_exceeded`). Plans questions fit. Fix in its own
+issue: a smaller courses answer (filter by level/search, fewer fields) or a model/plan with a higher limit.
+
+Optional, the admin part with the real Hermes agents instead of the local copy:
+1. Start the VM (`az vm start -g RG-HERMES -n hermes-vm`), then Admin › Office on live: every row shows a recent
+   check-in, and the Triage cell does not say "N more" (cards there are oldest first: the new case could hide).
+2. `LIVE=1 node record-admin.js` (10–25 min; it waits for a new
+   "Refund an order" request, up to 12 min, then for the ticket under "Done today", up to 10 min), then
+   `LIVE=1 OUT=../out/loopcasts-linkedin-live.mp4 node compose.js`. Commands: `intro-guide.md` §2.
+3. Retime `out/loopcasts-linkedin.srt` to the new cut.
 4. Credentials: `export ADMIN_EMAIL=…; read -s ADMIN_PASSWORD && export ADMIN_PASSWORD`. Never in a file, a commit
    or the chat. Use a demo admin, not a personal login, if possible.
-5. Privacy on live: real data may show (Marieke's e-mail, real customers). Keep the mask; watch the result frame by
-   frame; drop the "Demo data" badge for live clips and replace it with nothing (or "Live site").
+5. Privacy on live: the mask turns every e-mail address into admin@example.com (also the approver under "Recently
+   decided" and in the feed) and keeps the header with the account name out of the frame; still watch the result
+   frame by frame.
 6. Afterwards: Admin › Simulation › **Remove simulated data**.
 
 Alternative (only if live is impossible): a reverse SSH tunnel so the VM's Hermes calls a local site
