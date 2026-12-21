@@ -1,0 +1,43 @@
+1
+00:00:00,000 --> 00:00:06,000
+LoopCasts: a fictional company, a school project.
+
+2
+00:00:06,000 --> 00:00:26,800
+A customer picks a course and fills in the order form.
+
+3
+00:00:26,900 --> 00:00:37,000
+After payment: invoice, access and login in one step.
+
+4
+00:00:37,000 --> 00:00:48,900
+Four parts: the website, n8n, Stripe and six AI agents. Marieke is the only human.
+
+5
+00:00:48,950 --> 00:01:02,300
+The agents never talk to each other. They share one board.
+
+6
+00:01:02,300 --> 00:01:04,100
+Demo: a made-up customer asks for a refund.
+
+7
+00:01:04,150 --> 00:01:18,900
+The orchestrator triages it. Finance checks the order and asks Marieke.
+
+8
+00:01:18,900 --> 00:01:21,700
+Marieke approves the refund.
+
+9
+00:01:21,750 --> 00:01:32,800
+Finance hands it to Support. Support replies and closes the case.
+
+10
+00:01:32,800 --> 00:01:36,800
+In the live test: from request to closed case in about 10 minutes, with one human click.
+
+11
+00:01:36,850 --> 00:01:42,600
+AI does the work. Code keeps the rules. A human keeps the money.
