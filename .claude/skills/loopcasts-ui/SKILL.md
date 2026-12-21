@@ -135,8 +135,8 @@ Rule from `frontend-design`: ONE motion that plays by itself; everything else an
 | Identity pages (login, reset password) | Centered card on the canvas, logo above, one `.btn-sign` |
 
 ## 9. Implementation rules
-- New markup uses these classes, not Bootstrap. Migrate page by page; when no page uses Bootstrap CSS any more,
-  remove `lib/bootstrap` from `_Layout.cshtml` (keep jQuery validation for forms).
+- Markup uses these classes; there is no Bootstrap (`lib/bootstrap` was removed on 21/12/2026). jQuery stays, only
+  for form validation.
 - Global styles in `wwwroot/css/site.css` (tokens + components). Page-only tweaks in CSS isolation files
   (`Pages/X.cshtml.css`). Keep `asp-append-version="true"` on CSS/JS links so browsers reload changes.
   Isolation never reaches tag-helper elements (`<form>`, `<a asp-…>`, `<input asp-for>`): put the page class on a
